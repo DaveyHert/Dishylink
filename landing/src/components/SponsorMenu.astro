@@ -2,13 +2,15 @@
 import Icon from "./Icon.astro";
 import CoffeeIcon from "./CoffeeIcon.astro";
 import { SPONSOR } from "../constants";
+import { useLocale } from "../i18n";
 
 // The app's support menu, trimmed to the ways to chip in. Built on <details> so
 // it opens without JavaScript; Nav.astro adds dismissal.
+const { t } = useLocale(Astro);
 const links = [
-  { href: SPONSOR.github, label: "Become a GitHub Sponsor" },
-  { href: SPONSOR.patreon, label: "Become a Patreon" },
-  { href: SPONSOR.coffee, label: "Buy Me a Coffee" },
+  { href: SPONSOR.github, label: t.sponsor.github },
+  { href: SPONSOR.patreon, label: t.sponsor.patreon },
+  { href: SPONSOR.coffee, label: t.sponsor.coffee },
 ];
 ---
 
@@ -17,7 +19,7 @@ const links = [
     class="flex cursor-pointer list-none items-center gap-2 text-sm text-ink-2 transition-colors hover:text-ink [&::-webkit-details-marker]:hidden"
   >
     <CoffeeIcon class="size-4 flex-none" />
-    <span class="whitespace-nowrap max-sm:sr-only">Buy Me a Coffee</span>
+    <span class="whitespace-nowrap max-sm:sr-only">{t.sponsor.coffee}</span>
   </summary>
 
   <div

@@ -61,12 +61,16 @@ const icons = {
     viewBox: "0 0 24 24",
     path: "M5 12h14M13 6l6 6-6 6",
   },
+  globe: {
+    viewBox: "0 0 24 24",
+    path: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3.6 9h16.8M3.6 15h16.8M12 3c2.2 2.4 3.4 5.6 3.4 9s-1.2 6.6-3.4 9c-2.2-2.4-3.4-5.6-3.4-9s1.2-6.6 3.4-9Z",
+  },
 };
 
 const { name, class: className = "size-[18px]" } = Astro.props;
 const { viewBox, path } = icons[name];
 /** These marks are stroked lines, not filled silhouettes. */
-const stroked = ["close", "menu", "caret", "search", "arrow"].includes(name);
+const stroked = ["close", "menu", "caret", "search", "arrow", "globe"].includes(name);
 ---
 
 <svg
