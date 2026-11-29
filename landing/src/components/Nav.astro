@@ -4,26 +4,37 @@ import Button from "./Button.astro";
 import Icon from "./Icon.astro";
 import SponsorMenu from "./SponsorMenu.astro";
 import JobmateBanner from "./JobmateBanner.astro";
+import LanguageMenu from "./LanguageMenu.astro";
 import { BLOG, GITHUB, X, PRIVACY, STARLINK_REFERRAL } from "../constants";
+import { localizePath, useLocale } from "../i18n";
 
 interface NavLink {
   label: string;
   href: string;
 }
 
+interface Props {
+  /** False on pages that exist in English only, where the other languages would 404. */
+  languages?: boolean;
+}
+
+const { languages = true } = Astro.props;
+const { locale, t } = useLocale(Astro);
+const local = (path: string) => localizePath(locale, path);
+
 const links: (NavLink | { label: string; children: NavLink[] })[] = [
-  { label: "Features", href: "/#features" },
-  { label: "Reviews", href: "/#reviews" },
-  { label: "Blog", href: BLOG },
-  { label: "FAQ", href: "/#faq" },
+  { label: t.nav.features, href: local("/#features") },
+  { label: t.nav.reviews, href: local("/#reviews") },
+  { label: t.nav.blog, href: local(BLOG) },
+  { label: t.nav.faq, href: local("/#faq") },
   {
-    label: "More",
+    label: t.nav.more,
     children: [
-      { label: "Privacy", href: PRIVACY },
-      { label: "Contribute", href: GITHUB },
+      { label: t.nav.privacy, href: local(PRIVACY) },
+      { label: t.nav.contribute, href: GITHUB },
     ],
   },
-  { label: "Order Starlink", href: STARLINK_REFERRAL },
+  { label: t.nav.orderStarlink, href: STARLINK_REFERRAL },
 ];
 const flatLinks = links.flatMap((link) => ("children" in link ? link.children : [link]));
 
@@ -34,8 +45,8 @@ const glassPanel =
   "overflow-hidden rounded-xl border border-rule/50 bg-[color-mix(in_srgb,var(--color-surface)_80%,transparent)] text-ink shadow-[0_12px_40px_rgb(0_0_0/0.28),inset_0_1px_0_rgb(255_255_255/0.08)] backdrop-blur-xl backdrop-saturate-150 dark:bg-[color-mix(in_srgb,#0e0e0e_80%,transparent)] dark:shadow-[0_12px_40px_rgb(0_0_0/0.45),inset_0_1px_0_rgb(255_255_255/0.08)]";
 
 const socials = [
-  { href: GITHUB, icon: "github", label: "Dishylink on GitHub" },
-  { href: X, icon: "x", label: "@daveyhert on X" },
+  { href: GITHUB, icon: "github", label: t.nav.github },
+  { href: X, icon: "x", label: t.nav.x },
 ] as const;
 ---
 
@@ -47,9 +58,9 @@ const socials = [
   <JobmateBanner />
   <nav
     class="mx-auto flex h-14 max-w-7xl items-center gap-6 px-5"
-    aria-label="Primary"
+    aria-label={t.nav.primary}
   >
-    <a href="/" class="flex items-center gap-2 text-xl font-semibold tracking-tight">
+    <a href={local("/")} class="flex items-center gap-2 text-xl font-semibold tracking-tight">
       <Logo class="size-10" />
       Dishylink
     </a>
@@ -98,7 +109,7 @@ const socials = [
       <Button
         id="theme-toggle"
         type="button"
-        aria-label="Toggle colour theme"
+        aria-label={t.nav.theme}
         variant="ghost"
         size="icon"
       >
@@ -116,10 +127,12 @@ const socials = [
         ))
       }
 
+      {languages && <LanguageMenu />}
+
       {/* No `relative` here: the panel hangs from the sticky header, so it clears the banner too. */}
       <details data-menu class="md:hidden">
         <summary
-          aria-label="Menu"
+          aria-label={t.nav.menu}
           class="grid size-9 cursor-pointer list-none place-items-center rounded-lg text-ink-2 transition-colors hover:bg-surface hover:text-ink [&::-webkit-details-marker]:hidden"
         >
           <Icon name="menu" class="size-4.5" />

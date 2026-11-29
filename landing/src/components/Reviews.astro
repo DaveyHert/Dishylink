@@ -5,9 +5,13 @@ import {
   reviews as allReviews,
   silentFaces,
   rating,
+  reviewIn,
   reviewLinks,
   SOURCES,
 } from "../data/reviews";
+import { fill, HTML_LANG, slots, useLocale } from "../i18n";
+
+const { locale, t } = useLocale(Astro);
 
 // A staircase of tiles rising to the right. Some tiles are reviewers; one at a
 // time is lit and its quote shows above. Placement is seeded, never
@@ -76,7 +80,20 @@ const PLAIN_PEAK_ROWS = [ROWS - 1, ROWS - 3];
 const seats = cells.filter(
   (cell) => !(cell.col === COLS - 1 && PLAIN_PEAK_ROWS.includes(cell.row)),
 );
-const reviews = allReviews.slice(0, seats.length);
+// Names the source writes in English for reviewers who gave none.
+const DISPLAY_NAMES: Record<string, string> = {
+  Anonymous: t.reviews.anonymous,
+  "Firefox user": t.reviews.firefoxUser,
+};
+const reviews = allReviews.slice(0, seats.length).map((review) => {
+  const shown = reviewIn(review, locale);
+  return {
+    ...review,
+    text: shown.text,
+    name: DISPLAY_NAMES[review.name] ?? review.name,
+    translatedFrom: shown.from && t.languages[shown.from],
+  };
+});
 
 // Each kind sorted by its own evenly spaced position, so the wordless faces are
 // mixed through the readable ones rather than bunched at one end.
@@ -97,7 +114,17 @@ faces.forEach((face, index) => {
   Object.assign(seats[start + Math.floor(random() * (end - start))], face);
 });
 
-const average = rating.average.toFixed(1);
+const average = new Intl.NumberFormat(HTML_LANG[locale], {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+}).format(rating.average);
+const sourceLabel = (source: keyof typeof SOURCES) =>
+  source === "supporter" ? t.reviews.supporter : SOURCES[source].label;
+const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" })
+  .formatToParts(reviewLinks.map((link) => link.label))
+  .map((part) =>
+    part.type === "element" ? reviewLinks.find((link) => link.label === part.value)! : part.value,
+  );
 ---
 
 <section id="reviews" class="overflow-hidden">
@@ -106,11 +133,11 @@ const average = rating.average.toFixed(1);
     <div class="grid grid-cols-[minmax(0,1fr)]">
     {/* Only the words and caption take the pointer; a long quote's empty box would otherwise cover tiles. */}
     <div class="pointer-events-none relative z-10 max-w-2xl xl:max-w-xl xl:self-start xl:[grid-area:1/1]">
-    <p class="pointer-events-auto inline-flex rounded-md border border-rule px-2.5 py-1 text-sm text-ink-2">Reviews</p>
+    <p class="pointer-events-auto inline-flex rounded-md border border-rule px-2.5 py-1 text-sm text-ink-2">{t.reviews.badge}</p>
 
     <h2 class="pointer-events-auto mt-6 max-w-2xl text-[clamp(1.75rem,1.2rem+1.8vw,2.6rem)] leading-[1.1] font-semibold tracking-[-0.02em] text-balance">
-      Loved by Starlink owners.
-      <span class="mt-2 block text-[clamp(1.05rem,0.9rem+0.6vw,1.35rem)] font-medium tracking-normal text-ink-3">Rated <span class="text-gold">{average}</span> from <span class="text-ink">{rating.count}</span> reviews.</span>
+      {t.reviews.heading}
+      <span class="mt-2 block text-[clamp(1.05rem,0.9rem+0.6vw,1.35rem)] font-medium tracking-normal text-ink-3">{slots(t.reviews.rated).map((part) => typeof part === "string" ? part : part.slot === "average" ? <span class="text-gold">{average}</span> : <span class="text-ink">{rating.count}</span>)}</span>
     </h2>
 
     <div class="mt-10">
@@ -150,14 +177,16 @@ const average = rating.average.toFixed(1);
                     ) : (
                       <CoffeeIcon class="size-3.5" />
                     )}
-                    {source.label}
+                    {sourceLabel(review.source)}
                   </a>
                   {review.via && <span class="text-ink-3">· {review.via}</span>}
                   {review.translatedFrom && (
-                    <span class="text-ink-3">· Translated from {review.translatedFrom}</span>
+                    <span class="text-ink-3">
+                      · {fill(t.reviews.translatedFrom, { language: review.translatedFrom })}
+                    </span>
                   )}
                   {review.stars !== null && (
-                    <span class="flex text-gold" role="img" aria-label={`${review.stars} out of 5 stars`}>
+                    <span class="flex text-gold" role="img" aria-label={fill(t.reviews.stars, { count: review.stars })}>
                       {Array.from({ length: review.stars }, () => (
                         <svg viewBox="0 0 20 20" class="size-3.5" fill="currentColor" aria-hidden="true">
                           <path d="m10 1.8 2.5 5.3 5.8.7-4.3 4 1.1 5.7L10 14.7l-5.1 2.8L6 11.8l-4.3-4 5.8-.7L10 1.8Z" />
@@ -178,7 +207,7 @@ const average = rating.average.toFixed(1);
         the text fills the empty top-left the staircase leaves, as in the design. */}
     <div
       role="group"
-      aria-label="Reviewers"
+      aria-label={t.reviews.reviewers}
       data-reviews-hold
       data-cols={COLS}
       data-rows={ROWS}
@@ -212,7 +241,7 @@ const average = rating.average.toFixed(1);
               data-active={cell.reviewer === 0 ? "" : undefined}
               aria-pressed={cell.reviewer === 0 ? "true" : "false"}
               tabindex={cell.reviewer === 0 ? 0 : -1}
-              aria-label={`Review by ${reviews[cell.reviewer].name}`}
+              aria-label={fill(t.reviews.reviewBy, { name: reviews[cell.reviewer].name })}
               style={place}
               class="group aspect-square cursor-pointer self-center overflow-hidden rounded-full bg-ink/[0.19] transition-shadow duration-300 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-warm data-active:shadow-[0_0_10px_2px_color-mix(in_oklab,var(--color-warm)_50%,transparent)]"
             >
@@ -243,8 +272,10 @@ const average = rating.average.toFixed(1);
         <button
           type="button"
           data-reviews-pause
+          data-label-pause={t.reviews.pause}
+          data-label-play={t.reviews.play}
           aria-pressed="false"
-          aria-label="Pause reviews"
+          aria-label={t.reviews.pause}
           class="group grid size-7 flex-none cursor-pointer place-items-center rounded-md border border-rule text-ink-2 transition-colors hover:text-ink"
         >
           <svg viewBox="0 0 16 16" class="size-3 group-aria-pressed:hidden" fill="currentColor" aria-hidden="true">
@@ -254,14 +285,19 @@ const average = rating.average.toFixed(1);
             <path d="M4.5 2.8v10.4a.6.6 0 0 0 .9.5l8.2-5.2a.6.6 0 0 0 0-1L5.4 2.3a.6.6 0 0 0-.9.5Z" />
           </svg>
         </button>
-        <span>Every bolder tile is a real reviewer. Pick one to read theirs.</span>
+        <span>{t.reviews.hint}</span>
       </div>
       <span>
-        Leave a review on
         {
-          reviewLinks.map((link, i) => (
-            <><a href={link.href} target="_blank" rel="noopener noreferrer" class="font-semibold text-ink-2 underline decoration-rule-2 underline-offset-4 hover:text-ink">{link.label}</a>{i < reviewLinks.length - 2 ? ", " : i === reviewLinks.length - 2 ? " or " : ""}</>
-          ))
+          slots(t.reviews.leave).map((part) =>
+            typeof part === "string"
+              ? part
+              : storeList.map((item) =>
+                  typeof item === "string" ? item : (
+                    <a href={item.href} target="_blank" rel="noopener noreferrer" class="font-semibold text-ink-2 underline decoration-rule-2 underline-offset-4 hover:text-ink">{item.label}</a>
+                  ),
+                ),
+          )
         }
       </span>
     </div>
@@ -496,7 +532,10 @@ const average = rating.average.toFixed(1);
       window.clearInterval(timer);
       timer = undefined;
       pause?.setAttribute("aria-pressed", String(stopped));
-      pause?.setAttribute("aria-label", stopped ? "Play reviews" : "Pause reviews");
+      pause?.setAttribute(
+        "aria-label",
+        (stopped ? pause.dataset.labelPlay : pause.dataset.labelPause) ?? "",
+      );
       if (stopped || held || !inView || document.hidden || tiles.length < 2) return;
       timer = window.setInterval(() => show(nextRandom()), INTERVAL);
     };

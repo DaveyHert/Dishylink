@@ -3,6 +3,17 @@ import SectionRule from "./SectionRule.astro";
 import { Image } from "astro:assets";
 import type { ImageMetadata } from "astro";
 import data from "../data/featured.json";
+import titles from "../data/featured-i18n.json";
+import { fill, HTML_LANG, LOCALE_BY_ENGLISH_NAME, useLocale } from "../i18n";
+
+const { locale, t } = useLocale(Astro);
+
+// featured.json carries English titles. Pieces published in another language also
+// have their title in each of the site's languages, keyed by URL; English pieces
+// keep their own title, since that is the language a reader will find there.
+const localTitles: Record<string, Record<string, string>> = titles;
+const titleIn = (url: string, english: string) =>
+  locale === "en" ? english : (localTitles[url]?.[locale] ?? english);
 
 const files = import.meta.glob<{ default: ImageMetadata }>("../assets/featured/*.webp", {
   eager: true,
@@ -10,18 +21,35 @@ const files = import.meta.glob<{ default: ImageMetadata }>("../assets/featured/*
 const image = (file: string | null) =>
   file ? files[`../assets/featured/${file}`]?.default : undefined;
 
-const compact = new Intl.NumberFormat("en", { notation: "compact" });
+const compact = new Intl.NumberFormat(HTML_LANG[locale], { notation: "compact" });
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
-const BADGE: Record<string, string> = { article: "Article", forum: "Forum post", short: "Short" };
+const BADGE: Record<string, string> = {
+  article: t.press.article,
+  forum: t.press.forum,
+  short: t.press.short,
+};
+
+// `language` names, in English, the language a piece was published in. A reader of
+// that language reads it as published, so it says nothing about translation.
+const writtenIn = (language: string | null) => {
+  const code = language ? LOCALE_BY_ENGLISH_NAME[language] : undefined;
+  if (!language || code === locale) return null;
+  return fill(t.press.translatedFrom, { language: code ? t.languages[code] : language });
+};
 
 const items = data.featured.map((item) => ({
   ...item,
+  title: titleIn(item.url, item.title),
   thumb: image(item.thumb),
   avatar: image(item.avatar),
   badge: item.kind === "video" && item.seconds ? clock(item.seconds) : BADGE[item.kind],
-  meta: item.kind === "video" && item.views ? `${compact.format(item.views)} views` : null,
+  meta:
+    item.kind === "video" && item.views
+      ? fill(t.press.views, { count: compact.format(item.views) })
+      : null,
+  translated: writtenIn(item.language),
 }));
 ---
 
@@ -29,12 +57,12 @@ const items = data.featured.map((item) => ({
   <SectionRule />
   <div class="mx-auto max-w-7xl px-5 py-24 lg:py-28">
   <div class="flex items-end justify-between gap-6">
-    <h2 class="text-section font-semibold text-balance">In the press</h2>
+    <h2 class="text-section font-semibold text-balance">{t.press.heading}</h2>
     <div class="flex gap-2">
       {
         [
-          { step: -1, label: "Previous", path: "M10 3 5 8l5 5" },
-          { step: 1, label: "Next", path: "m6 3 5 5-5 5" },
+          { step: -1, label: t.press.previous, path: "M10 3 5 8l5 5" },
+          { step: 1, label: t.press.next, path: "m6 3 5 5-5 5" },
         ].map(({ step, label, path }) => (
           <button
             type="button"
@@ -84,9 +112,9 @@ const items = data.featured.map((item) => ({
                 {item.badge}
               </span>
             )}
-            {item.language && (
+            {item.translated && (
               <span class="absolute top-1.5 left-1.5 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] text-white">
-                Translated from {item.language}
+                {item.translated}
               </span>
             )}
           </div>

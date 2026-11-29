@@ -9,6 +9,7 @@ import {
   topicColour,
   type Post,
 } from "../data/blog";
+import { fill, useLocale } from "../i18n";
 
 interface Props {
   post: Post;
@@ -18,7 +19,11 @@ interface Props {
 
 const { post, featured = false } = Astro.props;
 const { title, description, publishDate, cover, tags, draft } = post.data;
+const { locale, t } = useLocale(Astro);
 const topic = tags[0];
+const topicName = topic && (t.blog.topicNames[topic] ?? topic);
+const date = formatPostDate(publishDate, locale);
+const minutes = fill(t.post.minutes, { count: readingMinutes(post) });
 
 const TITLE =
   "font-display text-pretty underline decoration-transparent decoration-1 underline-offset-[5px] transition-[text-decoration-color] duration-200 group-hover:decoration-ink-3";
@@ -81,14 +86,14 @@ const DRAFT = "rounded-full border border-rule-2 px-2 py-0.5 text-ink-2";
                 style={`background:${topicColour(topic)}`}
                 aria-hidden="true"
               />
-              <span class="text-ink">{topic}</span>
+              <span class="text-ink">{topicName}</span>
               <span aria-hidden="true">·</span>
             </>
           )}
-          <time datetime={publishDate.toISOString()}>{formatPostDate(publishDate)}</time>
+          <time datetime={publishDate.toISOString()}>{date}</time>
           <span aria-hidden="true">·</span>
-          <span>{readingMinutes(post)} min read</span>
-          {draft && <span class={DRAFT}>Draft</span>}
+          <span>{minutes}</span>
+          {draft && <span class={DRAFT}>{t.post.draft}</span>}
         </p>
         <h2
           class:list={[
@@ -100,7 +105,7 @@ const DRAFT = "rounded-full border border-rule-2 px-2 py-0.5 text-ink-2";
         </h2>
         <p class="mt-4 text-lg leading-[1.55] text-pretty text-ink-2">{description}</p>
         <p class="mt-4 flex min-h-11 items-center gap-2 font-semibold">
-          Read article
+          {t.post.readArticle}
           <Icon name="arrow" class={ARROW} />
         </p>
       </div>
@@ -116,10 +121,10 @@ const DRAFT = "rounded-full border border-rule-2 px-2 py-0.5 text-ink-2";
                     style={`background:${topicColour(topic)}`}
                     aria-hidden="true"
                   />
-                  {topic}
+                  {topicName}
                 </>
               )}
-              {draft && <span class={DRAFT}>Draft</span>}
+              {draft && <span class={DRAFT}>{t.post.draft}</span>}
             </p>
           )}
           <h2
@@ -134,8 +139,8 @@ const DRAFT = "rounded-full border border-rule-2 px-2 py-0.5 text-ink-2";
         </div>
         <p class="mx-5 mt-5 flex items-center justify-between gap-3 border-t border-rule pt-3.5 pb-4 font-mono text-[11px] tracking-[0.14em] text-ink-2 uppercase">
           <span>
-            <time datetime={publishDate.toISOString()}>{formatPostDate(publishDate)}</time>
-            · {readingMinutes(post)} min read
+            <time datetime={publishDate.toISOString()}>{date}</time>
+            · {minutes}
           </span>
           <Icon name="arrow" class={`${ARROW} text-ink`} />
         </p>

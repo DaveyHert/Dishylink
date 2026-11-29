@@ -8,6 +8,20 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   site: "https://dishylink.com",
   output: "static",
-  integrations: [sitemap({ filter: (page) => !page.includes("/admin") })],
+  // Mirrors src/i18n/locales.ts. English stays at the root so no existing URL moves.
+  i18n: {
+    locales: ["en", "es", "fr", "de", "pt"],
+    defaultLocale: "en",
+    routing: { prefixDefaultLocale: false },
+  },
+  integrations: [
+    sitemap({
+      filter: (page) => !page.includes("/admin"),
+      i18n: {
+        defaultLocale: "en",
+        locales: { en: "en", es: "es", fr: "fr", de: "de", pt: "pt-BR" },
+      },
+    }),
+  ],
   vite: { plugins: [tailwindcss()] },
 });
