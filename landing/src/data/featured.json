@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-11-04",
+  "fetchedAt": "2026-11-24",
   "featured": [
     {
       "kind": "video",
@@ -9,7 +9,7 @@
       "publisher": "DISHYtech",
       "author": null,
       "date": "2026-09-29",
-      "views": 51954,
+      "views": 55158,
       "seconds": 1451,
       "thumb": "yt-eSyFHaO211Q.webp",
       "avatar": "yt-eSyFHaO211Q-channel.webp"
@@ -26,6 +26,19 @@
       "seconds": null,
       "thumb": "makeuseof-com.webp",
       "avatar": "makeuseof-com-icon.webp"
+    },
+    {
+      "kind": "article",
+      "url": "https://windowsforum.com/news/dishylink-for-windows-10-11-starlink-desktop-monitoring-alerts-and-router-controls.448987/",
+      "title": "Dishylink for Windows 10 & 11: Starlink Desktop Monitoring, Alerts and Router Controls",
+      "language": null,
+      "publisher": "WindowsForum",
+      "author": null,
+      "date": "2026-10-18",
+      "views": null,
+      "seconds": null,
+      "thumb": null,
+      "avatar": "windowsforum-com-icon.webp"
     },
     {
       "kind": "article",
@@ -48,7 +61,7 @@
       "publisher": "Diego Dicas Tech",
       "author": null,
       "date": "2026-09-13",
-      "views": 37527,
+      "views": 38769,
       "seconds": 647,
       "thumb": "yt-gfOi7aQ7iUw.webp",
       "avatar": "yt-gfOi7aQ7iUw-channel.webp"
@@ -87,7 +100,7 @@
       "publisher": "Unbox Centric",
       "author": null,
       "date": "2026-08-11",
-      "views": 289,
+      "views": 344,
       "seconds": 42,
       "thumb": "yt-Vt6eGzPSmsE.webp",
       "avatar": "yt-Vt6eGzPSmsE-channel.webp"
@@ -100,7 +113,7 @@
       "publisher": "Reed Floren",
       "author": null,
       "date": "2026-09-09",
-      "views": 110,
+      "views": 118,
       "seconds": 44,
       "thumb": "yt-_nreUexhEM0.webp",
       "avatar": "yt-_nreUexhEM0-channel.webp"
