@@ -97,9 +97,7 @@ export function buildUptimeSummary(
   const windowStartMs = now - windowMs;
 
   // Only ended outages within the 30-day window.
-  const inWindow = reports.filter(
-    (r) => r.endMs >= windowStartMs && r.startMs <= now,
-  );
+  const inWindow = reports.filter((r) => r.endMs >= windowStartMs && r.startMs <= now);
 
   // Clamp each outage to the window so a long outage that started before the
   // window doesn't inflate the numbers.
@@ -117,9 +115,7 @@ export function buildUptimeSummary(
 
   // MTTR: mean outage duration.
   const mttrMs =
-    clipped.length > 0
-      ? clipped.reduce((sum, r) => sum + r.durationMs, 0) / clipped.length
-      : null;
+    clipped.length > 0 ? clipped.reduce((sum, r) => sum + r.durationMs, 0) / clipped.length : null;
 
   // MTBF: mean gap between consecutive outage starts. Requires ≥2 outages.
   let mtbfMs: number | null = null;
@@ -162,9 +158,7 @@ export function buildUptimeSummary(
   // report is clearly recorded; days with no reports are marked as "perfect"
   // unless they are before the first report.
   const firstReportDay =
-    inWindow.length > 0
-      ? dayStartMs(Math.min(...inWindow.map((r) => r.startMs)))
-      : null;
+    inWindow.length > 0 ? dayStartMs(Math.min(...inWindow.map((r) => r.startMs))) : null;
 
   const days: DayBucket[] = [];
   let cursor = dayStartMs(windowStartMs);

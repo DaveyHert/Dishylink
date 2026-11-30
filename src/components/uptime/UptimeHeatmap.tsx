@@ -51,10 +51,7 @@ export function UptimeHeatmap({ days }: UptimeHeatmapProps) {
   // Pad the start so the first cell lands on the correct weekday column.
   const firstDay = days[0];
   const firstDow = new Date(firstDay.dayMs).getDay(); // 0 = Sun
-  const paddedDays: (DayBucket | null)[] = [
-    ...Array<null>(firstDow).fill(null),
-    ...days,
-  ];
+  const paddedDays: (DayBucket | null)[] = [...Array<null>(firstDow).fill(null), ...days];
 
   // Split into weeks (columns of 7).
   const weeks: (DayBucket | null)[][] = [];
@@ -89,12 +86,7 @@ export function UptimeHeatmap({ days }: UptimeHeatmapProps) {
 
   return (
     <div className='overflow-x-auto'>
-      <svg
-        width={svgWidth}
-        height={svgHeight}
-        aria-label={t("uptime.heatmapAriaLabel")}
-        role='img'
-      >
+      <svg width={svgWidth} height={svgHeight} aria-label={t("uptime.heatmapAriaLabel")} role='img'>
         {/* Month labels */}
         {monthLabels.map(({ weekIndex, label }) => (
           <text
@@ -133,9 +125,7 @@ export function UptimeHeatmap({ days }: UptimeHeatmapProps) {
             const color = QUALITY_COLOR[cell.quality];
             const opacity = QUALITY_OPACITY[cell.quality];
             const outageLabel =
-              cell.totalOutageMs > 0
-                ? ` · ${formatDurationMs(cell.totalOutageMs, t)} outage`
-                : "";
+              cell.totalOutageMs > 0 ? ` · ${formatDurationMs(cell.totalOutageMs, t)} outage` : "";
             const title =
               cell.quality === "none"
                 ? `${cell.dateLabel} — not recorded`

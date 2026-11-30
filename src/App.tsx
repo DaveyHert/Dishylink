@@ -227,11 +227,7 @@ export default function App() {
       )}
       {/* Uptime / SLA modal */}
       {openPanel === "uptime" && (
-        <DetailsModal
-          title={t("navigation.uptime")}
-          onClose={() => setOpenPanel(null)}
-          size='wide'
-        >
+        <DetailsModal title={t("navigation.uptime")} onClose={() => setOpenPanel(null)} size='wide'>
           <UptimePanel />
         </DetailsModal>
       )}

@@ -53,10 +53,8 @@ export function UptimePanel() {
 
   const noData = summary.outageCount === 0 && summary.days.every((d) => d.quality === "none");
 
-  const mtbfLabel =
-    summary.mtbfMs !== null ? formatDurationMs(summary.mtbfMs, t) : t("uptime.na");
-  const mttrLabel =
-    summary.mttrMs !== null ? formatDurationMs(summary.mttrMs, t) : t("uptime.na");
+  const mtbfLabel = summary.mtbfMs !== null ? formatDurationMs(summary.mtbfMs, t) : t("uptime.na");
+  const mttrLabel = summary.mttrMs !== null ? formatDurationMs(summary.mttrMs, t) : t("uptime.na");
   const totalOutageLabel =
     summary.totalOutageMs > 0 ? formatDurationMs(summary.totalOutageMs, t) : t("uptime.none");
 
@@ -66,9 +64,7 @@ export function UptimePanel() {
         {t("uptime.title")}
       </h1>
 
-      {noData && (
-        <p className='text-[13px] text-muted-foreground'>{t("uptime.noDataYet")}</p>
-      )}
+      {noData && <p className='text-[13px] text-muted-foreground'>{t("uptime.noDataYet")}</p>}
 
       {/* Stat row */}
       <section className='grid grid-cols-2 gap-3.5 sm:grid-cols-4'>
@@ -83,30 +79,17 @@ export function UptimePanel() {
           value={String(summary.outageCount)}
           sub={t("uptime.statOutagesSub", { duration: totalOutageLabel })}
         />
-        <Stat
-          label={t("uptime.statMTBF")}
-          value={mtbfLabel}
-          sub={t("uptime.statMTBFSub")}
-        />
-        <Stat
-          label={t("uptime.statMTTR")}
-          value={mttrLabel}
-          sub={t("uptime.statMTTRSub")}
-        />
+        <Stat label={t("uptime.statMTBF")} value={mtbfLabel} sub={t("uptime.statMTBFSub")} />
+        <Stat label={t("uptime.statMTTR")} value={mttrLabel} sub={t("uptime.statMTTRSub")} />
       </section>
 
       {/* Heatmap */}
-      <SectionCard
-        title={t("uptime.heatmapTitle")}
-        meta={t("uptime.heatmapMeta")}
-      >
+      <SectionCard title={t("uptime.heatmapTitle")} meta={t("uptime.heatmapMeta")}>
         <UptimeHeatmap days={summary.days} />
       </SectionCard>
 
       {/* How is this measured? */}
-      <p className='text-[12px] text-muted-foreground'>
-        {t("uptime.howMeasured")}
-      </p>
+      <p className='text-[12px] text-muted-foreground'>{t("uptime.howMeasured")}</p>
     </main>
   );
 }

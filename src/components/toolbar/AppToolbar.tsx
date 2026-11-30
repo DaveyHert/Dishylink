@@ -17,7 +17,14 @@ import { UptimeIcon } from "../../assets/icons/UptimeIcon";
 // The `id` of each destination matches the App's panel key, which is how a
 // toolbar lights the open one.
 export type ToolbarItemId =
-  "speedtest" | "alignment" | "datausage" | "network" | "account" | "satellite" | "uptime" | "settings";
+  | "speedtest"
+  | "alignment"
+  | "datausage"
+  | "network"
+  | "account"
+  | "satellite"
+  | "uptime"
+  | "settings";
 
 export interface ToolbarItem {
   id: ToolbarItemId;

@@ -91,7 +91,9 @@ describe("buildUptimeSummary", () => {
     // A single report 2 days ago — days before that should be 'none'.
     const r = report(NOW - 2 * DAY, NOW - 2 * DAY + 60_000);
     const summary = buildUptimeSummary([r], NOW);
-    const dayWithOutage = summary.days.find((d) => d.quality === "degraded" || d.quality === "poor");
+    const dayWithOutage = summary.days.find(
+      (d) => d.quality === "degraded" || d.quality === "poor",
+    );
     expect(dayWithOutage).toBeDefined();
     // Everything before the first report day should be "none".
     const firstReportIdx = summary.days.findIndex((d) => d.quality !== "none");
