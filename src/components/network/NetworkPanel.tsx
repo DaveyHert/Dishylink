@@ -304,31 +304,31 @@ function NetworkPanelBody({
           )}
           {/* Pauses already scheduled, switchable without leaving the list. */}
           <ScheduledPauseOverview deviceGroups={deviceGroups} />
-          {/* Pause-all and scheduled-pause controls — shown only when the cloud
-              account is ready so the writes can actually reach the router. */}
-          {cloudReady && sortedDevices.length > 0 && (
-            <div className='mb-3 flex flex-wrap items-center gap-2'>
-              <PauseAllButton
-                devices={sortedDevices}
-                selfClientId={selfClientId}
-                disabled={!cloudReady}
-              />
-              <ScheduledPauseDialog
-                devices={sortedDevices}
-                selfClientId={selfClientId}
-                existingGroups={deviceGroups.groups}
-                open={schedulingPause}
-                onOpenChange={setSchedulingPause}
-                onSaved={() => {
-                  setSchedulingPause(false);
-                  // The form writes its own request, so the overview's poll would
-                  // otherwise show the old list until its next tick.
-                  void deviceGroups.reload();
-                }}
-              />
-            </div>
-          )}
           <ListSection
+            actions={
+              cloudReady && sortedDevices.length > 0 ? (
+                <>
+                  <PauseAllButton
+                    devices={sortedDevices}
+                    selfClientId={selfClientId}
+                    disabled={!cloudReady}
+                  />
+                  <ScheduledPauseDialog
+                    devices={sortedDevices}
+                    selfClientId={selfClientId}
+                    existingGroups={deviceGroups.groups}
+                    open={schedulingPause}
+                    onOpenChange={setSchedulingPause}
+                    onSaved={() => {
+                      setSchedulingPause(false);
+                      // The form writes its own request, so the overview's poll would
+                      // otherwise show the old list until its next tick.
+                      void deviceGroups.reload();
+                    }}
+                  />
+                </>
+              ) : undefined
+            }
             caption={`${t("network.deviceCount", { count: devices.length })} · ${
               viaCloud
                 ? network.accountRosterError
@@ -432,11 +432,25 @@ function TabLabel({ text, count }: { text: string; count?: number }) {
 }
 
 /** Caption line plus the scrolling row list — identical framing on both tabs. */
-function ListSection({ caption, children }: { caption: string; children: React.ReactNode }) {
+function ListSection({
+  caption,
+  actions,
+  children,
+}: {
+  caption: string;
+  /** Small controls at the caption's right, acting on the whole list. */
+  actions?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <>
-      <div className='text-[11.5px] font-medium text-muted-foreground' style={{ marginBottom: 8 }}>
-        {caption}
+      <div
+        className='flex items-center justify-between gap-2 text-[11.5px] font-medium text-muted-foreground'
+        style={{ marginBottom: 8 }}
+      >
+        <span className='min-w-0 truncate'>{caption}</span>
+        {/* Negative margin keeps the caption line its own height with the buttons in it. */}
+        {actions && <span className='-my-1 flex flex-none items-center gap-1.5'>{actions}</span>}
       </div>
       <div className='thin-scroll flex max-h-[660px] flex-col gap-1.5 overflow-y-auto'>
         {children}

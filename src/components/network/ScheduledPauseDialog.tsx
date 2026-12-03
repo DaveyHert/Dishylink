@@ -27,6 +27,7 @@ import { usageKey } from "@core/clientUsage";
 import { displayName } from "./networkFormat";
 import { apiRequest } from "../../lib/apiHost";
 import { Button } from "../ui/button";
+import { RevealButton } from "./RevealButton";
 import { SpinLoader } from "../loaders/SpinLoader";
 import { TimeOfDayField } from "../ui/time-of-day-field";
 import { useTimeLocale } from "../../hooks/useTimeLocale";
@@ -199,15 +200,12 @@ export function ScheduledPauseDialog({
 
   return (
     <>
-      <Button
+      <RevealButton
         variant='secondary'
-        size='sm'
-        className='flex cursor-pointer items-center gap-1.5'
+        icon={<CalendarClock />}
+        label={t("pauseAll.scheduleButton")}
         onClick={openDialog}
-      >
-        <CalendarClock className='size-3.5' />
-        {t("pauseAll.scheduleButton")}
-      </Button>
+      />
 
       <Dialog open={open} onOpenChange={(next) => (next ? openDialog() : closeDialog())}>
         <DialogContent

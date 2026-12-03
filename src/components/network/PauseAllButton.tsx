@@ -19,9 +19,11 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertCircleIcon, MoonIcon, RefreshCwIcon } from "lucide-react";
+import { AlertCircleIcon } from "lucide-react";
+import { PauseIcon } from "../../assets/icons/PauseIcon";
 import type { WifiClientJson } from "@core/dishClient";
 import { Button } from "../ui/button";
+import { RevealButton } from "./RevealButton";
 import { Badge } from "../ui/badge";
 import { SpinLoader } from "../loaders/SpinLoader";
 import {
@@ -79,13 +81,42 @@ export function PauseAllButton({
   const directionLabel =
     lastDirection === "pause" ? t("pauseAll.pausing") : t("pauseAll.unpausing");
 
+  const label =
+    busy && progress
+      ? `${directionLabel} ${t("pauseAll.progress", { done: progress.done, total: progress.total })}`
+      : anyPaused
+        ? t("pauseAll.unpauseAll")
+        : t("pauseAll.pauseAll");
+
   return (
     <>
-      <Button
-        variant={anyPaused ? "outline" : "secondary"}
-        size='sm'
+      {!busy && failed.length > 0 && (
+        <RevealButton
+          variant='ghost'
+          className='text-destructive hover:text-destructive'
+          icon={<AlertCircleIcon />}
+          label={`${t("pauseAll.partialFail", { count: failed.length })} · ${t("pauseAll.retryFailed")}`}
+          onClick={() =>
+            void run(
+              lastDirection === "pause",
+              failed.map((result) => ({ clientId: result.clientId, name: result.name })),
+            )
+          }
+        />
+      )}
+      <RevealButton
+        variant='secondary'
         disabled={disabled || busy}
-        className='flex cursor-pointer items-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-70'
+        open={busy}
+        className='disabled:cursor-not-allowed'
+        icon={
+          busy ? (
+            <SpinLoader variant='segment' size={12} label={directionLabel} />
+          ) : (
+            <PauseIcon size={12} playing={!anyPaused} />
+          )
+        }
+        label={label}
         onClick={() => {
           if (anyPaused) void run(false, pauseTargets(devices, selfClientId, false));
           else {
@@ -93,41 +124,7 @@ export function PauseAllButton({
             setConfirming(true);
           }
         }}
-      >
-        {busy ? (
-          <SpinLoader variant='segment' size={14} label={directionLabel} />
-        ) : (
-          <MoonIcon className='size-3.5' />
-        )}
-        {busy && progress
-          ? `${directionLabel} ${t("pauseAll.progress", {
-              done: progress.done,
-              total: progress.total,
-            })}`
-          : anyPaused
-            ? t("pauseAll.unpauseAll")
-            : t("pauseAll.pauseAll")}
-      </Button>
-
-      {!busy && failed.length > 0 && (
-        <span className='flex items-center gap-1.5 text-[11.5px] text-destructive'>
-          <AlertCircleIcon className='size-3.5 flex-none' />
-          <span>{t("pauseAll.partialFail", { count: failed.length })}</span>
-          <button
-            type='button'
-            className='flex cursor-pointer items-center gap-1 underline underline-offset-2 hover:no-underline'
-            onClick={() =>
-              void run(
-                lastDirection === "pause",
-                failed.map((result) => ({ clientId: result.clientId, name: result.name })),
-              )
-            }
-          >
-            <RefreshCwIcon className='size-3' />
-            {t("pauseAll.retryFailed")}
-          </button>
-        </span>
-      )}
+      />
 
       <Dialog
         open={confirming}
