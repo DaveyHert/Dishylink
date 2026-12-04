@@ -1,17 +1,8 @@
-// Service layer for bulk device pause operations.
+// Pausing or unpausing many devices at once: which ones, and the writes.
 //
-// Pure functions only — no React, no i18n, no UI state. This keeps the
-// logic unit-testable independently of the component tree and makes the
-// component responsible only for display, not for the sequencing of writes.
-//
-// Design decisions:
-// - Writes are serial, not concurrent. The cloud gateway serialises them on
-//   its own side anyway, and serial sends give us accurate per-device progress.
-// - Each device's outcome is recorded before moving to the next, so a network
-//   drop mid-way leaves a correct partial record rather than an unknown state.
-// - The function never throws: every error is captured per-device so callers
-//   can display partial results and offer a targeted retry. A failed write is
-//   logged here; successful ones are already visible in the returned results.
+// Writes go one at a time. Each is a cloud request the router applies on its
+// own schedule, and one at a time gives an honest per-device count and a record
+// of exactly which ones failed, so a retry touches only those.
 
 import { setRouterClientPaused } from "../../lib/routerClientUpdate";
 import type { WifiClientJson } from "@core/dishClient";
@@ -36,22 +27,19 @@ export interface BulkPauseProgress {
   results: PauseResult[];
 }
 
-export type ProgressCallback = (progress: BulkPauseProgress) => void;
+/** Whether a roster entry is the device viewing the dashboard. */
+export type IsViewer = (device: WifiClientJson) => boolean;
 
 /**
- * Pause or unpause every device in `targets` serially.
- *
- * Reports progress after each write so the UI can show "Pausing 3 of 7…"
- * rather than a bare spinner. Never throws — all errors are captured in
- * `PauseResult.outcome === "failed"`.
+ * Pause or unpause each target in turn, reporting after every write. Never
+ * throws: a failed write is recorded against its device and the run carries on.
  */
 export async function applyPauseAll(
   targets: PauseTarget[],
   pausing: boolean,
-  onProgress: ProgressCallback,
+  onProgress: (progress: BulkPauseProgress) => void,
 ): Promise<PauseResult[]> {
   const results: PauseResult[] = [];
-
   for (const target of targets) {
     let outcome: DeviceOutcome = "success";
     let error: string | undefined;
@@ -60,44 +48,31 @@ export async function applyPauseAll(
     } catch (err) {
       outcome = "failed";
       error = (err as Error).message ?? "Unknown error";
-      console.warn(
-        `[pauseAll] failed to ${pausing ? "pause" : "unpause"} ${target.name}: ${error}`,
-      );
     }
     results.push({ clientId: target.clientId, name: target.name, outcome, error });
     onProgress({ done: results.length, total: targets.length, results: [...results] });
   }
-
   return results;
 }
 
 /**
- * Build the list of devices that should be acted on for a pause or unpause.
- *
- * - Never includes the viewer's own device.
- * - `pausing=true`  → only devices not yet paused (idempotent, skips already-paused).
- * - `pausing=false` → only devices currently paused.
+ * Devices a bulk pause may touch: never the viewer's own, since a device that
+ * pauses itself has nothing left to unpause it with, and never one the router
+ * gave no id to address it by.
  */
-export function pauseTargets(
-  devices: WifiClientJson[],
-  selfClientId: number | undefined,
-  pausing: boolean,
-): PauseTarget[] {
-  return devices
-    .filter((d) => {
-      if (d.clientId === undefined || d.clientId === selfClientId) return false;
-      return pausing ? d.blocked !== true : d.blocked === true;
-    })
-    .map((d) => ({
-      clientId: d.clientId!,
-      name: d.givenName ?? d.macAddress ?? String(d.clientId),
-    }));
+export function pauseableDevices(devices: WifiClientJson[], isViewer: IsViewer): WifiClientJson[] {
+  return devices.filter((device) => device.clientId !== undefined && !isViewer(device));
 }
 
-/** Devices the button can ever act on (non-self, have a clientId). */
-export function pauseableDevices(
+/** The writes a pause or an unpause owes: pausing skips what is already paused,
+ *  unpausing touches only what is. */
+export function pauseTargets(
   devices: WifiClientJson[],
-  selfClientId: number | undefined,
-): WifiClientJson[] {
-  return devices.filter((d) => d.clientId !== undefined && d.clientId !== selfClientId);
+  isViewer: IsViewer,
+  pausing: boolean,
+  nameOf: (device: WifiClientJson) => string,
+): PauseTarget[] {
+  return pauseableDevices(devices, isViewer)
+    .filter((device) => (pausing ? device.blocked !== true : device.blocked === true))
+    .map((device) => ({ clientId: device.clientId as number, name: nameOf(device) }));
 }

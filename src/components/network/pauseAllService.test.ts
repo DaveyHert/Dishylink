@@ -26,6 +26,9 @@ beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 
+const nobody = () => false;
+const nameOf = (entry: WifiClientJson) => entry.givenName ?? `device ${entry.clientId}`;
+
 describe("pauseableDevices", () => {
   it("leaves out the viewer's own device and anything with no router id", () => {
     const devices: WifiClientJson[] = [
@@ -33,28 +36,44 @@ describe("pauseableDevices", () => {
       device(2),
       { macAddress: "aa:bb:cc:00:00:99", role: "CLIENT" },
     ];
-    expect(pauseableDevices(devices, 1).map((entry) => entry.clientId)).toEqual([2]);
+    const isViewer = (entry: WifiClientJson) => entry.clientId === 1;
+    expect(pauseableDevices(devices, isViewer).map((entry) => entry.clientId)).toEqual([2]);
   });
 
-  it("includes every device when the viewer is unresolved", () => {
-    expect(pauseableDevices([device(1), device(2)], undefined)).toHaveLength(2);
+  it("leaves out the viewer's device when it is known only by its address", () => {
+    // No clientId for the viewer: matched by MAC alone, as the rows do.
+    const isViewer = (entry: WifiClientJson) => entry.macAddress === "aa:bb:cc:00:00:02";
+    expect(
+      pauseableDevices([device(1), device(2), device(3)], isViewer).map((entry) => entry.clientId),
+    ).toEqual([1, 3]);
   });
 });
 
 describe("pauseTargets", () => {
   it("given: pausing, should: skip devices already paused", () => {
-    const targets = pauseTargets([device(1), device(2, true), device(3)], undefined, true);
+    const targets = pauseTargets([device(1), device(2, true), device(3)], nobody, true, nameOf);
     expect(targets.map((target) => target.clientId)).toEqual([1, 3]);
   });
 
   it("given: unpausing, should: touch only devices that are paused", () => {
-    const targets = pauseTargets([device(1), device(2, true), device(3, true)], undefined, false);
+    const targets = pauseTargets(
+      [device(1), device(2, true), device(3, true)],
+      nobody,
+      false,
+      nameOf,
+    );
     expect(targets.map((target) => target.clientId)).toEqual([2, 3]);
   });
 
-  it("given: no name on the roster, should: still name the target readably", () => {
-    const [target] = pauseTargets([device(4, false, undefined)], undefined, true);
-    expect(target.name).toBe("aa:bb:cc:00:00:04");
+  it("given: the viewer is paused, should: never include it, even when unpausing", () => {
+    const isViewer = (entry: WifiClientJson) => entry.clientId === 2;
+    const targets = pauseTargets([device(1, true), device(2, true)], isViewer, false, nameOf);
+    expect(targets.map((target) => target.clientId)).toEqual([1]);
+  });
+
+  it("names each target the way it is given", () => {
+    const [target] = pauseTargets([device(4, false, "Tablet")], nobody, true, nameOf);
+    expect(target.name).toBe("Tablet");
   });
 });
 

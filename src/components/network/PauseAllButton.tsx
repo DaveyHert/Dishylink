@@ -39,20 +39,21 @@ import {
   pauseableDevices,
   pauseTargets,
   type BulkPauseProgress,
+  type IsViewer,
   type PauseResult,
   type PauseTarget,
 } from "./pauseAllService";
+import { displayName } from "./networkFormat";
 
 export function PauseAllButton({
   devices,
-  selfClientId,
-  disabled,
+  isViewer,
 }: {
   devices: WifiClientJson[];
-  selfClientId: number | undefined;
-  disabled?: boolean;
+  isViewer: IsViewer;
 }) {
   const { t } = useTranslation();
+  const nameOf = (device: WifiClientJson) => displayName(device, t);
   const [confirming, setConfirming] = useState(false);
   const [progress, setProgress] = useState<BulkPauseProgress | null>(null);
   const [results, setResults] = useState<PauseResult[] | null>(null);
@@ -60,7 +61,7 @@ export function PauseAllButton({
   const [lastDirection, setLastDirection] = useState<"pause" | "unpause">("pause");
 
   // State comes from the roster, never from what we asked for.
-  const pauseable = pauseableDevices(devices, selfClientId);
+  const pauseable = pauseableDevices(devices, isViewer);
   const anyPaused = pauseable.some((d) => d.blocked === true);
   const busy = progress !== null;
 
@@ -106,7 +107,7 @@ export function PauseAllButton({
       )}
       <RevealButton
         variant='secondary'
-        disabled={disabled || busy}
+        disabled={busy}
         open={busy}
         className='disabled:cursor-not-allowed'
         icon={
@@ -118,7 +119,7 @@ export function PauseAllButton({
         }
         label={label}
         onClick={() => {
-          if (anyPaused) void run(false, pauseTargets(devices, selfClientId, false));
+          if (anyPaused) void run(false, pauseTargets(devices, isViewer, false, nameOf));
           else {
             setResults(null);
             setConfirming(true);
@@ -152,9 +153,7 @@ export function PauseAllButton({
                 key={device.clientId}
                 className='flex items-center justify-between gap-2 px-1.5 py-1'
               >
-                <span className='truncate text-[12.5px] text-foreground'>
-                  {device.givenName ?? device.macAddress ?? String(device.clientId)}
-                </span>
+                <span className='truncate text-[12.5px] text-foreground'>{nameOf(device)}</span>
                 {device.blocked ? (
                   <Badge tone='neutral'>{t("network.paused")}</Badge>
                 ) : (
@@ -180,7 +179,7 @@ export function PauseAllButton({
               disabled={busy}
               onClick={() => {
                 setConfirming(false);
-                void run(true, pauseTargets(devices, selfClientId, true));
+                void run(true, pauseTargets(devices, isViewer, true, nameOf));
               }}
             >
               {t("pauseAll.confirmAction")}

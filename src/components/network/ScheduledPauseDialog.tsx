@@ -25,6 +25,7 @@ import type { WifiClientJson } from "@core/dishClient";
 import type { DeviceGroup } from "@core/deviceGroup";
 import { usageKey } from "@core/clientUsage";
 import { displayName } from "./networkFormat";
+import type { IsViewer } from "./pauseAllService";
 import { apiRequest } from "../../lib/apiHost";
 import { Button } from "../ui/button";
 import { RevealButton } from "./RevealButton";
@@ -79,14 +80,14 @@ function localZone(): string {
 
 export function ScheduledPauseDialog({
   devices,
-  selfClientId,
+  isViewer,
   existingGroups,
   open,
   onOpenChange,
   onSaved,
 }: {
   devices: WifiClientJson[];
-  selfClientId: number | undefined;
+  isViewer: IsViewer;
   /** Schedules already on the recorder, to spot one these terms would twin. */
   existingGroups: readonly DeviceGroup[];
   open: boolean;
@@ -105,7 +106,7 @@ export function ScheduledPauseDialog({
   };
 
   const candidates = devices
-    .filter((device) => device.clientId !== undefined && device.clientId !== selfClientId)
+    .filter((device) => device.clientId !== undefined && !isViewer(device))
     .map((device) => ({
       clientKey: usageKey(device.clientId, device.macAddress),
       label: displayName(device, t),

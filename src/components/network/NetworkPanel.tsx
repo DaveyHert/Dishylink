@@ -41,7 +41,7 @@ import { useOuiRegistry } from "../../hooks/useOuiRegistry";
 import { useClientTotals } from "../../hooks/useClientTotals";
 import { useNow } from "../../hooks/useNow";
 import { usageKey } from "@core/clientUsage";
-import { clientHasCounters } from "@core/dishClient";
+import { clientHasCounters, type WifiClientJson } from "@core/dishClient";
 import { clientEntryKey, displayName, isClientDevice, liveThroughputMbps } from "./networkFormat";
 import type { MemberCandidate } from "./rules/allowanceTerms";
 import { PauseAllButton } from "./PauseAllButton";
@@ -119,9 +119,11 @@ function NetworkPanelBody({
   const accountUnavailable = cloudStatus !== "loading" && cloudStatus !== "ready";
   const needsAccount = cloudStatus === "not-connected";
   const needsSelfDevice = selfDeviceHost() !== null && selfResolved && !selfIdentified(self);
-  const cloudReady = cloudStatus === "ready";
-  // The viewer's own clientId — used by pause-all to skip itself.
-  const selfClientId = self.clientId;
+  // The same two conditions a single device's pause control needs: an account
+  // to send the writes, and knowing which row is this device, without which a
+  // pause of "everything else" could take this device too.
+  const bulkPauseAvailable = cloudStatus === "ready" && selfIdentified(self);
+  const isViewer = (device: WifiClientJson) => matchesSelf(device, self);
   // Schedules already on the recorder: the overview lists them, and the quick
   // form checks them so it updates one rather than creating a twin.
   const deviceGroups = useDeviceGroups();
@@ -306,16 +308,12 @@ function NetworkPanelBody({
           <ScheduledPauseOverview deviceGroups={deviceGroups} />
           <ListSection
             actions={
-              cloudReady && sortedDevices.length > 0 ? (
+              bulkPauseAvailable && sortedDevices.length > 0 ? (
                 <>
-                  <PauseAllButton
-                    devices={sortedDevices}
-                    selfClientId={selfClientId}
-                    disabled={!cloudReady}
-                  />
+                  <PauseAllButton devices={sortedDevices} isViewer={isViewer} />
                   <ScheduledPauseDialog
                     devices={sortedDevices}
-                    selfClientId={selfClientId}
+                    isViewer={isViewer}
                     existingGroups={deviceGroups.groups}
                     open={schedulingPause}
                     onOpenChange={setSchedulingPause}
