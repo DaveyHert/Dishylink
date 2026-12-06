@@ -9,8 +9,6 @@
 // Phase 2 — Scheduling:
 //   - Weekday/weekend selection, by preset or day by day.
 //   - Validation before the write: at least one day, and start ≠ end.
-//   - Timezone named under the hour pickers, since the recorder evaluates the
-//     window in this machine's local time.
 //   - Duplicate detection: terms that match an existing schedule update that
 //     schedule instead of creating a second one beside it.
 //
@@ -22,11 +20,10 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CalendarClock } from "lucide-react";
 import type { WifiClientJson } from "@core/dishClient";
-import type { DeviceGroup } from "@core/deviceGroup";
 import { usageKey } from "@core/clientUsage";
 import { displayName } from "./networkFormat";
+import type { DeviceGroups } from "../../hooks/useDeviceGroups";
 import type { IsViewer } from "./pauseAllService";
-import { apiRequest } from "../../lib/apiHost";
 import { Button } from "../ui/button";
 import { RevealButton } from "./RevealButton";
 import { SpinLoader } from "../loaders/SpinLoader";
@@ -44,7 +41,6 @@ import {
   validateSchedule,
   type DayPreset,
 } from "./scheduledPauseTerms";
-import { formatScheduleParam } from "@core/schedule";
 import {
   Dialog,
   DialogContent,
@@ -70,29 +66,20 @@ const PRESETS: { preset: Exclude<DayPreset, "custom">; days: number[] }[] = [
   { preset: "weekend", days: WEEKEND },
 ];
 
-function localZone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone ?? "local time";
-  } catch {
-    return "local time";
-  }
-}
-
 export function ScheduledPauseDialog({
   devices,
   isViewer,
-  existingGroups,
+  deviceGroups,
   open,
   onOpenChange,
-  onSaved,
 }: {
   devices: WifiClientJson[];
   isViewer: IsViewer;
-  /** Schedules already on the recorder, to spot one these terms would twin. */
-  existingGroups: readonly DeviceGroup[];
+  /** The rules already set, to spot one these terms would twin, and where the
+   *  new one is saved. */
+  deviceGroups: DeviceGroups;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSaved: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const timeLocale = useTimeLocale();
@@ -151,7 +138,9 @@ export function ScheduledPauseDialog({
 
   // Recomputed as the form changes: what the write would update, if anything.
   const matchingGroup =
-    selectedKeys.length > 0 ? findMatchingGroup(existingGroups, terms, selectedKeys) : undefined;
+    selectedKeys.length > 0
+      ? findMatchingGroup(deviceGroups.groups, terms, selectedKeys)
+      : undefined;
 
   const startLabel = clockLabel(startMinute, t, timeLocale);
   const endLabel = clockLabel(endMinute, t, timeLocale);
@@ -172,31 +161,22 @@ export function ScheduledPauseDialog({
       return;
     }
 
-    const name = ruleName.trim() || t("pauseAll.scheduledRuleDefaultName");
-    const query = new URLSearchParams({
-      name,
-      members: selectedKeys.join(","),
-      allocation: "0",
-      autoPause: "1",
-      cycle: "daily",
-      schedule: formatScheduleParam(scheduledPause(terms)),
-      // Updating rather than creating is the whole point of the duplicate check.
-      ...(matchingGroup ? { group: matchingGroup.groupId } : {}),
-    });
     setSaving(true);
     setError(null);
-    try {
-      const response = await apiRequest(`/api/clients/groups?${query.toString()}`, {
-        method: "POST",
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      onSaved();
-      onOpenChange(false);
-    } catch (err) {
-      setError((err as Error).message ?? t("rules.recorderRefused"));
-    } finally {
-      setSaving(false);
-    }
+    const saved = await deviceGroups.save({
+      // Updating rather than creating is the whole point of the duplicate check.
+      groupId: matchingGroup?.groupId,
+      name: ruleName.trim() || t("pauseAll.scheduledRuleDefaultName"),
+      memberKeys: selectedKeys,
+      allocationBytes: 0,
+      autoPause: true,
+      cycle: { kind: "daily" },
+      mode: "perMember",
+      schedule: scheduledPause(terms),
+    });
+    setSaving(false);
+    if (saved) onOpenChange(false);
+    else setError(t("rules.recorderRefused"));
   };
 
   return (
@@ -298,13 +278,13 @@ export function ScheduledPauseDialog({
               />
               <TimeOfDayField label={t("rules.to")} value={endMinute} onChange={setEndMinute} />
             </div>
-            <p className='text-[11.5px] text-muted-foreground'>
-              {endMinute === startMinute
-                ? t("pauseAll.scheduleSameTime")
-                : endMinute < startMinute
-                  ? t("rules.pastMidnight")
-                  : t("pauseAll.scheduleTimezone", { zone: localZone() })}
-            </p>
+            {endMinute <= startMinute && (
+              <p className='text-[11.5px] text-muted-foreground'>
+                {endMinute === startMinute
+                  ? t("pauseAll.scheduleSameTime")
+                  : t("rules.pastMidnight")}
+              </p>
+            )}
           </div>
 
           {/* Devices. */}

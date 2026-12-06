@@ -1466,7 +1466,6 @@
     "scheduleNoDevicesAvailable": "Keine anderen Geräte im Netzwerk.",
     "scheduleNoDays": "Wählen Sie mindestens einen Tag.",
     "scheduleSameTime": "Beginn und Ende dürfen nicht gleich sein – das würde den ganzen Tag blockieren.",
-    "scheduleTimezone": "Zeiten gelten in {{zone}}.",
     "scheduleDuplicate": "Dies entspricht „{{name}}“ – beim Speichern wird dieser Zeitplan aktualisiert statt ein zweiter angelegt.",
     "scheduleCreate": "Zeitplan erstellen",
     "scheduleUpdate": "Zeitplan aktualisieren",

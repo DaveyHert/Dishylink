@@ -1479,7 +1479,6 @@
     "scheduleNoDevicesAvailable": "Aucun autre appareil sur le réseau.",
     "scheduleNoDays": "Sélectionnez au moins un jour.",
     "scheduleSameTime": "Le début et la fin ne peuvent pas être identiques : cela bloquerait toute la journée.",
-    "scheduleTimezone": "Les heures sont en {{zone}}.",
     "scheduleDuplicate": "Cela correspond à « {{name}} » : l’enregistrement mettra à jour cette programmation au lieu d’en ajouter une autre.",
     "scheduleCreate": "Créer la programmation",
     "scheduleUpdate": "Mettre à jour",

@@ -351,7 +351,6 @@
     "scheduleNoDevicesAvailable": "No other devices on the network.",
     "scheduleNoDays": "Pick at least one day.",
     "scheduleSameTime": "Start and end can’t be the same — that would block the whole day.",
-    "scheduleTimezone": "Times are in {{zone}}.",
     "scheduleDuplicate": "This matches “{{name}}”, so saving updates that schedule instead of adding another.",
     "scheduleCreate": "Create schedule",
     "scheduleUpdate": "Update schedule",

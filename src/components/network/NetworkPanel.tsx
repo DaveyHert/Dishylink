@@ -314,15 +314,9 @@ function NetworkPanelBody({
                   <ScheduledPauseDialog
                     devices={sortedDevices}
                     isViewer={isViewer}
-                    existingGroups={deviceGroups.groups}
+                    deviceGroups={deviceGroups}
                     open={schedulingPause}
                     onOpenChange={setSchedulingPause}
-                    onSaved={() => {
-                      setSchedulingPause(false);
-                      // The form writes its own request, so the overview's poll would
-                      // otherwise show the old list until its next tick.
-                      void deviceGroups.reload();
-                    }}
                   />
                 </>
               ) : undefined

@@ -1479,7 +1479,6 @@
     "scheduleNoDevicesAvailable": "Nenhum outro dispositivo na rede.",
     "scheduleNoDays": "Selecione pelo menos um dia.",
     "scheduleSameTime": "Início e fim não podem ser iguais — isso bloquearia o dia inteiro.",
-    "scheduleTimezone": "Os horários estão em {{zone}}.",
     "scheduleDuplicate": "Isto corresponde a “{{name}}”, então salvar atualiza esse agendamento em vez de criar outro.",
     "scheduleCreate": "Criar agendamento",
     "scheduleUpdate": "Atualizar agendamento",
