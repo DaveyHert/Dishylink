@@ -1,21 +1,7 @@
-// "Pause all" / bedtime-mode button for the Connected tab.
-//
-// Phase 1 — Reliability:
-//   - Partial failure recovery: each device's outcome is recorded; failed
-//     devices are named, and "Retry failed" re-runs only those, in the same
-//     direction as the run that failed them.
-//   - Accurate state: derived entirely from the live roster's `blocked` flag,
-//     never from local optimistic state, so the button can never claim a pause
-//     that the router did not take.
-//   - Safe unpause: only devices currently paused are targeted.
-//   - Duplicate-submission guard: the button and the dialog's action are both
-//     disabled while a run is in flight.
-//
-// Phase 3 — UX:
-//   - Device-level status: the confirm dialog lists devices with their live
-//     paused/active badge, so what will change is visible before it happens.
-//   - Progress feedback: a "3 of 7" counter while the run is in flight.
-//   - Partial-failure summary with a targeted retry.
+// Pause or unpause every device but the viewer's own, from the Connected tab's
+// caption. Which way it goes is read from the roster's `blocked` flags, never
+// from what was last asked for, so it cannot claim a pause the router did not
+// take.
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";

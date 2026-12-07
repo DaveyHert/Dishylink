@@ -1,20 +1,6 @@
-// Quick "scheduled pause" dialog — the common parental-control pattern made one
-// form: "pause these devices every night from 10pm to 7am".
-//
-// Under the hood this writes a device-group rule with mode=block and a weekly
-// schedule window. It reuses the same historian group API (`/api/clients/groups`)
-// that the full Rule dialog uses, so the resulting rule appears on the Rules tab
-// and can be edited or deleted from there.
-//
-// Phase 2 — Scheduling:
-//   - Weekday/weekend selection, by preset or day by day.
-//   - Validation before the write: at least one day, and start ≠ end.
-//   - Duplicate detection: terms that match an existing schedule update that
-//     schedule instead of creating a second one beside it.
-//
-// Phase 3 — UX:
-//   - The dialog states plainly which schedule it will update, if any.
-//   - Days and hours are summarised in the subtitle as they are chosen.
+// "Pause these devices every night from 10pm to 7am" as one short form. What it
+// saves is an ordinary rule (a device group whose schedule blocks), so it shows
+// on the Rules tab and is edited or deleted there like any other.
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";

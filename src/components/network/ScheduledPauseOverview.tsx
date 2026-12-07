@@ -6,9 +6,6 @@
 // one off writes autoPause=false: the timetable stays, the devices stay in it,
 // and nothing is paused — which is what "off" means for a schedule that has
 // nothing else to enforce.
-//
-// Phase 3 — UX: a schedule can be inspected and switched off without opening the
-// Rules tab, and the row says who it covers and when.
 
 import { useTranslation } from "react-i18next";
 import { Trash2 } from "lucide-react";
