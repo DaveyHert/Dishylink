@@ -3,19 +3,50 @@ import Logo from "./Logo.astro";
 import Button from "./Button.astro";
 import Icon from "./Icon.astro";
 import SponsorMenu from "./SponsorMenu.astro";
-import { GITHUB, X, PRIVACY, STARLINK_REFERRAL } from "../constants";
+import JobmateBanner from "./JobmateBanner.astro";
+import LanguageMenu from "./LanguageMenu.astro";
+import { BLOG, GITHUB, X, PRIVACY, STARLINK_REFERRAL } from "../constants";
+import { localizePath, useLocale } from "../i18n";
 
-const links = [
-  { label: "Features", href: "#features" },
-  { label: "Privacy", href: PRIVACY },
-  { label: "FAQ", href: "#faq" },
-  { label: "Contribute", href: GITHUB },
-  { label: "Order Starlink", href: STARLINK_REFERRAL },
+interface NavLink {
+  label: string;
+  href: string;
+}
+
+interface Props {
+  /** False on pages that exist in English only, where the other languages would 404. */
+  languages?: boolean;
+}
+
+const { languages = true } = Astro.props;
+const { locale, t } = useLocale(Astro);
+const local = (path: string) => localizePath(locale, path);
+
+const links: (NavLink | { label: string; children: NavLink[] })[] = [
+  { label: t.nav.features, href: local("/#features") },
+  { label: t.nav.reviews, href: local("/#reviews") },
+  { label: t.nav.blog, href: local(BLOG) },
+  { label: t.nav.faq, href: local("/#faq") },
+  {
+    label: t.nav.more,
+    children: [
+      { label: t.nav.privacy, href: local(PRIVACY) },
+      { label: t.nav.contribute, href: GITHUB },
+    ],
+  },
+  { label: t.nav.orderStarlink, href: STARLINK_REFERRAL },
 ];
+const flatLinks = links.flatMap((link) => ("children" in link ? link.children : [link]));
+
+const newTab = (href: string) =>
+  href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {};
+
+const glassPanel =
+  "overflow-hidden rounded-xl border border-rule/50 bg-[color-mix(in_srgb,var(--color-surface)_80%,transparent)] text-ink shadow-[0_12px_40px_rgb(0_0_0/0.28),inset_0_1px_0_rgb(255_255_255/0.08)] backdrop-blur-xl backdrop-saturate-150 dark:bg-[color-mix(in_srgb,#0e0e0e_80%,transparent)] dark:shadow-[0_12px_40px_rgb(0_0_0/0.45),inset_0_1px_0_rgb(255_255_255/0.08)]";
 
 const socials = [
-  { href: GITHUB, icon: "github", label: "Dishylink on GitHub" },
-  { href: X, icon: "x", label: "@daveyhert on X" },
+  { href: GITHUB, icon: "github", label: t.nav.github },
+  { href: X, icon: "x", label: t.nav.x },
 ] as const;
 ---
 
@@ -24,11 +55,12 @@ const socials = [
 <header
   class="sticky top-0 z-50 before:absolute before:inset-0 before:-z-10 before:bg-paper/85 before:backdrop-blur-md"
 >
+  <JobmateBanner />
   <nav
-    class="mx-auto flex h-14 max-w-7xl items-center gap-6"
-    aria-label="Primary"
+    class="mx-auto flex h-14 max-w-7xl items-center gap-6 px-5"
+    aria-label={t.nav.primary}
   >
-    <a href="/" class="flex items-center gap-2 text-xl font-semibold tracking-tight">
+    <a href={local("/")} class="flex items-center gap-2 text-xl font-semibold tracking-tight">
       <Logo class="size-10" />
       Dishylink
     </a>
@@ -37,14 +69,35 @@ const socials = [
       {
         links.map((link) => (
           <li>
-            <a
-              href={link.href}
-              target={link.href.startsWith("http") ? "_blank" : undefined}
-              rel={link.href.startsWith("http") ? "noopener noreferrer" : undefined}
-              class="cursor-pointer transition-colors hover:text-ink"
-            >
-              {link.label}
-            </a>
+            {"children" in link ? (
+              <details data-menu class="group relative">
+                <summary class="flex cursor-pointer list-none items-center gap-1 transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
+                  {link.label}
+                  <Icon name="caret" class="size-3.5 transition-transform group-open:rotate-180" />
+                </summary>
+                <ul class:list={["absolute left-0 z-50 mt-2 w-40 p-1.5", glassPanel]}>
+                  {link.children.map((child) => (
+                    <li>
+                      <a
+                        href={child.href}
+                        {...newTab(child.href)}
+                        class="flex rounded-[8px] px-2 py-2 text-[13px] transition-colors hover:bg-rule/40"
+                      >
+                        {child.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : (
+              <a
+                href={link.href}
+                {...newTab(link.href)}
+                class="cursor-pointer transition-colors hover:text-ink"
+              >
+                {link.label}
+              </a>
+            )}
           </li>
         ))
       }
@@ -56,7 +109,7 @@ const socials = [
       <Button
         id="theme-toggle"
         type="button"
-        aria-label="Toggle colour theme"
+        aria-label={t.nav.theme}
         variant="ghost"
         size="icon"
       >
@@ -73,6 +126,51 @@ const socials = [
           </Button>
         ))
       }
+
+      {languages && <LanguageMenu />}
+
+      {/* No `relative` here: the panel hangs from the sticky header, so it clears the banner too. */}
+      <details data-menu class="md:hidden">
+        <summary
+          aria-label={t.nav.menu}
+          class="grid size-9 cursor-pointer list-none place-items-center rounded-lg text-ink-2 transition-colors hover:bg-surface hover:text-ink [&::-webkit-details-marker]:hidden"
+        >
+          <Icon name="menu" class="size-4.5" />
+        </summary>
+        <ul class:list={["absolute inset-x-3 top-full z-50 mt-1 p-1.5", glassPanel]}>
+          {
+            flatLinks.map((link) => (
+              <li>
+                <a
+                  href={link.href}
+                  {...newTab(link.href)}
+                  class="flex rounded-[8px] px-3 py-2.5 text-[15px] transition-colors hover:bg-rule/40"
+                >
+                  {link.label}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </details>
     </div>
   </nav>
 </header>
+
+<script>
+  const menus = document.querySelectorAll<HTMLDetailsElement>("details[data-menu]");
+
+  // <details> neither closes on click-away nor on following one of its own links;
+  // an in-page link like /#reviews never reloads, so it would stay open over the section.
+  document.addEventListener("click", (event) => {
+    const target = event.target as Element;
+    for (const menu of menus) {
+      if (!menu.contains(target) || target.closest("a")) menu.open = false;
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    for (const menu of menus) menu.open = false;
+  });
+</script>

@@ -18,6 +18,7 @@ import { specForHardware } from "../../lib/dishMesh";
 import { RouterSettingsTab } from "./RouterSettingsTab";
 import { StarlinkSettingsTab } from "./StarlinkSettingsTab";
 import { AppSettingsTab } from "./AppSettingsTab";
+import { CloseButton } from "./settingsChrome";
 
 interface SettingsModalProps {
   onClose: () => void;
@@ -101,13 +102,7 @@ export function SettingsModal({
           <DialogTitle className='text-[17px] font-semibold tracking-[0.01em]'>
             {t("common.settings")}
           </DialogTitle>
-          <button
-            className='inline-flex h-[30px] w-[30px] cursor-pointer items-center justify-center rounded-full border-0 bg-[color-mix(in_srgb,var(--ink)_6%,var(--surface))] text-[13px] leading-none text-ink-secondary transition-colors hover:text-foreground'
-            onClick={onClose}
-            aria-label={t("common.close")}
-          >
-            ✕
-          </button>
+          <CloseButton onClick={onClose} />
         </DialogHeader>
 
         <div className='px-5 pt-2 pb-1.5'>

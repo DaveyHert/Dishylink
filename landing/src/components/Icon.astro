@@ -45,12 +45,32 @@ const icons = {
     viewBox: "0 0 24 24",
     path: "M6 6l12 12M18 6L6 18",
   },
+  menu: {
+    viewBox: "0 0 24 24",
+    path: "M4 7h16M4 12h16M4 17h16",
+  },
+  caret: {
+    viewBox: "0 0 24 24",
+    path: "M6 9l6 6 6-6",
+  },
+  search: {
+    viewBox: "0 0 24 24",
+    path: "M21 21l-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z",
+  },
+  arrow: {
+    viewBox: "0 0 24 24",
+    path: "M5 12h14M13 6l6 6-6 6",
+  },
+  globe: {
+    viewBox: "0 0 24 24",
+    path: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3.6 9h16.8M3.6 15h16.8M12 3c2.2 2.4 3.4 5.6 3.4 9s-1.2 6.6-3.4 9c-2.2-2.4-3.4-5.6-3.4-9s1.2-6.6 3.4-9Z",
+  },
 };
 
 const { name, class: className = "size-[18px]" } = Astro.props;
 const { viewBox, path } = icons[name];
-/** The close mark is a stroked cross, not a filled silhouette. */
-const stroked = name === "close";
+/** These marks are stroked lines, not filled silhouettes. */
+const stroked = ["close", "menu", "caret", "search", "arrow", "globe"].includes(name);
 ---
 
 <svg

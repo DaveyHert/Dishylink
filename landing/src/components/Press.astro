@@ -1,0 +1,168 @@
+---
+import SectionRule from "./SectionRule.astro";
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+import data from "../data/featured.json";
+import titles from "../data/featured-i18n.json";
+import { fill, HTML_LANG, LOCALE_BY_ENGLISH_NAME, useLocale } from "../i18n";
+
+const { locale, t } = useLocale(Astro);
+
+// featured.json carries English titles. Pieces published in another language also
+// have their title in each of the site's languages, keyed by URL; English pieces
+// keep their own title, since that is the language a reader will find there.
+const localTitles: Record<string, Record<string, string>> = titles;
+const titleIn = (url: string, english: string) =>
+  locale === "en" ? english : (localTitles[url]?.[locale] ?? english);
+
+const files = import.meta.glob<{ default: ImageMetadata }>("../assets/featured/*.webp", {
+  eager: true,
+});
+const image = (file: string | null) =>
+  file ? files[`../assets/featured/${file}`]?.default : undefined;
+
+const compact = new Intl.NumberFormat(HTML_LANG[locale], { notation: "compact" });
+
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
+const BADGE: Record<string, string> = {
+  article: t.press.article,
+  forum: t.press.forum,
+  short: t.press.short,
+};
+
+// `language` names, in English, the language a piece was published in. A reader of
+// that language reads it as published, so it says nothing about translation.
+const writtenIn = (language: string | null) => {
+  const code = language ? LOCALE_BY_ENGLISH_NAME[language] : undefined;
+  if (!language || code === locale) return null;
+  return fill(t.press.translatedFrom, { language: code ? t.languages[code] : language });
+};
+
+const items = data.featured.map((item) => ({
+  ...item,
+  title: titleIn(item.url, item.title),
+  thumb: image(item.thumb),
+  avatar: image(item.avatar),
+  badge: item.kind === "video" && item.seconds ? clock(item.seconds) : BADGE[item.kind],
+  meta:
+    item.kind === "video" && item.views
+      ? fill(t.press.views, { count: compact.format(item.views) })
+      : null,
+  translated: writtenIn(item.language),
+}));
+---
+
+<section id="press">
+  <SectionRule />
+  <div class="mx-auto max-w-7xl px-5 py-24 lg:py-28">
+  <div class="flex items-end justify-between gap-6">
+    <h2 class="text-section font-semibold text-balance">{t.press.heading}</h2>
+    <div class="flex gap-2">
+      {
+        [
+          { step: -1, label: t.press.previous, path: "M10 3 5 8l5 5" },
+          { step: 1, label: t.press.next, path: "m6 3 5 5-5 5" },
+        ].map(({ step, label, path }) => (
+          <button
+            type="button"
+            data-press-step={step}
+            aria-label={label}
+            class="grid size-9 cursor-pointer place-items-center rounded-full border border-rule text-ink-2 transition-colors hover:text-ink disabled:cursor-default disabled:opacity-35"
+          >
+            <svg viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d={path} />
+            </svg>
+          </button>
+        ))
+      }
+    </div>
+  </div>
+  <div
+    data-press-track
+    class="-mx-5 mt-10 flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-px-5 px-5 pb-4 [scrollbar-color:var(--color-rule-2)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-rule-2 [&::-webkit-scrollbar-track]:bg-transparent"
+  >
+    {
+      items.map((item) => (
+        <a
+          href={item.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="group w-72 flex-none snap-start"
+        >
+          <div class="relative aspect-video overflow-hidden rounded-xl bg-surface">
+            {item.thumb ? (
+              <Image
+                src={item.thumb}
+                alt=""
+                widths={[288, 576]}
+                sizes="288px"
+                loading="eager"
+                class="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+              />
+            ) : (
+              item.avatar && (
+                <div class="grid size-full place-items-center">
+                  <Image src={item.avatar} alt="" width={64} height={64} class="size-16 rounded-2xl" />
+                </div>
+              )
+            )}
+            {item.badge && (
+              <span class="absolute right-1.5 bottom-1.5 rounded-md bg-black/80 px-1.5 py-0.5 text-[11px] font-medium text-white">
+                {item.badge}
+              </span>
+            )}
+            {item.translated && (
+              <span class="absolute top-1.5 left-1.5 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] text-white">
+                {item.translated}
+              </span>
+            )}
+          </div>
+          <div class="mt-3 flex gap-3">
+            {item.avatar ? (
+              <Image src={item.avatar} alt="" width={36} height={36} class="size-9 flex-none rounded-full" />
+            ) : (
+              <span class="size-9 flex-none rounded-full bg-surface" />
+            )}
+            <div class="min-w-0 flex-1">
+              <h3 class="line-clamp-2 text-[15px] leading-snug font-semibold text-ink">{item.title}</h3>
+              <div class="mt-1 flex items-baseline justify-between gap-3 text-sm">
+                <p class="min-w-0 truncate text-ink-2">
+                  {item.publisher}
+                  {item.author && <span class="text-ink-3"> · {item.author}</span>}
+                </p>
+                {item.meta && <span class="flex-none text-ink-3">{item.meta}</span>}
+              </div>
+            </div>
+          </div>
+        </a>
+      ))
+    }
+  </div>
+  </div>
+</section>
+
+<script>
+  const track = document.querySelector<HTMLElement>("[data-press-track]");
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-press-step]")];
+
+  if (track) {
+    const sync = () => {
+      const end = track.scrollWidth - track.clientWidth - 1;
+      for (const button of buttons) {
+        const step = Number(button.dataset.pressStep);
+        button.disabled = step < 0 ? track.scrollLeft <= 1 : track.scrollLeft >= end;
+      }
+    };
+    for (const button of buttons) {
+      button.addEventListener("click", () => {
+        const card = track.firstElementChild as HTMLElement | null;
+        const stride = card ? card.offsetWidth + 20 : track.clientWidth;
+        track.scrollBy({ left: Number(button.dataset.pressStep) * stride, behavior: "smooth" });
+      });
+    }
+    track.addEventListener("scroll", sync, { passive: true });
+    addEventListener("resize", sync);
+    sync();
+  }
+</script>

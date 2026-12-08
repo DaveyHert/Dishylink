@@ -13,16 +13,17 @@ import type { RouterClientUpdate } from "../core/routerClientUpdate";
 import {
   meshNameRefusal,
   normalizeNameservers,
-  subnetRefusal,
   type RouterConfigUpdate,
 } from "../core/routerConfigUpdate";
+import { networksUpdateRefusal } from "../core/routerNetworks";
+import { LocalizedError } from "../core/i18n/errors";
 
 const AUTH_URL = "https://api.starlink.com/auth-rp/auth/user";
 const API = "https://starlink.com/api";
 const DEVICE_HANDLE = `${API}/SpaceX.API.Device.Device/Handle`;
 const REFRESH_TTL_MS = 60_000; // the Access.V1 token is short-lived; refresh at most this often
 const IDS_TTL_MS = 5 * 60_000; // account/service-line numbers change ~never; cache across routes
-/** Whether a refused write may simply be sent again. A subnet change carries a
+/** Whether a refused write may simply be sent again. A networks change carries a
  *  `networks` block read before the first try, so repeating it would write back
  *  a snapshot that is no longer current; the others name one field and nothing
  *  else, so sending the same value twice is the same as sending it once. */
@@ -105,17 +106,10 @@ export interface CloudHandlerOptions {
     update: RouterConfigUpdate,
     targetId: string,
     /** Sends one encoded request through the same authenticated gateway and
-     *  returns the raw reply. A subnet change needs it: the write has to carry
+     *  returns the raw reply. A networks change needs it: the write has to carry
      *  the network block the router currently reports. */
     callGateway: (requestBytes: Uint8Array) => Promise<Uint8Array>,
   ) => Promise<Uint8Array>;
-  /** Trusted host callback: reads the router's current subnet through the same
-   *  gateway. Like the write above it touches no LAN, so it answers for a router
-   *  the local network cannot see. */
-  readRouterSubnet?: (
-    targetId: string,
-    callGateway: (requestBytes: Uint8Array) => Promise<Uint8Array>,
-  ) => Promise<string | null>;
   /** Trusted host callback: reads the connected-device roster through the same
    *  gateway — the one reader that answers away from home, and for a router the
    *  LAN cannot see. */
@@ -134,6 +128,59 @@ export interface CloudHandlerOptions {
 /** The durable half of the session — without it a token refresh can't happen, so
  *  a session missing it is definitely not usable. */
 const SSO_COOKIE_RE = /Starlink\.Com\.Sso=/;
+
+/** Every Set-Cookie on a response. A browser's fetch hides them (the extension
+ *  leans on the browser's own jar instead), so there this is always empty. */
+function setCookiesOf(response: Response): string[] {
+  const headers = response.headers as Headers & { getSetCookie?: () => string[] };
+  if (typeof headers.getSetCookie === "function") return headers.getSetCookie();
+  const single = headers.get("set-cookie");
+  return single ? [single] : [];
+}
+
+function isExpiredCookie(attributes: readonly string[], nowMs: number): boolean {
+  let expiresMs: number | null = null;
+  for (const attribute of attributes) {
+    const separator = attribute.indexOf("=");
+    if (separator < 0) continue;
+    const key = attribute.slice(0, separator).trim().toLowerCase();
+    const value = attribute.slice(separator + 1).trim();
+    // Max-Age outranks Expires when both are set.
+    if (key === "max-age") return Number(value) <= 0;
+    if (key === "expires") expiresMs = Date.parse(value);
+  }
+  return expiresMs !== null && Number.isFinite(expiresMs) && expiresMs <= nowMs;
+}
+
+/**
+ * Apply a response's Set-Cookies to a Cookie header the way a browser's jar would:
+ * same name replaces, a new name is added, an expired one is removed. Starlink
+ * splits a token too large for one cookie into a `chunks-N` marker plus
+ * `…C1`…`CN` pieces, all re-sent on every refresh; keeping only the marker pairs
+ * it with stale pieces, which the account API rejects.
+ */
+export function mergeSetCookies(
+  cookieHeader: string,
+  setCookies: readonly string[],
+  nowMs: number = Date.now(),
+): string {
+  if (setCookies.length === 0) return cookieHeader;
+  const jar = new Map<string, string>();
+  for (const part of cookieHeader.split(";")) {
+    const separator = part.indexOf("=");
+    if (separator <= 0) continue;
+    jar.set(part.slice(0, separator).trim(), part.slice(separator + 1).trim());
+  }
+  for (const line of setCookies) {
+    const [pair, ...attributes] = line.split(";");
+    const separator = pair.indexOf("=");
+    if (separator <= 0) continue;
+    const name = pair.slice(0, separator).trim();
+    if (isExpiredCookie(attributes, nowMs)) jar.delete(name);
+    else jar.set(name, pair.slice(separator + 1).trim());
+  }
+  return [...jar].map(([name, value]) => `${name}=${value}`).join("; ");
+}
 
 /** Answered wherever a router has to be named, so every surface says the same
  *  waitable thing rather than reporting an outage. */
@@ -229,7 +276,6 @@ export function createCloudHandler(options: CloudHandlerOptions = {}) {
   const prepareDeviceUpdate = options.prepareDeviceUpdate;
   const prepareDishConfigUpdate = options.prepareDishConfigUpdate;
   const prepareRouterConfigUpdate = options.prepareRouterConfigUpdate;
-  const readRouterSubnet = options.readRouterSubnet;
   const readRouterClients = options.readRouterClients;
   const readRouterConfig = options.readRouterConfig;
   const forgetHosts = options.forgetHosts;
@@ -282,10 +328,17 @@ export function createCloudHandler(options: CloudHandlerOptions = {}) {
         forgetSession();
         throw new SessionExpiredError();
       }
-      const setCookie = authResponse.headers.get("set-cookie") ?? "";
-      const match = setCookie.match(/Starlink\.Com\.Access\.V1=([^;]+)/);
-      const withoutOld = base.replace(/Starlink\.Com\.Access\.V1=[^;]*;?/g, "").trim();
-      cachedCookie = match ? `Starlink.Com.Access.V1=${match[1]};${withoutOld}` : base;
+      const merged = mergeSetCookies(base, setCookiesOf(authResponse));
+      // Persisted so the next launch starts from what Starlink last issued. A
+      // store that can't be written still leaves this session working from memory.
+      if (merged !== base) {
+        try {
+          writeCookie(merged);
+        } catch {
+          // keep going on the in-memory copy
+        }
+      }
+      cachedCookie = merged;
       cachedAt = Date.now();
       return cachedCookie;
     })();
@@ -513,11 +566,6 @@ export function createCloudHandler(options: CloudHandlerOptions = {}) {
           return apiPost("/device-data/cache/v1/telemetry", cookie, { accountNumber: acc });
         });
         return { status: 200, body };
-      }
-      if (route === "/cloud/router-subnet") {
-        if (!readRouterSubnet) return { status: 503, body: { error: "router_subnet_unavailable" } };
-        const subnet = await withRouterGateway(readRouterSubnet);
-        return { status: 200, body: { subnet } };
       }
       // The roster the LAN normally serves, sourced from the account instead. It
       // is the same list — the router reports its devices to Starlink whether or
@@ -795,14 +843,14 @@ export function createCloudHandler(options: CloudHandlerOptions = {}) {
       const error = dispatched ? thrown.reason : thrown;
       if (error instanceof SessionExpiredError) return NOT_CONNECTED;
       if (error instanceof ControllerUnknownError) return NO_CONTROLLER;
-      // A subnet change and a bypass switch both reconfigure the LAN carrying
+      // A networks change and a bypass switch both reconfigure the LAN carrying
       // them, so a write that takes effect kills its own reply. How that surfaces
       // is the host's business: a deadline where the request is left hanging, a
       // dead socket where it is not — a service worker's fetch rejects the moment
       // the network goes. Neither is the far end refusing, and only the far end
       // can refuse.
       const seversItsOwnReply =
-        update.kind === "subnet" || update.kind === "bypass" || update.kind === "factoryReset";
+        update.kind === "networks" || update.kind === "bypass" || update.kind === "factoryReset";
       if (seversItsOwnReply && dispatched && !(error instanceof GrpcWebError)) {
         return { status: 200, body: { ok: true, applied: true } };
       }
@@ -827,6 +875,9 @@ export function createCloudHandler(options: CloudHandlerOptions = {}) {
         body: {
           error: "device_call_failed",
           message: (error as Error).message,
+          // A refusal raised while preparing the write, worded by the surface
+          // that shows it rather than here.
+          ...(error instanceof LocalizedError ? { key: error.key, vars: error.vars } : {}),
           // The gateway had no session to the router. Nothing was applied and
           // nothing is wrong with the request, so asking again later is the only
           // thing that can succeed.
@@ -841,10 +892,7 @@ export function createCloudHandler(options: CloudHandlerOptions = {}) {
   /** The renderer names a field and its new value, never protobuf. Anything
    *  outside these shapes is refused before the account is touched. */
   function validRouterConfig(update: RouterConfigUpdate): boolean {
-    if (update?.kind === "subnet") {
-      if (typeof update.subnet !== "string" || typeof update.password !== "string") return false;
-      return subnetRefusal(update.subnet, update.password) === null;
-    }
+    if (update?.kind === "networks") return networksUpdateRefusal(update) === null;
     if (update?.kind === "bypass") return typeof update.enabled === "boolean";
     if (update?.kind === "meshName") {
       if (typeof update.deviceId !== "string" || !update.deviceId.startsWith("Router-"))

@@ -94,8 +94,12 @@ function SelectLabel({ className, ...props }: React.ComponentProps<typeof Select
 function SelectItem({
   className,
   children,
+  description,
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Item>) {
+}: React.ComponentProps<typeof SelectPrimitive.Item> & {
+  /** A line under the label in the open list, kept out of the closed trigger. */
+  description?: React.ReactNode;
+}) {
   return (
     <SelectPrimitive.Item
       data-slot='select-item'
@@ -113,7 +117,16 @@ function SelectItem({
           <CheckIcon className='size-4' />
         </SelectPrimitive.ItemIndicator>
       </span>
-      <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+      {description ? (
+        <div className='flex flex-col items-start gap-0.5'>
+          <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+          <div className='text-[11.5px] leading-snug font-normal text-muted-foreground'>
+            {description}
+          </div>
+        </div>
+      ) : (
+        <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+      )}
     </SelectPrimitive.Item>
   );
 }

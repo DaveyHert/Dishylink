@@ -16,8 +16,9 @@
 @import "@fontsource/barlow/latin-700.css";
 @import "@fontsource/ibm-plex-mono/latin-400.css";
 @import "@fontsource/ibm-plex-mono/latin-500.css";
-/* Manrope drives the hero display only — a monolinear, circular geometric.
-   Base rows sit at 500; highlighted words step to 700. */
+/* Manrope drives the display type only — a monolinear, circular geometric.
+   Hero rows sit at 500 and highlighted words step to 700; the blog title is 400. */
+@import "@fontsource/manrope/latin-400.css";
 @import "@fontsource/manrope/latin-500.css";
 @import "@fontsource/manrope/latin-700.css";
 
@@ -38,7 +39,7 @@
   --gradient-rule: linear-gradient(90deg, transparent, var(--color-rule-2) 50%, transparent);
 
   --color-warm: #0f766e;
-  --color-gold: #b7791f;
+  --color-gold: #ee9a21;
   --color-down: #2f6fed;
   --color-up: #1ba85f;
   --color-good: #16a34a;
@@ -47,6 +48,8 @@
   --font-sans: "Barlow", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
   --font-display: "Manrope", system-ui, sans-serif;
+  /* Review quotes only. A system stack, so no font file ships for one block. */
+  --font-serif: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
 
   /* A display scale that actually steps — marketing headlines want more range
      than a dashboard's 12→24px. Used as text-display / text-section. */
@@ -69,7 +72,7 @@
   --color-rule: #232322;
   --color-rule-2: #3a3a38;
   --color-warm: #2dd4bf;
-  --color-gold: #e0a422;
+  --color-gold: #ee9a21;
   --color-down: #5b9bff;
   --color-up: #4ade80;
   --color-good: #4db450;

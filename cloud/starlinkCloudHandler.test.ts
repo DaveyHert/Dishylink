@@ -5,8 +5,9 @@
 // hard "not connected".
 
 import { describe, expect, it, vi } from "vitest";
-import { createCloudHandler } from "./starlinkCloudHandler";
+import { createCloudHandler, mergeSetCookies } from "./starlinkCloudHandler";
 import { GrpcWebError } from "../core/grpcWeb";
+import { LocalizedError } from "../core/i18n/errors";
 
 const AUTH_URL = "https://api.starlink.com/auth-rp/auth/user";
 const SESSION = "Starlink.Com.Sso=sso-value; Starlink.Com.Access.V1=old-token";
@@ -468,14 +469,27 @@ function gateway(
 }
 
 describe("updateRouterConfig", () => {
-  const SUBNET = { kind: "subnet" as const, subnet: "192.168.2.1/24", password: "hunter2hunter2" };
+  const NETWORKS = {
+    kind: "networks" as const,
+    change: {
+      action: "edit" as const,
+      domain: "lan1",
+      ssid: "Guest room",
+      splitSsid: null,
+      hidden: false,
+      mode: "guest" as const,
+      password: "guest-pass-1",
+      subnet: "192.168.3.1/24",
+    },
+    currentPasswords: [{ domain: "lan", ssid: "StarL X", password: "hunter2hunter2" }],
+  };
 
   const stall = (init?: RequestInit) =>
     new Promise<Response>((_resolve, reject) => {
       init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
     });
 
-  it("given: the write itself stalls, should: report the subnet change as applied", async () => {
+  it("given: the write itself stalls, should: report the networks change as applied", async () => {
     const handler = createCloudHandler({
       fetch: gateway(stall),
       readCookie: () => SESSION,
@@ -484,13 +498,13 @@ describe("updateRouterConfig", () => {
       prepareRouterConfigUpdate: async () => new Uint8Array(),
     });
 
-    await expect(handler.updateRouterConfig(SUBNET)).resolves.toMatchObject({
+    await expect(handler.updateRouterConfig(NETWORKS)).resolves.toMatchObject({
       status: 200,
       body: { applied: true },
     });
   });
 
-  it("given: the write dies with the network, should: report the subnet change as applied", async () => {
+  it("given: the write dies with the network, should: report the networks change as applied", async () => {
     // What a service worker sees. Its fetch rejects the instant the LAN goes,
     // rather than hanging until a deadline the way a desktop request does, so the
     // same successful write arrives as a TypeError instead of a timeout.
@@ -501,7 +515,7 @@ describe("updateRouterConfig", () => {
       prepareRouterConfigUpdate: async () => new Uint8Array(),
     });
 
-    await expect(handler.updateRouterConfig(SUBNET)).resolves.toMatchObject({
+    await expect(handler.updateRouterConfig(NETWORKS)).resolves.toMatchObject({
       status: 200,
       body: { applied: true },
     });
@@ -517,13 +531,13 @@ describe("updateRouterConfig", () => {
       prepareRouterConfigUpdate: async () => new Uint8Array(),
     });
 
-    await expect(handler.updateRouterConfig(SUBNET)).resolves.toMatchObject({
+    await expect(handler.updateRouterConfig(NETWORKS)).resolves.toMatchObject({
       status: 502,
       body: { error: "device_call_failed" },
     });
   });
 
-  it("given: the network dies before the write goes out, should: NOT claim the subnet moved", async () => {
+  it("given: the network dies before the write goes out, should: NOT claim the networks changed", async () => {
     const handler = createCloudHandler({
       fetch: gateway(() => Promise.reject(new TypeError("Failed to fetch"))),
       readCookie: () => SESSION,
@@ -534,13 +548,13 @@ describe("updateRouterConfig", () => {
         callGateway(new Uint8Array()),
     });
 
-    await expect(handler.updateRouterConfig(SUBNET)).resolves.toMatchObject({
+    await expect(handler.updateRouterConfig(NETWORKS)).resolves.toMatchObject({
       status: 502,
       body: { error: "device_call_failed" },
     });
   });
 
-  it("given: the read before the write stalls, should: NOT claim the subnet moved", async () => {
+  it("given: the read before the write stalls, should: NOT claim the networks changed", async () => {
     const handler = createCloudHandler({
       fetch: gateway(stall),
       readCookie: () => SESSION,
@@ -552,7 +566,7 @@ describe("updateRouterConfig", () => {
     });
 
     // Nothing was dispatched, so the router not answering describes no call made.
-    await expect(handler.updateRouterConfig(SUBNET)).resolves.toMatchObject({
+    await expect(handler.updateRouterConfig(NETWORKS)).resolves.toMatchObject({
       status: 504,
       body: { error: "prepare_call_timeout" },
     });
@@ -631,7 +645,7 @@ describe("updateRouterConfig", () => {
       prepareRouterConfigUpdate: async () => new Uint8Array(),
     });
 
-    await expect(handler.updateRouterConfig(SUBNET)).resolves.toMatchObject({
+    await expect(handler.updateRouterConfig(NETWORKS)).resolves.toMatchObject({
       status: 504,
       body: { error: "prepare_call_timeout" },
     });
@@ -807,7 +821,7 @@ describe("updateRouterConfig", () => {
     expect(targets).toEqual([TARGET]);
   });
 
-  it("given: a refused subnet write, should: not repeat a networks block read before it", async () => {
+  it("given: a refused networks write, should: not repeat a networks block read before it", async () => {
     let calls = 0;
     const handler = createCloudHandler({
       fetch: gateway(async () => {
@@ -825,7 +839,7 @@ describe("updateRouterConfig", () => {
       prepareRouterConfigUpdate: async () => new Uint8Array(),
     });
 
-    await expect(handler.updateRouterConfig(SUBNET)).resolves.toMatchObject({ status: 502 });
+    await expect(handler.updateRouterConfig(NETWORKS)).resolves.toMatchObject({ status: 502 });
     expect(calls).toBe(1);
   });
 
@@ -854,7 +868,45 @@ describe("updateRouterConfig", () => {
     });
 
     await expect(
-      handler.updateRouterConfig({ ...SUBNET, password: "short" }),
+      handler.updateRouterConfig({
+        ...NETWORKS,
+        change: { ...NETWORKS.change, password: "short" },
+      }),
+    ).resolves.toMatchObject({ status: 400 });
+    expect(prepared).toBe(false);
+  });
+
+  it("given: a refusal raised while preparing the write, should: pass its key and variables on", async () => {
+    const handler = createCloudHandler({
+      fetch: gateway(stall),
+      readCookie: () => SESSION,
+      retryDelayMs: 0,
+      prepareRouterConfigUpdate: async () => {
+        throw new LocalizedError("errors.networkPasswordMissing", { ssid: "Guest room" });
+      },
+    });
+
+    await expect(handler.updateRouterConfig(NETWORKS)).resolves.toMatchObject({
+      status: 502,
+      body: { key: "errors.networkPasswordMissing", vars: { ssid: "Guest room" } },
+    });
+  });
+
+  it("given: a current password still holding the router's mask, should: refuse before the account is touched", async () => {
+    let prepared = false;
+    const handler = createCloudHandler({
+      readCookie: () => SESSION,
+      prepareRouterConfigUpdate: async () => {
+        prepared = true;
+        return new Uint8Array();
+      },
+    });
+
+    await expect(
+      handler.updateRouterConfig({
+        ...NETWORKS,
+        currentPasswords: [{ domain: "lan", ssid: "StarL X", password: "••••••••" }],
+      }),
     ).resolves.toMatchObject({ status: 400 });
     expect(prepared).toBe(false);
   });
@@ -985,5 +1037,124 @@ describe("router reads over the gateway", () => {
 
     await expect(handler.handle("/cloud/router-clients")).resolves.toMatchObject({ status: 428 });
     expect(read).toBe(false);
+  });
+});
+
+// Since late September Starlink's access token is too large for one cookie: a
+// refresh sets a `chunks-2` marker plus two pieces. Keeping only the marker paired
+// it with the pieces saved at sign-in, and every launch after they expired came
+// back 401 — signed out, though the sign-in itself was still good.
+const LATER = "expires=Tue, 02 Nov 2027 07:35:01 GMT; path=/; secure; samesite=lax; httponly";
+const FRESH_CHUNKS = [
+  `Starlink.Com.Access.V1=chunks-2; ${LATER}`,
+  `Starlink.Com.Access.V1C1=new-piece-1; ${LATER}`,
+  `Starlink.Com.Access.V1C2=new-piece-2; ${LATER}`,
+];
+const NOW = Date.parse("2026-11-02T08:00:00Z");
+
+describe("mergeSetCookies", () => {
+  it("replaces a chunked token's marker and pieces together", () => {
+    const stale =
+      "Starlink.Com.Sso=sso; Starlink.Com.Access.V1=chunks-2; " +
+      "Starlink.Com.Access.V1C1=old-piece-1; Starlink.Com.Access.V1C2=old-piece-2";
+    expect(mergeSetCookies(stale, FRESH_CHUNKS, NOW)).toBe(
+      "Starlink.Com.Sso=sso; Starlink.Com.Access.V1=chunks-2; " +
+        "Starlink.Com.Access.V1C1=new-piece-1; Starlink.Com.Access.V1C2=new-piece-2",
+    );
+  });
+
+  it("adds the pieces to a session saved before the token was chunked", () => {
+    const merged = mergeSetCookies(SESSION, FRESH_CHUNKS, NOW);
+    expect(merged).toContain("Starlink.Com.Sso=sso-value");
+    expect(merged).toContain("Starlink.Com.Access.V1=chunks-2");
+    expect(merged).toContain("Starlink.Com.Access.V1C1=new-piece-1");
+    expect(merged).toContain("Starlink.Com.Access.V1C2=new-piece-2");
+    expect(merged).not.toContain("old-token");
+  });
+
+  it("still takes a token that arrives whole", () => {
+    expect(mergeSetCookies(SESSION, [`Starlink.Com.Access.V1=fresh; ${LATER}`], NOW)).toBe(
+      "Starlink.Com.Sso=sso-value; Starlink.Com.Access.V1=fresh",
+    );
+  });
+
+  it("drops a cookie the server expires", () => {
+    const session = "a=1; b=2; c=3";
+    const merged = mergeSetCookies(
+      session,
+      ["a=; Max-Age=0", "b=gone; expires=Thu, 01 Jan 1970 00:00:00 GMT"],
+      NOW,
+    );
+    expect(merged).toBe("c=3");
+  });
+
+  it("lets Max-Age outrank Expires", () => {
+    const merged = mergeSetCookies(
+      "",
+      ["kept=1; Max-Age=3600; expires=Thu, 01 Jan 1970 00:00:00 GMT"],
+      NOW,
+    );
+    expect(merged).toBe("kept=1");
+  });
+
+  it("leaves the session as it was when nothing is set", () => {
+    expect(mergeSetCookies(SESSION, [], NOW)).toBe(SESSION);
+  });
+});
+
+describe("createCloudHandler token refresh keeps every cookie Starlink sets", () => {
+  it("sends the fresh pieces to the account API and saves them", async () => {
+    let stored =
+      "Starlink.Com.Sso=sso; Starlink.Com.Access.V1=chunks-2; " +
+      "Starlink.Com.Access.V1C1=old-piece-1; Starlink.Com.Access.V1C2=old-piece-2";
+    const saved: string[] = [];
+    const sentToAccount: string[] = [];
+    const net = backend();
+    const doFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const response = await net.doFetch(input, init);
+      const headers = init?.headers as Record<string, string> | undefined;
+      if (String(input) === AUTH_URL && !headers?.accept) {
+        return {
+          ...response,
+          headers: { get: () => null, getSetCookie: () => FRESH_CHUNKS },
+        } as unknown as Response;
+      }
+      if (String(input).includes("/webagg/")) sentToAccount.push(headers?.cookie ?? "");
+      return response;
+    }) as typeof fetch;
+    const handler = createCloudHandler({
+      fetch: doFetch,
+      readCookie: () => stored,
+      writeCookie: (cookie) => {
+        stored = cookie;
+        saved.push(cookie);
+      },
+      retryDelayMs: 0,
+    });
+
+    const result = await handler.handle("/cloud/account");
+
+    expect(result.status).toBe(200);
+    expect(sentToAccount.length).toBeGreaterThan(0);
+    for (const cookie of sentToAccount) {
+      expect(cookie).toContain("Starlink.Com.Access.V1C1=new-piece-1");
+      expect(cookie).toContain("Starlink.Com.Access.V1C2=new-piece-2");
+      expect(cookie).not.toContain("old-piece");
+    }
+    expect(saved).toHaveLength(1);
+    expect(stored).toContain("new-piece-2");
+  });
+
+  it("saves nothing when a refresh sets no cookies, as in the extension", async () => {
+    const saved: string[] = [];
+    const handler = createCloudHandler({
+      fetch: backend().doFetch,
+      readCookie: () => SESSION,
+      writeCookie: (cookie) => saved.push(cookie),
+      retryDelayMs: 0,
+    });
+
+    expect((await handler.handle("/cloud/account")).status).toBe(200);
+    expect(saved).toHaveLength(0);
   });
 });

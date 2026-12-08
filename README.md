@@ -42,6 +42,18 @@ only to Starlink.
 Not sure which to pick? On Windows, take Universal. On macOS, take `arm64` for
 Apple silicon (M1 and later) or `x64` for Intel.
 
+> **macOS: first launch**
+>
+> The Mac build isn't signed with an Apple Developer ID yet, so macOS blocks it
+> the first time you open it. To allow it:
+>
+> 1. Open Dishylink once and close the warning.
+> 2. Go to **System Settings › Privacy & Security**.
+> 3. Scroll to **Security** and click **Open Anyway** next to the Dishylink
+>    message.
+>
+> You only need to do this once.
+
 ## Features
 
 ### What it shows
@@ -89,23 +101,26 @@ below as requiring an optional Starlink account connection:
 - **Software updates**: pick the reboot window, or defer updates for 3 days.
 - **Maintenance**: reboot the dish, reset the learned obstruction map, and
   stow/unstow motorized kits.
-- **Router**: SSIDs and their bands, mesh node trust, firmware and country, and
-  a router reboot.
-- **Router address and subnet**: point Dishylink at a router that isn't on the
-  default address, and change the address range the router hands out. Changing the
-  subnet needs a connected account.
+- **Router**: mesh node trust, firmware and country, and a router reboot.
+- **WiFi networks**: rename a network, change its password or its subnet, add a
+  network, or remove one you added. The router never reveals saved passwords, so
+  every save asks for the current password of each network it keeps. Needs a
+  connected account.
+- **Router address**: point Dishylink at a router that isn't on the default
+  address.
 - **Custom DNS**: point the router at your own resolvers.
 - **Bypass mode**: put the router into bridge mode for your own networking gear.
 - **Connected devices**: pause or unpause another device while it is connected.
-  Available in the desktop app and web development harness, this control requires
-  an optional Starlink account sign-in: Dishylink reads the router configuration
-  locally, prepares the smallest accepted client update on the trusted host, and
-  sends it only to Starlink's authenticated device endpoint. The device running
-  Dishylink cannot pause itself, which is what **Your device on this network** in
-  app settings pins down. The browser extension does not expose this control
-  because ordinary desktop extensions cannot reliably read the host computer's LAN
-  IP or MAC address. Although the extension can send the update, it cannot prove
-  which router client is itself and therefore cannot safely prevent self-pausing.
+  Available in the desktop app, the browser extension and the Docker dashboard,
+  this control requires an optional Starlink account sign-in: Dishylink reads the
+  router configuration locally, prepares the smallest accepted client update on
+  the trusted host, and sends it only to Starlink's authenticated device endpoint.
+  The device running Dishylink cannot pause itself, which is what **Your device on
+  this network** in app settings pins down. The desktop app also reads the
+  computer's own LAN addresses to recognise itself. A browser extension cannot
+  read the host computer's LAN IP or MAC address, so there the device you pick in
+  app settings is the only identity it has, and it refuses to pause anything
+  until you have picked one.
 - **Copy debug data**: diagnostics + status + config as JSON, for bug reports.
 
 Content filtering is deliberately _not_ exposed: a bad write there can take the
@@ -142,8 +157,7 @@ npm run dev:extension    # browser extension, loaded unpacked from .output/ (WXT
 ```
 
 Windows needs `dev:electron:win` rather than `dev:electron`: it sets the
-environment variable through `cross-env` and skips the icon generation step,
-neither of which works from a Windows shell.
+environment variable through `cross-env`, since the inline form doesn't work from a Windows shell.
 
 All three read the real hardware, so you have to be on the Starlink LAN for
 anything to appear. Tests and typechecks run anywhere.
@@ -152,7 +166,7 @@ They don't talk to each other or share a runtime: each independently polls the
 dish/router and records its own history. Packaging:
 
 ```bash
-npm run pack:mac        # signed Mac build
+npm run pack:mac        # Mac build, ad-hoc signed (no Developer ID)
 npm run pack:win        # Windows build
 npm run build:extension # Chromium extension bundle
 npm run build:extension:firefox

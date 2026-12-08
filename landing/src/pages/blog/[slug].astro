@@ -1,0 +1,13 @@
+---
+import PostPage from "../../views/PostPage.astro";
+import { postPages, type Post } from "../../data/blog";
+
+export const getStaticPaths = () => postPages("en");
+
+interface Props {
+  post: Post;
+  others: Post[];
+}
+---
+
+<PostPage {...Astro.props} />

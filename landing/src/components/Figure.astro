@@ -1,6 +1,7 @@
 ---
 import { Image } from "astro:assets";
 import type { ImageMetadata } from "astro";
+import { useLocale } from "../i18n";
 
 // One framed figure: a theme-matched image that opens full size in the lightbox
 // on click. Shows the light capture in light mode and the dark one when a `dark`
@@ -28,6 +29,7 @@ const {
   class: className = "",
   priority = false,
 } = Astro.props;
+const { t } = useLocale(Astro);
 
 // Shared frame, so every figure on the page reads as one set.
 const frame = "overflow-hidden rounded-xl border border-rule bg-surface";
@@ -54,7 +56,7 @@ const lightProps = dark
   data-src-light={light.src}
   data-src-dark={(dark ?? light).src}
   data-alt={alt}
-  aria-label="Open this image full size"
+  aria-label={t.figure.open}
 >
   <Image src={light} alt={alt} {...lightProps} class:list={["w-full", dark && "dark:hidden"]} />
   {dark && <Image src={dark} alt={alt} {...imgProps} class="hidden w-full dark:block" />}
