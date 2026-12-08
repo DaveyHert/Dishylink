@@ -20,7 +20,6 @@ import { prepareDishConfigUpdate } from "../core/dishConfigUpdate.ts";
 import {
   buildRouterConfigRequest,
   readRouterConfigContext,
-  readCurrentSubnet,
   readRouterWifiConfig,
   type RouterConfigUpdate,
 } from "../core/routerConfigUpdate.ts";
@@ -132,8 +131,6 @@ export function createFileCloudHandler(options: FileCloudHandlerOptions = {}) {
       const context = await readRouterConfigContext(update, client, targetId, callGateway);
       return client.encodeRequest(buildRouterConfigRequest(targetId, update, context));
     },
-    readRouterSubnet: async (targetId, callGateway) =>
-      readCurrentSubnet(await loadRouter(), targetId, callGateway),
     readRouterClients: async (targetId, callGateway) =>
       readRouterClients(await loadRouter(), targetId, callGateway),
     readRouterConfig: async (targetId, callGateway) =>

@@ -268,16 +268,32 @@ export interface DishDiagnosticsJson {
   alignmentStats?: DishAlignmentStatsJson;
 }
 
+/** The passphrase always reads back as `•••••`, never the real value. */
+export interface WifiPassphraseAuthJson {
+  password?: string;
+}
+
 export interface WifiBasicServiceSetJson {
   bssid?: string;
   ssid?: string;
   band?: string;
   ifaceName?: string;
+  hidden?: boolean;
+  authOpen?: Record<string, unknown>;
+  authWpa2?: WifiPassphraseAuthJson;
+  authWpa3?: WifiPassphraseAuthJson;
+  authWpa2Wpa3?: WifiPassphraseAuthJson;
 }
 
 export interface WifiLanNetworkJson {
   ipv4?: string;
+  /** `lan` for the router's own network, `lan1`, `lan2`… for each one added. */
   domain?: string;
+  vlan?: number;
+  guest?: boolean;
+  /** The official app's Auto mode: the network is up only while there is internet. */
+  disableWhenOffline?: boolean;
+  clientIsolation?: boolean;
   basicServiceSets?: WifiBasicServiceSetJson[];
 }
 

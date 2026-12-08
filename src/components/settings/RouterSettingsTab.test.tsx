@@ -2,9 +2,13 @@
 // ways to reach the router. What is held here is the gate: that it cannot be
 // armed with nothing to send through, and that a router off the LAN is reset
 // through the account rather than by dialling an address nothing answers on.
+// A networks change is the other write whose reply proves nothing, so what is
+// held for it is the reload window and the read that follows it.
 
 import { expect, describe, test, afterEach, beforeEach, vi } from "vitest";
 import { render, cleanup } from "vitest-browser-react";
+import { page } from "vitest/browser";
+import type { WifiNetworkConfigJson } from "@core/dishClient";
 import type { RouterUnreachable } from "../../lib/routerDiagnosis";
 import { RouterSettingsTab } from "./RouterSettingsTab";
 
@@ -14,7 +18,6 @@ let accountStatus: "loading" | "ready" | "not-connected" | "error" = "not-connec
 
 vi.mock("../../hooks/useCloudAccount", () => ({
   useCloudAccount: () => ({ data: null, status: accountStatus, reload: vi.fn() }),
-  useCloudRouterSubnet: () => ({ data: null, status: accountStatus, reload: vi.fn() }),
 }));
 
 vi.mock("../../lib/routerConfigUpdate", () => ({
@@ -28,7 +31,10 @@ vi.mock("@core/dishClient", async (importOriginal) => ({
   DishClient: { load: (...args: unknown[]) => loadDish(...args) },
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  vi.useRealTimers();
+  cleanup();
+});
 beforeEach(() => {
   applyRouterConfigUpdate.mockClear();
   loadDish.mockClear();
@@ -123,5 +129,76 @@ describe("RouterSettingsTab factory reset", () => {
     expect(applyRouterConfigUpdate).toHaveBeenCalledWith({ kind: "factoryReset" });
     // The address it would dial answers nothing; that is why this path exists.
     expect(loadDish).not.toHaveBeenCalled();
+  });
+});
+
+function configNamed(ssid: string): WifiNetworkConfigJson {
+  return {
+    networks: [
+      {
+        ipv4: "192.168.1.1/24",
+        domain: "lan",
+        vlan: 100,
+        basicServiceSets: [{ ssid, band: "RF_5GHZ", authWpa2Wpa3: { password: "•••••" } }],
+      },
+    ],
+  };
+}
+
+describe("RouterSettingsTab networks change", () => {
+  async function mountAnswering(onConfigChanged: () => void) {
+    const props = {
+      dishStatus: null,
+      routerReachable: true,
+      viaAccount: false,
+      unreachable: null,
+      onConfigChanged,
+    };
+    const { rerender } = await render(
+      <RouterSettingsTab {...props} wifiConfig={configNamed("StarL X")} />,
+    );
+    return (wifiConfig: WifiNetworkConfigJson | null) =>
+      rerender(<RouterSettingsTab {...props} wifiConfig={wifiConfig} />);
+  }
+
+  async function renameTo(name: string) {
+    await page.getByRole("button", { name: /StarL X/ }).click();
+    await page.getByLabelText("Network name").fill(name);
+    await page.getByLabelText("Password", { exact: true }).fill("hunter2hunter2");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    await page.getByRole("button", { name: "Apply", exact: true }).click();
+    await expect.element(page.getByText("Applying settings")).toBeInTheDocument();
+  }
+
+  test("holds the reload window, reads once, and confirms what the router now reports", async () => {
+    accountStatus = "ready";
+    const onConfigChanged = vi.fn();
+    const report = await mountAnswering(onConfigChanged);
+    await renameTo("Home");
+
+    // Nothing is asked of the router while it reloads.
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(onConfigChanged).not.toHaveBeenCalled();
+
+    // The silence mid-reload, which must not cut the window short.
+    report(null);
+    await vi.advanceTimersByTimeAsync(16_000);
+    expect(onConfigChanged).toHaveBeenCalledTimes(1);
+
+    report(configNamed("Home"));
+    await expect.element(page.getByText("Network settings applied.")).toBeInTheDocument();
+  });
+
+  test("says so when the router comes back without the change", async () => {
+    accountStatus = "ready";
+    const report = await mountAnswering(vi.fn());
+    await renameTo("Home");
+    await vi.advanceTimersByTimeAsync(46_000);
+
+    report(configNamed("StarL X"));
+    await expect
+      .element(page.getByText(/doesn't report this change after reloading/))
+      .toBeInTheDocument();
   });
 });

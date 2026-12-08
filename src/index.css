@@ -314,6 +314,17 @@ body {
   }
 }
 
+/* The trail that circles the applying-settings ring: every tick runs this with a
+   staggered delay, so the bright head appears to travel around the dial. */
+@keyframes tick-trail {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.18;
+  }
+}
+
 /* ---------- unreachable hero ---------- */
 
 @keyframes sweep {
@@ -356,6 +367,12 @@ body {
 :root[data-host="electron"] header a,
 :root[data-host="electron"] header input,
 :root[data-host="electron"] header [role="button"] {
+  -webkit-app-region: no-drag;
+}
+/* A drag region keeps swallowing clicks under anything drawn over it, so a dialog
+   that reaches up over the bar would leave its own controls dead there. */
+:root[data-host="electron"] [data-slot="dialog-overlay"],
+:root[data-host="electron"] [data-slot="dialog-content"] {
   -webkit-app-region: no-drag;
 }
 

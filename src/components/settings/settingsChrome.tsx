@@ -65,6 +65,21 @@ export function SettingRow({
   );
 }
 
+/** The round ✕ every settings dialog closes with. */
+export function CloseButton({ onClick }: { onClick: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <button
+      type='button'
+      className='inline-flex h-[30px] w-[30px] shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-[color-mix(in_srgb,var(--ink)_6%,var(--surface))] text-[13px] leading-none text-ink-secondary transition-colors hover:text-foreground'
+      onClick={onClick}
+      aria-label={t("common.close")}
+    >
+      ✕
+    </button>
+  );
+}
+
 /** Small caps heading over a group of rows (Maintenance, Networks, Mesh nodes). */
 export function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
