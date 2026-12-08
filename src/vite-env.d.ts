@@ -44,9 +44,6 @@ interface Window {
     // rendering there.
     routerAddress?: () => Promise<RouterAddress>;
     setRouterAddress?: (address: string | null) => Promise<RouterAddress | null>;
-    // Where the host dials the dish, with the default it falls back to. Absent on
-    // hosts that cannot reach it at a user-chosen address, which keeps the dish
-    // setting from rendering there.
     dishAddress?: () => Promise<DishAddress>;
     setDishAddress?: (address: string | null) => Promise<DishAddress | null>;
     // The throughput-readout controls — macOS menu bar or Windows taskbar —

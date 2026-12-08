@@ -1,9 +1,5 @@
-// Where a dev run keeps the dish's address.
-//
-// Mirrors devRouterAddress: a build that serves itself hands its recorder the
-// app's own preferences, but a dev run has Vite for a window and a separate
-// historian process, so both consult this file and agree without either owning
-// the other's store.
+// Where a dev run keeps the dish's address, for the same reason as
+// devRouterAddress: Vite and the historian are separate processes.
 //
 // Read per call: it is edited while both processes are up.
 

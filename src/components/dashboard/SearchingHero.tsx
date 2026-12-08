@@ -7,9 +7,6 @@ import { useDishAddressState } from "../../hooks/useDishAddress";
 
 export function SearchingHero() {
   const { t } = useTranslation();
-  // Whatever the app is actually dialling: a configured dish address is the one
-  // worth telling the user to open, since the firmware default is not reachable
-  // when another router sits in front of the dish.
   const [addresses] = useDishAddressState();
   const address = addresses?.dish ?? DISH_LAN_ADDRESS;
   return (

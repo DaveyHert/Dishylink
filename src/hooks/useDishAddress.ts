@@ -1,8 +1,5 @@
-// Where this host dials the dish, as the window sees it.
-//
-// Mirrors useRouterAddress: the value belongs to the host, because the desktop
-// recorder polls the dish with no window open. One value per window, so the
-// empty-first-run hero and the settings row that changes it agree.
+// Where this host dials the dish, as the window sees it. One value per window,
+// so the searching hero and the settings row that changes it agree.
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { dishAddressHost, type DishAddress } from "../lib/dishAddressHost";
@@ -25,7 +22,7 @@ function publish(next: DishAddress): void {
 }
 
 /** Null until the host answers, and forever on hosts that cannot offer the
- *  choice — which is what keeps the settings row out of a plain browser tab. */
+ *  choice, which keeps the settings row out of a plain browser tab. */
 export function useDishAddressState(): [DishAddress | null, (next: DishAddress) => void] {
   const host = dishAddressHost();
   const current = useSyncExternalStore(

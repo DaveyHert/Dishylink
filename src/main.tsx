@@ -51,8 +51,6 @@ if (desktop) {
       },
     });
   }
-  // The dish's address is owned by main for the same reason: its recorder polls
-  // the dish with no window open.
   if (!import.meta.env.DEV && desktop.dishAddress && desktop.setDishAddress) {
     const read = desktop.dishAddress;
     const write = desktop.setDishAddress;
@@ -85,8 +83,6 @@ if (import.meta.env.DEV || !desktop) {
       return { ok: true, addresses: await response.json() };
     },
   });
-  // The dish's address lives in the same server-side store as the router's, so
-  // the dev server and the Docker host both answer for it.
   setDishAddressHost({
     read: async () => {
       const response = await fetch("/dish-address");

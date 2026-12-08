@@ -39,8 +39,7 @@ process.env.HISTORIAN_PROTOSET ??= resolve("public/dish.protoset");
 
 const PORT = Number(process.env.BROWSER_HOST_PORT ?? 8080);
 const DIST = resolve(process.env.BROWSER_DIST ?? "dist");
-/** An explicit DISH_URL still pins the dish, for pointing the image at a
- *  stand-in; otherwise it is dialled wherever the Settings row says. */
+/** For pointing the image at a stand-in. */
 const DISH_URL_OVERRIDE = process.env.DISH_URL ?? null;
 const ROUTER_URL_OVERRIDE = process.env.ROUTER_URL ?? null;
 const CELESTRAK_ORIGIN = "https://celestrak.org";
@@ -235,8 +234,6 @@ function readDishAddress(): string | null {
   }
 }
 
-/** Where the dish is dialled right now: the pinned override if one was given,
- *  otherwise the address the Settings row stored (192.168.100.1 by default). */
 function dishOrigin(): string {
   return DISH_URL_OVERRIDE ? originOf(DISH_URL_OVERRIDE) : dishOriginFrom(readDishAddress());
 }

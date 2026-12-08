@@ -329,9 +329,7 @@ export function StarlinkSettingsTab({
         </>
       )}
 
-      {/* Outside the block above on purpose: a dish at the wrong address answers
-          nothing, which is exactly when this row is needed and exactly when
-          there is no config to render the rest of the tab around. */}
+      {/* Outside the config block: a dish at the wrong address has no config. */}
       <CollapsibleSection title={t("settings.advanced")}>
         {dishAddresses && (
           <>

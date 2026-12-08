@@ -133,8 +133,8 @@ export function startCloud(rendererRoot: string, sessionFile?: string): void {
     ? join(rendererRoot, "dish.protoset")
     : join(app.getAppPath(), "public/dish.protoset");
   let routerPromise: Promise<DishClient> | null = null;
-  // Keyed by the address it was built for: the dish setting can change while
-  // this process runs, and a client holds the URL it dials.
+  // Keyed by address: the setting can change while this runs, and a client
+  // holds the URL it dials.
   let dishPromise: { address: string | null; client: Promise<DishClient> } | null = null;
   // Every router callback needs the same client, and the gateway ones need it
   // only as a codec — loading it dials nothing.
