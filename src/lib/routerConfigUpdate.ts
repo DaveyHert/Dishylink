@@ -1,6 +1,7 @@
 import { cloudRequest, type CloudRequest, type CloudReply } from "./cloudHost";
 import { AccountRequiredError } from "./routerClientUpdate";
 import { LocalizedError } from "@core/i18n/errors";
+import type { TranslationKey } from "@core/i18n/resources";
 import type { RouterConfigUpdate } from "@core/routerConfigUpdate";
 
 export { AccountRequiredError };
@@ -30,6 +31,8 @@ export async function applyRouterConfigUpdate(
   if (reply.status === 504) throw new Error(message);
   if ((reply.body as { deviceUnreachable?: boolean })?.deviceUnreachable)
     throw new DeviceUnreachableError("errors.routerUnreachableViaCloud");
+  const refusal = reply.body as { key?: TranslationKey; vars?: Record<string, string | number> };
+  if (refusal?.key) throw new LocalizedError(refusal.key, refusal.vars);
   throw new LocalizedError("errors.cloudCouldNotApply", { message });
 }
 

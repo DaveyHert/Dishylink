@@ -101,11 +101,13 @@ below as requiring an optional Starlink account connection:
 - **Software updates**: pick the reboot window, or defer updates for 3 days.
 - **Maintenance**: reboot the dish, reset the learned obstruction map, and
   stow/unstow motorized kits.
-- **Router**: SSIDs and their bands, mesh node trust, firmware and country, and
-  a router reboot.
-- **Router address and subnet**: point Dishylink at a router that isn't on the
-  default address, and change the address range the router hands out. Changing the
-  subnet needs a connected account.
+- **Router**: mesh node trust, firmware and country, and a router reboot.
+- **WiFi networks**: rename a network, change its password or its subnet, add a
+  network, or remove one you added. The router never reveals saved passwords, so
+  every save asks for the current password of each network it keeps. Needs a
+  connected account.
+- **Router address**: point Dishylink at a router that isn't on the default
+  address.
 - **Custom DNS**: point the router at your own resolvers.
 - **Bypass mode**: put the router into bridge mode for your own networking gear.
 - **Connected devices**: pause or unpause another device while it is connected.

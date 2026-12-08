@@ -2,9 +2,9 @@
 //
 // The router merges by apply flag, so naming one field changes that field and
 // nothing else. Independent fields — nameservers among them — are therefore sent
-// on their own, with no read beforehand. A subnet change is the exception: it
-// travels inside the `networks` block, which carries the SSIDs and passphrases
-// too, so the current block has to be read and handed back nearly intact.
+// on their own, with no read beforehand. The WiFi networks are the exception:
+// they travel as one `networks` block, so the current block has to be read and
+// handed back nearly intact (see routerNetworks.ts).
 //
 // Every read and write here rides the cloud gateway rather than the LAN. That is
 // what makes these usable on the setups that want them most: a kit in bypass
@@ -15,39 +15,10 @@ import type { WifiNetworkConfigJson } from "./dishClient";
 import { LocalizedError } from "./i18n/errors";
 import type { TranslationKey } from "./i18n/resources";
 import { normalizeIpAddress } from "./ipAddress";
+import { buildNetworksWrite, type NetworksUpdate } from "./routerNetworks";
 
 /** The most the router's own app offers: one primary and three backups. */
 export const MAX_NAMESERVERS = 4;
-
-/** The subnets the official app offers, in its order. Nothing else is sent: a
- *  value the firmware half-applies leaves the network unreachable from the
- *  machine that asked for it, and there is no safe way to probe for the limit. */
-export const SUBNET_PRESETS = [
-  "192.168.1.1/24",
-  "192.168.2.1/24",
-  "192.168.3.1/24",
-  "192.168.4.1/24",
-  "10.0.0.1/16",
-  "10.1.0.1/16",
-  "10.2.0.1/16",
-  "10.3.0.1/16",
-] as const;
-
-export type SubnetPreset = (typeof SUBNET_PRESETS)[number];
-
-/** WPA2-PSK's own bounds. Rejecting here is kinder than letting the router take
- *  a passphrase no device can then use to reconnect. */
-export const MIN_PASSPHRASE = 8;
-export const MAX_PASSPHRASE = 63;
-
-/** The router's address once `subnet` applies — the app has to follow it there. */
-export function routerAddressForSubnet(subnet: string): string {
-  return subnet.split("/")[0];
-}
-
-export function isSubnetPreset(value: string): value is SubnetPreset {
-  return (SUBNET_PRESETS as readonly string[]).includes(value);
-}
 
 /** One `Request` oneof arm, as proto3 JSON renders it: the chosen field present
  *  and the rest absent. */
@@ -65,14 +36,7 @@ export type RouterConfigUpdate =
       /** Empty turns custom DNS off, putting the router back on Starlink's resolvers. */
       nameservers: string[];
     }
-  | {
-      kind: "subnet";
-      subnet: string;
-      /** The real passphrase, which the caller must collect from the user. The
-       *  router reports the stored one as `•••••` and takes that string
-       *  literally if it is written back, locking every device off the WiFi. */
-      password: string;
-    }
+  | NetworksUpdate
   | {
       /** Not a config field but the same shape of request: one targeted mutation
        *  over the gateway, whose reply its own effect destroys. Carried here so
@@ -107,57 +71,7 @@ export function normalizeNameservers(nameservers: readonly string[]): string[] |
   return normalized;
 }
 
-/** The auth blocks whose `password` is the WiFi passphrase, so every mode the
- *  router already populated comes back up on the real value rather than the mask.
- *  `authRadius` also has a `password`, but it is the credential for an external
- *  authentication server — carried alongside `server` and `server_ca` — and a
- *  WiFi passphrase written there would break that login. */
-const PASSPHRASE_AUTH_KEYS = ["authWpa2", "authWpa3", "authWpa2Wpa3"];
-
 type Json = Record<string, unknown>;
-
-/**
- * The `networks` block to send for a subnet change, built from what the router
- * currently reports.
- *
- * `bssid` and `ifaceName` are router-assigned: carrying them back makes the
- * firmware discard the entire message without an error. The passphrase reads
- * back masked, so every auth block holding one must be overwritten with the
- * real value.
- */
-export function buildSubnetNetworks(
-  networks: readonly Json[],
-  subnet: string,
-  password: string,
-): Json[] {
-  return networks.map((network, index) => ({
-    ...network,
-    // Only the first network carries the LAN address; the others inherit it.
-    ...(index === 0 ? { ipv4: subnet } : {}),
-    basicServiceSets: ((network.basicServiceSets as Json[] | undefined) ?? []).map((set) => {
-      const next: Json = { ...set };
-      delete next.bssid;
-      delete next.ifaceName;
-      for (const key of PASSPHRASE_AUTH_KEYS) {
-        const auth = next[key] as Json | undefined;
-        if (auth && "password" in auth) next[key] = { ...auth, password };
-      }
-      return next;
-    }),
-  }));
-}
-
-/** Why a subnet change cannot be sent, or null when it can. */
-/** Why a subnet write would be refused, as a code the UI words in the user's
- *  language: the subnet is not one the router offers, or the passphrase is
- *  outside the length the router accepts. */
-export type SubnetRefusal = "unsupportedSubnet" | "passwordLength";
-
-export function subnetRefusal(subnet: string, password: string): SubnetRefusal | null {
-  if (!isSubnetPreset(subnet)) return "unsupportedSubnet";
-  if (password.length < MIN_PASSPHRASE || password.length > MAX_PASSPHRASE) return "passwordLength";
-  return null;
-}
 
 export function meshNameRefusal(displayName: string): TranslationKey | null {
   return displayName.trim() === "" ? "errors.meshNameEmpty" : null;
@@ -218,39 +132,15 @@ export async function readRouterConfigContext(
   targetId: string,
   callGateway: (requestBytes: Uint8Array) => Promise<Uint8Array>,
 ): Promise<RouterConfigContext> {
-  if (update.kind === "subnet")
-    return { networks: await readRouterNetworks(codec, targetId, callGateway) };
+  if (update.kind === "networks") {
+    const config = await readRouterWifiConfig(codec, targetId, callGateway);
+    return { networks: (config?.networks as Json[] | undefined) ?? [] };
+  }
   if (update.kind === "meshName") {
     const config = await readRouterWifiConfig(codec, targetId, callGateway);
     return { meshConfigs: (config?.meshConfigs as Record<string, Json> | undefined) ?? {} };
   }
   return {};
-}
-
-async function readRouterNetworks(
-  codec: RouterCodec,
-  targetId: string,
-  callGateway: (requestBytes: Uint8Array) => Promise<Uint8Array>,
-): Promise<Json[]> {
-  const config = await readRouterWifiConfig(codec, targetId, callGateway);
-  return (config?.networks as Json[] | undefined) ?? [];
-}
-
-/**
- * The subnet the router is on, over the same gateway the writes use.
- *
- * The LAN reports this too and is asked first. This path answers for the case
- * the LAN cannot: a router sitting on a subnet the app is not looking at is
- * exactly the one whose subnet someone needs to read.
- */
-export async function readCurrentSubnet(
-  codec: RouterCodec,
-  targetId: string,
-  callGateway: (requestBytes: Uint8Array) => Promise<Uint8Array>,
-): Promise<string | null> {
-  const [firstNetwork] = await readRouterNetworks(codec, targetId, callGateway);
-  const ipv4 = (firstNetwork as { ipv4?: unknown } | undefined)?.ipv4;
-  return typeof ipv4 === "string" ? ipv4 : null;
 }
 
 export function buildRouterConfigRequest(
@@ -259,16 +149,12 @@ export function buildRouterConfigRequest(
   context: RouterConfigContext = {},
 ): RouterConfigRequestJson {
   if (!targetId.startsWith("Router-")) throw new Error("invalid router target id");
-  if (update.kind === "subnet") {
-    const refusal = subnetRefusal(update.subnet, update.password);
-    if (refusal) throw new Error(refusal);
-    const networks = context.networks ?? [];
-    if (networks.length === 0) throw new LocalizedError("errors.routerNoNetworks");
+  if (update.kind === "networks") {
     return {
       targetId,
       wifiSetConfig: {
         wifiConfig: {
-          networks: buildSubnetNetworks(networks, update.subnet, update.password),
+          networks: buildNetworksWrite(context.networks ?? [], update),
           applyNetworks: true,
         },
       },

@@ -14,7 +14,6 @@ vi.mock("../lib/starlinkCloud", async (importOriginal) => {
     ...actual,
     fetchCloudAccount: () => fetchCloudAccount(),
     fetchCloudUsage: () => Promise.resolve({}),
-    fetchCloudRouterSubnet: () => Promise.resolve(""),
   };
 });
 
