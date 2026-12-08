@@ -13,9 +13,7 @@ export interface RouterAddress {
   routerDefault: string;
 }
 
-/** The same answer for the dish. It has a fixed 192.168.100.1 in firmware, but
- *  a kit behind another router can only be reached at the address that router
- *  exposes it on, so it gets its own setting. */
+/** The same answer for the dish. */
 export interface DishAddress {
   dish: string | null;
   dishDefault: string;

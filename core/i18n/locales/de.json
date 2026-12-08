@@ -24,6 +24,7 @@
     "idle": "Inaktiv",
     "tryAgain": "Erneut versuchen",
     "save": "Speichern",
+    "reset": "Zurücksetzen",
     "saving": "Wird gespeichert",
     "savingEllipsis": "Wird gespeichert…",
     "on": "An",
@@ -457,16 +458,14 @@
     "title": "IP-Adresse des Routers",
     "tip": "Dishylink sucht Ihren Router unter dieser Adresse. Ändern Sie sie nur, wenn das Subnetz des Routers in der Starlink-App verschoben wurde oder Ihr Kit im Bypass-Modus hinter einem Fremdrouter läuft. Ein Leeren des Felds kehrt zu {{fallback}} zurück.",
     "defaultIs": "Vorgabe ist {{fallback}}",
-    "using": "Dishylink verwendet {{stored}}. Leeren Sie das Feld, um zu {{fallback}} zurückzukehren.",
     "refusedInvalid": "Das ist keine IP-Adresse, die diese App erreichen kann. Verwenden Sie die numerische Adresse, keinen Namen.",
     "refusedDenied": "Die Berechtigung, diese Adresse zu erreichen, wurde verweigert, daher wurde sie nicht gespeichert.",
     "refusedUnsupported": "Diesem Browser kann kein Zugriff auf diese Adresse gewährt werden. Verwenden Sie eine IPv4-Adresse."
   },
   "dishAddress": {
     "title": "IP-Adresse der Antenne",
-    "tip": "Dishylink sucht Ihre Antenne unter dieser Adresse. Ändern Sie sie nur, wenn die Antenne unter einer anderen Adresse erreichbar ist — etwa ein Mini hinter einem MikroTik oder einem anderen Router, der den Port 9201 der Antenne weiterleitet. Ein Leeren des Felds kehrt zu {{fallback}} zurück.",
+    "tip": "Dishylink sucht Ihre Antenne unter dieser Adresse. Ändern Sie sie nur, wenn Ihre Antenne hinter einem anderen Router steht, der ihren Port 9201 an eine andere Adresse weiterleitet. Ein Leeren des Felds kehrt zu {{fallback}} zurück.",
     "defaultIs": "Vorgabe ist {{fallback}}",
-    "using": "Dishylink verwendet {{stored}}. Leeren Sie das Feld, um zu {{fallback}} zurückzukehren.",
     "refusedInvalid": "Das ist keine IP-Adresse, die diese App erreichen kann. Verwenden Sie die numerische Adresse, keinen Namen.",
     "refusedDenied": "Die Berechtigung, diese Adresse zu erreichen, wurde verweigert, daher wurde sie nicht gespeichert.",
     "refusedUnsupported": "Diesem Browser kann kein Zugriff auf diese Adresse gewährt werden. Verwenden Sie eine IPv4-Adresse."

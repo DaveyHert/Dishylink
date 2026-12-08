@@ -71,13 +71,9 @@ export interface Preferences {
   routerAddress: string | null;
 
   /**
-   * Where to reach the dish. null means 192.168.100.1, its firmware default; a
-   * value is for a kit behind another router — a Mini wired into a MikroTik, for
-   * instance — where the dish is only reachable at the address that router
-   * exposes it on.
-   *
-   * Owned here for the same reason as `routerAddress`: the recorder polls the
-   * dish with no window open.
+   * Where to reach the dish. null means 192.168.100.1; a value is for a dish
+   * behind another router that forwards its port. Owned by main for the same
+   * reason as `routerAddress`.
    */
   dishAddress: string | null;
 

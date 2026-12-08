@@ -107,8 +107,7 @@ export function createFileCloudHandler(options: FileCloudHandlerOptions = {}) {
     options.protosetPath ?? resolve(process.cwd(), "public/dish.protoset"),
   );
   let routerPromise: Promise<DishClient> | null = null;
-  // Keyed by the URL it was built for: a host whose dish address can change
-  // while this runs (the dev server, the Docker host) hands over a reader.
+  // Keyed by URL: the dish address can change while this runs.
   let dishPromise: { url: string; client: Promise<DishClient> } | null = null;
   const protosetBytes = () => new Uint8Array(readFileSync(protosetPath));
   // Every router callback needs the same client, and the gateway ones need it

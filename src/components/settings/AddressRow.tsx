@@ -1,10 +1,7 @@
 // One editable address for a LAN box, shared by the router and dish rows.
 //
-// The two rows differ only in their words and in where the value is written, so
-// the draft state, the save-in-flight handling, and the refusal lines live here
-// once. This row has to keep working when the box does not answer, because a
-// wrong address is the most likely reason it doesn't: nothing here may sit
-// behind a reachability check.
+// Nothing here may sit behind a reachability check: a wrong address is the most
+// likely reason the box does not answer, and that is when this row is needed.
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -23,7 +20,6 @@ export interface AddressRowCopy {
   title: TranslationKey;
   tip: TranslationKey;
   defaultIs: TranslationKey;
-  using: TranslationKey;
   refused: Record<AddressRefusal, TranslationKey>;
 }
 
@@ -55,15 +51,18 @@ export function AddressRow({
 
   const trimmed = draft.trim();
 
-  const commit = () => {
-    if (!addressSavable(draft, stored)) return;
+  const send = (address: string | null) => {
     setSaving(true);
     setRefused(null);
-    void save(saveArgument(draft))
+    void save(address)
       .then((result) => {
         if (!result.ok) setRefused(result.reason);
       })
       .finally(() => setSaving(false));
+  };
+
+  const commit = () => {
+    if (addressSavable(draft, stored)) send(saveArgument(draft));
   };
 
   return (
@@ -74,11 +73,7 @@ export function AddressRow({
         infoSeverity='warn'
         caption={t(copy.defaultIs, { fallback })}
         note={
-          refused ? (
-            <span className='text-destructive'>{t(copy.refused[refused])}</span>
-          ) : stored ? (
-            t(copy.using, { stored, fallback })
-          ) : undefined
+          refused ? <span className='text-destructive'>{t(copy.refused[refused])}</span> : undefined
         }
       >
         <Input
@@ -98,11 +93,23 @@ export function AddressRow({
         <Button
           size='sm'
           variant='secondary'
+          className='cursor-pointer'
           disabled={!addressSavable(draft, stored) || saving}
           onClick={commit}
         >
           {saving ? t("common.savingEllipsis") : t("common.save")}
         </Button>
+        {stored && (
+          <Button
+            size='sm'
+            variant='ghost'
+            className='cursor-pointer'
+            disabled={saving}
+            onClick={() => send(null)}
+          >
+            {t("common.reset")}
+          </Button>
+        )}
       </SettingRow>
     </>
   );

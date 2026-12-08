@@ -1,12 +1,6 @@
-// Dev-server route to the Starlink dish.
-//
-// Replaces the static `server.proxy` entry that used to pin /dishy at
-// 192.168.100.1, so a dev run follows the same address the settings row writes:
-// a Mini behind another router is reachable only at the address that router
-// forwards the dish's port to, and a fixed proxy target cannot express that.
-//
-// Body handling matches dev/routerProxy: grpc-web frames are bytes, and the
-// dish drops a request that carries a browser Referer/Origin.
+// Dev-server route to the Starlink dish, following the address the settings row
+// writes. Body handling matches dev/routerProxy: grpc-web frames are bytes, and
+// the dish drops a request that carries a browser Referer/Origin.
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { rmSync, writeFileSync } from "node:fs";
@@ -17,7 +11,7 @@ import { normalizeIpAddress } from "../core/ipAddress";
 import { DEV_DISH_ADDRESS_FILE, readDevDishAddress } from "../collector/devDishAddress.mts";
 import { SKIP_RESPONSE_HEADERS, forwardableHeaders, readBody } from "./routerProxy";
 
-/** An explicit DISH_URL still wins, for pointing a dev run at a stand-in. */
+/** For pointing a dev run at a stand-in. */
 const DISH_ORIGIN_OVERRIDE = process.env.DISH_URL ? new URL(process.env.DISH_URL).origin : null;
 
 export function dishProxy(): Plugin {

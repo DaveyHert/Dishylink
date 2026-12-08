@@ -45,8 +45,6 @@ contextBridge.exposeInMainWorld("dishlink", {
   routerAddress: (): Promise<RouterAddress> => ipcRenderer.invoke("get-router-address"),
   setRouterAddress: (address: string | null): Promise<RouterAddress | null> =>
     ipcRenderer.invoke("set-router-address", address),
-  // Where this process dials the dish. Same reason as the router: main's
-  // recorder reaches it with no window open.
   dishAddress: (): Promise<DishAddress> => ipcRenderer.invoke("get-dish-address"),
   setDishAddress: (address: string | null): Promise<DishAddress | null> =>
     ipcRenderer.invoke("set-dish-address", address),

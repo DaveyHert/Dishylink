@@ -11,7 +11,6 @@ const COPY: AddressRowCopy = {
   title: "routerAddress.title",
   tip: "routerAddress.tip",
   defaultIs: "routerAddress.defaultIs",
-  using: "routerAddress.using",
   refused: {
     invalid: "routerAddress.refusedInvalid",
     denied: "routerAddress.refusedDenied",

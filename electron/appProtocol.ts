@@ -23,12 +23,10 @@ const HOST = "bundle";
 // fetched from here rather than the renderer.
 const CELESTRAK_ORIGIN = "https://celestrak.org";
 
-/** Pins the dish to one origin — for pointing a build at a stand-in. Unset, the
- *  dish is dialled wherever the user set it in Settings. */
+/** For pointing a build at a stand-in. */
 const DISH_ORIGIN_OVERRIDE = process.env.DISH_ORIGIN ?? null;
 
-/** Where the dish is dialled right now. Read per request rather than once: the
- *  settings row can change it while this process keeps running. */
+/** Read per request: the setting can change while this process runs. */
 function dishOrigin(): string {
   return DISH_ORIGIN_OVERRIDE ?? dishOriginFrom(preferences().dishAddress);
 }

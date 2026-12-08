@@ -85,14 +85,8 @@ import { AlertEngine, type AlertObservation, type AlertTransition } from "../cor
 import { ObstructionStore, packCells } from "./obstructionStore.mts";
 
 /**
- * Where the dish is. 192.168.100.1 is its firmware default and right for an
- * ordinary kit; a dish behind another router is reached only at the address
- * that router forwards its port to, which the user names in Settings.
- *
- * Resolved per call rather than fixed here for the same reason the router's is:
- * this process runs for weeks, so a value read once at import would take effect
- * at the next restart, which is to say never. DISH_URL still pins it outright,
- * for the probe scripts and a recording.
+ * Resolved per call for the same reason as the router's address below. DISH_URL
+ * pins it outright, for the probe scripts and a recording.
  */
 const DISH_URL_OVERRIDE = process.env.DISH_URL ?? null;
 

@@ -24,6 +24,7 @@
     "idle": "Idle",
     "tryAgain": "Try again",
     "save": "Save",
+    "reset": "Reset",
     "saving": "Saving",
     "savingEllipsis": "Saving…",
     "on": "On",
@@ -457,16 +458,14 @@
     "title": "Router IP address",
     "tip": "Dishylink looks for your router at this address. Change it only if the router's subnet was moved in the Starlink app, or your kit is in bypass mode behind a third-party router. Clearing the box returns to {{fallback}}.",
     "defaultIs": "Default is {{fallback}}",
-    "using": "Dishylink is using {{stored}}. Clear the box to go back to {{fallback}}.",
     "refusedInvalid": "That isn't an IP address this app can reach. Use the numeric address, not a name.",
     "refusedDenied": "Permission to reach that address was declined, so it wasn't saved.",
     "refusedUnsupported": "This browser can't be granted access to that address. Use an IPv4 address."
   },
   "dishAddress": {
     "title": "Dish IP address",
-    "tip": "Dishylink looks for your dish at this address. Change it only if the dish is reachable at another address — a Mini behind a MikroTik or another router, for example, where that router forwards the dish's port 9201. Clearing the box returns to {{fallback}}.",
+    "tip": "Dishylink looks for your dish at this address. Change it only if your dish is behind another router that forwards its port 9201 to a different address. Clearing the box returns to {{fallback}}.",
     "defaultIs": "Default is {{fallback}}",
-    "using": "Dishylink is using {{stored}}. Clear the box to go back to {{fallback}}.",
     "refusedInvalid": "That isn't an IP address this app can reach. Use the numeric address, not a name.",
     "refusedDenied": "Permission to reach that address was declined, so it wasn't saved.",
     "refusedUnsupported": "This browser can't be granted access to that address. Use an IPv4 address."
