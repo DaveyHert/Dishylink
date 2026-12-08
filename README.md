@@ -157,8 +157,7 @@ npm run dev:extension    # browser extension, loaded unpacked from .output/ (WXT
 ```
 
 Windows needs `dev:electron:win` rather than `dev:electron`: it sets the
-environment variable through `cross-env` and skips the icon generation step,
-neither of which works from a Windows shell.
+environment variable through `cross-env`, since the inline form doesn't work from a Windows shell.
 
 All three read the real hardware, so you have to be on the Starlink LAN for
 anything to appear. Tests and typechecks run anywhere.
