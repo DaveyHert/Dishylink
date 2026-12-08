@@ -61,7 +61,7 @@ const prose = [
   "[&_code]:rounded [&_code]:bg-surface [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.85em] [&_code]:text-ink",
   "[&_pre]:mt-7 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:border [&_pre]:border-rule [&_pre]:p-5 [&_pre]:text-sm [&_pre]:leading-relaxed [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-[1em]",
   "[&_img]:mt-10 [&_img]:rounded-xl [&_img]:border [&_img]:border-rule",
-  "[&_img+em]:mt-3 [&_img+em]:block [&_img+em]:text-[15px] [&_img+em]:leading-snug [&_img+em]:text-ink-3",
+  "[&_img+em]:mt-3 [&_img+em]:block [&_img+em]:text-center [&_img+em]:text-[15px] [&_img+em]:leading-snug [&_img+em]:text-ink-3",
   "[&_hr]:my-12 [&_hr]:border-rule",
   "[&_table]:mt-8 [&_table]:w-full [&_table]:border-collapse [&_table]:text-left [&_table]:text-[15px] [&_table]:leading-snug max-sm:[&_table]:block max-sm:[&_table]:overflow-x-auto",
   "[&_th]:border-b [&_th]:border-rule-2 [&_th]:py-3 [&_th]:pr-5 [&_th]:align-bottom [&_th]:font-semibold [&_th]:text-ink",
@@ -154,7 +154,7 @@ const prose = [
                 />
               </div>
               {coverCredit && (
-                <figcaption class="mt-3 text-[15px] text-ink-3 italic">
+                <figcaption class="mt-3 text-center text-[15px] text-ink-3 italic">
                   {fill(t.post.imageCredit, { credit: coverCredit })}
                 </figcaption>
               )}
