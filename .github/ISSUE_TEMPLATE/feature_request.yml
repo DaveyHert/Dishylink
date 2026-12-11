@@ -1,0 +1,61 @@
+name: Feature request
+description: Suggest something Dishylink could do or do better.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas are welcome. Two things help a lot: what problem you're hitting,
+        and whether the dish or router already exposes what's needed.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the situation, not the solution yet.
+      placeholder: I can't tell which device was eating bandwidth during an outage.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like Dishylink to do?
+      placeholder: Show per-device throughput on the outage's post-mortem report.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you've considered
+      description: Other apps, workarounds, or a different way Dishylink could fix it.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of Dishylink?
+      options:
+        - Dashboard / charts
+        - Recorded history
+        - Obstruction / sky view
+        - Network / devices
+        - Settings / controls
+        - Data usage / network rules
+        - Alerts / notifications
+        - Desktop app / menu bar
+        - Browser extension
+        - Docker / hosting
+        - Something else
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Hardware note
+      options:
+        - label: This would need Dishylink to poll the dish or router for something new
+          required: false

@@ -1,0 +1,114 @@
+name: Bug report
+description: Something in Dishylink is broken or behaves unexpectedly.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a problem. The fields below are the ones a maintainer
+        needs to reproduce it, so the fewer round trips the better.
+
+        Please **don't** open an issue for a security problem: use the repository's
+        Security tab instead (see SECURITY.md).
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you saw, in your own words.
+      placeholder: The dashboard stopped updating after the dish rebooted.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      placeholder: The dashboard should reconnect and keep showing live figures.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps, if you can reproduce it.
+      placeholder: |
+        1. Open Dishylink with the dish reachable
+        2. Reboot the dish from Settings
+        3. Watch the dashboard
+    validations:
+      required: false
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Where are you running Dishylink?
+      options:
+        - macOS (Apple silicon)
+        - macOS (Intel)
+        - Windows
+        - Chrome extension
+        - Edge extension
+        - Firefox extension
+        - Docker (web dashboard)
+        - Built from source
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Dishylink version
+      description: Shown in the app, or on the release you downloaded.
+      placeholder: "1.3.1"
+    validations:
+      required: true
+
+  - type: input
+    id: dish-firmware
+    attributes:
+      label: Dish firmware version
+      description: Settings › Starlink, or the terminal panel's firmware line.
+      placeholder: "2026.xx.x"
+    validations:
+      required: false
+
+  - type: input
+    id: router-firmware
+    attributes:
+      label: Router firmware version
+      description: Settings › Router.
+      placeholder: "2026.xx.x"
+    validations:
+      required: false
+
+  - type: input
+    id: hw-version
+    attributes:
+      label: Dish hardware revision
+      description: If you know it (Standard, Mini, High Performance, ...).
+    validations:
+      required: false
+
+  - type: textarea
+    id: debug-data
+    attributes:
+      label: Debug data
+      description: |
+        Settings › Starlink › **Copy debug data** bundles diagnostics, status
+        and config as JSON. Paste it here (it can be long).
+
+        It can contain your WiFi network names and router settings, so read it
+        over before pasting and redact anything you don't want public.
+      render: json
+    validations:
+      required: false
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots, logs from the terminal panel, or what you already tried.
+    validations:
+      required: false
