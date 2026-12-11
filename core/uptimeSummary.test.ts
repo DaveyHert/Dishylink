@@ -1,16 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { buildUptimeSummary, UPTIME_WINDOW_DAYS } from "./uptimeSummary";
-import type { OutageReport } from "./postmortem";
+import { buildUptimeSummary, reportsOnDay, type CoverageDay } from "./uptimeSummary";
+import type { OutageReport, OutageSourceKey } from "./postmortem";
 
-// A minimal OutageReport factory — only the fields buildUptimeSummary reads.
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const DAY_SEC = DAY / 1000;
+// Day starts in epoch seconds, as the recorder's coverage buckets give them.
+const FIRST_DAY_SEC = Date.UTC(2026, 10, 1) / 1000;
+// History complete from before any test day, unless a test says otherwise.
+const ALL_KNOWN = 0;
+
 function report(
   startMs: number,
   endMs: number,
-  id = `system:starlinkOutage:${startMs}`,
+  source: OutageSourceKey = "starlinkOutage",
+  extra: Partial<OutageReport> = {},
 ): OutageReport {
   return {
-    id,
-    source: "starlinkOutage",
+    id: `system:${source}:${startMs}`,
+    source,
     startMs,
     endMs,
     durationMs: endMs - startMs,
@@ -28,109 +36,190 @@ function report(
     },
     thermal: [],
     generatedAtMs: endMs,
+    ...extra,
   };
 }
 
-const NOW = new Date("2026-11-01T12:00:00Z").getTime();
-const DAY = 24 * 3_600_000;
-const WINDOW = UPTIME_WINDOW_DAYS * DAY;
+/** `count` whole days, each recorded for `recordedSeconds`. */
+function coverage(count: number, recordedSeconds = DAY_SEC): CoverageDay[] {
+  return Array.from({ length: count }, (_, index) => ({
+    t: FIRST_DAY_SEC + index * DAY_SEC,
+    sampledSeconds: recordedSeconds,
+    expectedSeconds: DAY_SEC,
+  }));
+}
+
+const dayStartMs = (index: number) => (FIRST_DAY_SEC + index * DAY_SEC) * 1000;
 
 describe("buildUptimeSummary", () => {
-  it("returns 100 % uptime with no reports", () => {
-    const summary = buildUptimeSummary([], NOW);
-    expect(summary.uptimeFraction).toBe(1);
-    expect(summary.uptimePercent).toBe("100.00 %");
-    expect(summary.outageCount).toBe(0);
-    expect(summary.mtbfMs).toBeNull();
-    expect(summary.mttrMs).toBeNull();
+  it("has no uptime figure until something has been recorded", () => {
+    const summary = buildUptimeSummary([], coverage(3, 0), ALL_KNOWN);
+    expect(summary.uptimeFraction).toBeNull();
+    expect(summary.days.every((day) => day.quality === "none")).toBe(true);
   });
 
-  it("calculates uptime correctly for a single 10-minute outage", () => {
-    const outageMs = 10 * 60_000;
-    const r = report(NOW - DAY, NOW - DAY + outageMs);
-    const summary = buildUptimeSummary([r], NOW);
-    const expectedFraction = 1 - outageMs / WINDOW;
-    expect(summary.uptimeFraction).toBeCloseTo(expectedFraction, 6);
-    expect(summary.outageCount).toBe(1);
-    expect(summary.totalOutageMs).toBe(outageMs);
-    expect(summary.mttrMs).toBe(outageMs);
-    expect(summary.mtbfMs).toBeNull(); // only 1 outage
+  it("divides outage time by recorded time, not by the calendar", () => {
+    // One recorded hour out of three days, with six minutes of it down.
+    const days = coverage(3, 0);
+    days[1].sampledSeconds = 3_600;
+    const start = dayStartMs(1) + HOUR;
+    const summary = buildUptimeSummary([report(start, start + 6 * 60_000)], days, ALL_KNOWN);
+    expect(summary.uptimeFraction).toBeCloseTo(0.9, 6);
   });
 
-  it("excludes reports outside the 30-day window", () => {
-    const old = report(NOW - WINDOW - DAY, NOW - WINDOW - DAY + 60_000);
-    const summary = buildUptimeSummary([old], NOW);
-    expect(summary.outageCount).toBe(0);
-    expect(summary.totalOutageMs).toBe(0);
-  });
-
-  it("clips an outage that started before the window", () => {
-    const startMs = NOW - WINDOW - 3600_000; // 1 h before window
-    const endMs = NOW - WINDOW + 3600_000; // 1 h into window
-    const r = report(startMs, endMs);
-    const summary = buildUptimeSummary([r], NOW);
-    // Only the 1 h inside the window should be charged.
-    expect(summary.totalOutageMs).toBeCloseTo(3600_000, -2);
-    expect(summary.outageCount).toBe(1);
-  });
-
-  it("calculates MTBF for two outages", () => {
-    const r1 = report(NOW - 10 * DAY, NOW - 10 * DAY + 60_000);
-    const r2 = report(NOW - 5 * DAY, NOW - 5 * DAY + 60_000);
-    const summary = buildUptimeSummary([r1, r2], NOW);
-    expect(summary.mtbfMs).toBeCloseTo(5 * DAY, -3);
-    expect(summary.mttrMs).toBe(60_000);
-  });
-
-  it("produces one day bucket per day in the window", () => {
-    const summary = buildUptimeSummary([], NOW);
-    expect(summary.days).toHaveLength(UPTIME_WINDOW_DAYS + 1); // +1: today
-  });
-
-  it("marks days before any reports as 'none'", () => {
-    // A single report 2 days ago — days before that should be 'none'.
-    const r = report(NOW - 2 * DAY, NOW - 2 * DAY + 60_000);
-    const summary = buildUptimeSummary([r], NOW);
-    const dayWithOutage = summary.days.find(
-      (d) => d.quality === "degraded" || d.quality === "poor",
+  it("does not count a silence as an outage", () => {
+    const start = dayStartMs(0) + HOUR;
+    const summary = buildUptimeSummary(
+      [
+        report(start, start + 2 * 60_000),
+        report(start + 5 * HOUR, start + 9 * HOUR, "dishUnreachable", { watchedMs: 4 * HOUR }),
+      ],
+      coverage(1),
+      ALL_KNOWN,
     );
-    expect(dayWithOutage).toBeDefined();
-    // Everything before the first report day should be "none".
-    const firstReportIdx = summary.days.findIndex((d) => d.quality !== "none");
-    for (let i = 0; i < firstReportIdx; i++) {
-      expect(summary.days[i].quality).toBe("none");
-    }
+    expect(summary.outageCount).toBe(1);
+    expect(summary.outageMs).toBe(2 * 60_000);
+    expect(summary.unreachableMs).toBe(4 * HOUR);
+    expect(summary.days[0].quality).toBe("degraded");
   });
 
-  it("assigns 'perfect' quality to a recorded day with no outages", () => {
-    // Report yesterday — today should be "perfect" (recorded, no outage).
-    const r = report(NOW - DAY, NOW - DAY + 60_000);
-    const summary = buildUptimeSummary([r], NOW);
-    const today = summary.days[summary.days.length - 1];
-    expect(today.quality).toBe("perfect");
+  it("does not count a drop while the dish was starting up, asleep on schedule or stowed", () => {
+    const start = dayStartMs(0) + HOUR;
+    const summary = buildUptimeSummary(
+      [
+        report(start, start + 52_000, "starlinkOutage", { cause: "BOOTING" }),
+        report(start + HOUR, start + 7 * HOUR, "starlinkOutage", { cause: "SLEEPING" }),
+        report(start + 8 * HOUR, start + 9 * HOUR, "starlinkOutage", { cause: "STOWED" }),
+      ],
+      coverage(1),
+      ALL_KNOWN,
+    );
+    expect(summary.outageCount).toBe(0);
+    expect(summary.uptimeFraction).toBe(1);
+    expect(summary.days[0].quality).toBe("perfect");
   });
 
-  it("assigns 'poor' quality to a day with > 10 min outage", () => {
-    const midday = NOW - (NOW % DAY) + 6 * 3_600_000; // noon today (UTC approx)
-    const r = report(midday - 12 * 60_000, midday); // 12 min outage
-    const summary = buildUptimeSummary([r], NOW);
-    const day = summary.days.find((d) => d.totalOutageMs > 0);
-    expect(day?.quality).toBe("poor");
+  it("totals none of a silence whose watched time is unknown", () => {
+    // Written before it was tracked, or by a recorder restarted mid-silence.
+    const start = dayStartMs(0) + HOUR;
+    const summary = buildUptimeSummary(
+      [report(start, start + 8 * HOUR, "dishUnreachable")],
+      coverage(1),
+      ALL_KNOWN,
+    );
+    expect(summary.unreachableMs).toBe(0);
+    expect(summary.outageMs).toBe(0);
   });
 
-  it("assigns 'degraded' quality to a day with 1–10 min outage", () => {
-    const midday = NOW - (NOW % DAY) + 6 * 3_600_000;
-    const r = report(midday - 5 * 60_000, midday); // 5 min outage
-    const summary = buildUptimeSummary([r], NOW);
-    const day = summary.days.find((d) => d.totalOutageMs > 0);
-    expect(day?.quality).toBe("degraded");
+  it("totals only the watched part of a silence, placed just before the dish answered", () => {
+    // Quiet from 23:48 to 07:52 the next day; awake and failing for its last 52 min.
+    const start = dayStartMs(0) + 23 * HOUR + 48 * 60_000;
+    const end = dayStartMs(1) + 7 * HOUR + 52 * 60_000;
+    const watched = 52 * 60_000;
+    const summary = buildUptimeSummary(
+      [report(start, end, "dishUnreachable", { watchedMs: watched })],
+      coverage(2),
+      ALL_KNOWN,
+    );
+    expect(summary.unreachableMs).toBe(watched);
+    expect(summary.days.map((day) => day.unreachableMs)).toEqual([0, watched]);
+    expect(summary.outageMs).toBe(0);
   });
 
-  it("assigns 'good' quality to a day with < 1 min outage", () => {
-    const midday = NOW - (NOW % DAY) + 6 * 3_600_000;
-    const r = report(midday - 30_000, midday); // 30 s outage
-    const summary = buildUptimeSummary([r], NOW);
-    const day = summary.days.find((d) => d.totalOutageMs > 0);
-    expect(day?.quality).toBe("good");
+  it("marks a day the dish only went unanswered as unreachable, not unrecorded", () => {
+    const start = dayStartMs(0) + HOUR;
+    const summary = buildUptimeSummary(
+      [report(start, start + 3 * HOUR, "dishUnreachable", { watchedMs: 3 * HOUR })],
+      coverage(2, 0),
+      ALL_KNOWN,
+    );
+    expect(summary.days.map((day) => day.quality)).toEqual(["unreachable", "none"]);
+  });
+
+  it("leaves days before the report history unknown and out of the figures", () => {
+    const summary = buildUptimeSummary([], coverage(4), dayStartMs(2));
+    expect(summary.days.map((day) => day.quality)).toEqual([
+      "noHistory",
+      "noHistory",
+      "perfect",
+      "perfect",
+    ]);
+    expect(summary.statsFromMs).toBe(dayStartMs(2));
+  });
+
+  it("works the figures out over the last 30 days only", () => {
+    const old = dayStartMs(5) + HOUR;
+    const recent = dayStartMs(39) + HOUR;
+    const summary = buildUptimeSummary(
+      [report(old, old + 30_000), report(recent, recent + 3 * 60_000)],
+      coverage(40),
+      ALL_KNOWN,
+    );
+    expect(summary.statsFromMs).toBe(dayStartMs(10));
+    expect(summary.outageCount).toBe(1);
+    expect(summary.mttrMs).toBe(3 * 60_000);
+    expect(summary.days[5].quality).toBe("good");
+  });
+
+  it("grades a recorded day by its outage minutes", () => {
+    const at = (index: number) => dayStartMs(index) + HOUR;
+    const summary = buildUptimeSummary(
+      [
+        report(at(1), at(1) + 30_000),
+        report(at(2), at(2) + 5 * 60_000),
+        report(at(3), at(3) + 11 * 60_000),
+      ],
+      coverage(4),
+      ALL_KNOWN,
+    );
+    expect(summary.days.map((day) => day.quality)).toEqual(["perfect", "good", "degraded", "poor"]);
+  });
+
+  it("splits an outage across the two days it spans", () => {
+    const midnight = dayStartMs(1);
+    const summary = buildUptimeSummary(
+      [report(midnight - 3 * 60_000, midnight + 7 * 60_000)],
+      coverage(2),
+      ALL_KNOWN,
+    );
+    expect(summary.days[0].outageMs).toBe(3 * 60_000);
+    expect(summary.days[1].outageMs).toBe(7 * 60_000);
+    expect(summary.outageCount).toBe(1);
+  });
+
+  it("follows the recorder's day boundaries through a 23-hour day", () => {
+    // A clock change: the first day is an hour short, so the second starts at
+    // 23h. A fixed 24-hour step would put this outage on the wrong day.
+    const days: CoverageDay[] = [
+      { t: FIRST_DAY_SEC, sampledSeconds: 23 * 3_600, expectedSeconds: 23 * 3_600 },
+      { t: FIRST_DAY_SEC + 23 * 3_600, sampledSeconds: DAY_SEC, expectedSeconds: DAY_SEC },
+    ];
+    const start = (FIRST_DAY_SEC + 23 * 3_600) * 1000 + 30 * 60_000;
+    const summary = buildUptimeSummary([report(start, start + 2 * 60_000)], days, ALL_KNOWN);
+    expect(summary.days[0].outageMs).toBe(0);
+    expect(summary.days[1].outageMs).toBe(2 * 60_000);
+  });
+
+  it("works out MTBF from up time and MTTR from outage length", () => {
+    const a = dayStartMs(0) + HOUR;
+    const b = dayStartMs(1) + HOUR;
+    const summary = buildUptimeSummary(
+      [report(a, a + 60_000), report(b, b + 3 * 60_000)],
+      coverage(2),
+      ALL_KNOWN,
+    );
+    expect(summary.mttrMs).toBe(2 * 60_000);
+    expect(summary.mtbfMs).toBe((2 * DAY - 4 * 60_000) / 2);
+  });
+});
+
+describe("reportsOnDay", () => {
+  it("lists both kinds touching the day, earliest first", () => {
+    const start = dayStartMs(0);
+    const later = report(start + 5 * HOUR, start + 6 * HOUR, "dishUnreachable");
+    const earlier = report(start + HOUR, start + HOUR + 60_000);
+    const nextDay = report(start + DAY + HOUR, start + DAY + 2 * HOUR);
+    const listed = reportsOnDay([later, nextDay, earlier], { startMs: start, endMs: start + DAY });
+    expect(listed.map((row) => row.id)).toEqual([earlier.id, later.id]);
   });
 });

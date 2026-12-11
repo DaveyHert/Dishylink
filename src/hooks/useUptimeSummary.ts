@@ -1,46 +1,72 @@
-// Derives the uptime / SLA summary from the postmortem store.
-//
-// Polls /api/outages/reports (30-day retention, already served by the historian)
-// and runs buildUptimeSummary over the result. Returns null while the first
-// fetch is in flight so callers can show a loading state.
-
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { buildUptimeSummary, type CoverageDay, type UptimeSummary } from "@core/uptimeSummary";
+import { REPORT_RETENTION_DAYS, type OutageReport } from "@core/postmortem";
 import { apiRequest } from "../lib/apiHost";
-import type { OutageReport } from "@core/postmortem";
-import { buildUptimeSummary, type UptimeSummary } from "@core/uptimeSummary";
+import { useOutageReports } from "./useOutageReports";
+import { usePersistedHistory } from "./usePersistedHistory";
 
-const REFRESH_MS = 60_000; // SLA figures change slowly; once a minute is enough.
-
-function parseReports(body: unknown): OutageReport[] {
-  return (body as { reports?: OutageReport[] }).reports ?? [];
+export interface UptimeState {
+  summary: UptimeSummary | null;
+  reports: OutageReport[];
+  /** True when the history recorder isn't reachable. */
+  unavailable: boolean;
 }
 
-export function useUptimeSummary(): UptimeSummary | null {
-  const [summary, setSummary] = useState<UptimeSummary | null>(null);
+const COVERAGE_RANGE = "365d";
+
+interface YearOfReports {
+  reports: OutageReport[];
+  historySinceMs: number;
+}
+
+/**
+ * The year of reports is read once when the panel opens: past days do not
+ * change, and a year of them on every poll would be megabytes. New outages
+ * arrive through the dashboard's 30-day feed, merged on top.
+ */
+export function useUptimeSummary(): UptimeState {
+  const coverage = usePersistedHistory<{ range: string; buckets: CoverageDay[] }>(
+    `/api/energy?range=${COVERAGE_RANGE}`,
+    true,
+  );
+  const recent = useOutageReports();
+  const [year, setYear] = useState<YearOfReports | null>(null);
+  const [yearFailed, setYearFailed] = useState(false);
 
   useEffect(() => {
     let disposed = false;
-
-    const load = async () => {
-      try {
-        const response = await apiRequest("/api/outages/reports", {
-          signal: AbortSignal.timeout(5_000),
-        });
-        if (!response.ok || disposed) return;
-        const body: unknown = await response.json();
-        if (!disposed) setSummary(buildUptimeSummary(parseReports(body)));
-      } catch {
-        // Historian not reachable — leave previous value in place.
-      }
-    };
-
-    void load();
-    const timerId = window.setInterval(() => void load(), REFRESH_MS);
+    apiRequest(`/api/outages/reports?days=${REPORT_RETENTION_DAYS}`)
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const body = (await response.json()) as Partial<YearOfReports>;
+        if (!disposed) {
+          setYear({
+            reports: body.reports ?? [],
+            // A recorder older than the history marker vouches for nothing.
+            historySinceMs: body.historySinceMs ?? Date.now(),
+          });
+        }
+      })
+      .catch(() => {
+        if (!disposed) setYearFailed(true);
+      });
     return () => {
       disposed = true;
-      window.clearInterval(timerId);
     };
   }, []);
 
-  return summary;
+  const reports = useMemo(() => {
+    const byId = new Map((year?.reports ?? []).map((report) => [report.id, report]));
+    for (const report of recent) byId.set(report.id, report);
+    return [...byId.values()];
+  }, [year, recent]);
+
+  // A recorder older than the uptime calendar answers an unknown range with
+  // today's hourly bars, which would draw as days.
+  const buckets = coverage.data?.range === COVERAGE_RANGE ? coverage.data.buckets : undefined;
+  const summary = useMemo(
+    () => (buckets && year ? buildUptimeSummary(reports, buckets, year.historySinceMs) : null),
+    [reports, buckets, year],
+  );
+  return { summary, reports, unavailable: coverage.unavailable || yearFailed };
 }

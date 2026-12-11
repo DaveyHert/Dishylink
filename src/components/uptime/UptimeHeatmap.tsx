@@ -1,170 +1,123 @@
-// GitHub-style 30-day calendar heatmap of daily connection quality.
-//
-// Each cell is one calendar day. Colour encodes the DayQuality bucket:
-//   perfect  → accent green
-//   good     → lighter green
-//   degraded → amber
-//   poor     → red
-//   none     → muted (recorder wasn't running)
-//
-// Cells are arranged in a grid of weeks (columns) × weekdays (rows), matching
-// the GitHub contribution graph orientation. The newest day is always the
-// bottom-right cell.
+// A year of days in week columns, oldest on the left, today in the last column.
+// The SVG scales to the card's width, so the grid always fills it.
 
 import { useTranslation } from "react-i18next";
-import type { DayBucket, DayQuality } from "@core/uptimeSummary";
-import { formatDurationMs } from "../../lib/format";
+import { dayNoonMs, type UptimeDay } from "@core/uptimeSummary";
+import { formatDate, formatEventDuration } from "../../lib/format";
+import { useTimeLocale } from "../../hooks/useTimeLocale";
+import { weekdayNames } from "../network/rules/allowanceTerms";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
+import { QUALITY_COLOR } from "./uptimeColors";
 
-const QUALITY_COLOR: Record<DayQuality, string> = {
-  none: "var(--ink-muted)",
-  perfect: "var(--status-good)",
-  good: "color-mix(in srgb, var(--status-good) 55%, transparent)",
-  degraded: "var(--status-warning)",
-  poor: "var(--status-error)",
-};
+const CELL = 13;
+const GAP = 3;
+const STEP = CELL + GAP;
+const LABEL_WIDTH = 30;
+const MONTH_ROW = 16;
 
-const QUALITY_OPACITY: Record<DayQuality, number> = {
-  none: 0.12,
-  perfect: 1,
-  good: 1,
-  degraded: 1,
-  poor: 1,
-};
+export function UptimeHeatmap({
+  days,
+  selectedStartMs,
+  onSelect,
+}: {
+  days: UptimeDay[];
+  selectedStartMs: number | null;
+  onSelect: (day: UptimeDay) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const locale = useTimeLocale();
+  const weekdays = weekdayNames(i18n.language, "short");
 
-const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const leading = days.length > 0 ? new Date(dayNoonMs(days[0])).getDay() : 0;
+  const slots: (UptimeDay | null)[] = [...Array<null>(leading).fill(null), ...days];
+  const columns = Math.ceil(slots.length / 7);
 
-interface UptimeHeatmapProps {
-  days: DayBucket[];
-}
-
-export function UptimeHeatmap({ days }: UptimeHeatmapProps) {
-  const { t } = useTranslation();
-
-  if (days.length === 0) {
-    return (
-      <p className='py-4 text-center text-[13px] text-muted-foreground'>
-        {t("uptime.heatmapEmpty")}
-      </p>
-    );
-  }
-
-  // Pad the start so the first cell lands on the correct weekday column.
-  const firstDay = days[0];
-  const firstDow = new Date(firstDay.dayMs).getDay(); // 0 = Sun
-  const paddedDays: (DayBucket | null)[] = [...Array<null>(firstDow).fill(null), ...days];
-
-  // Split into weeks (columns of 7).
-  const weeks: (DayBucket | null)[][] = [];
-  for (let i = 0; i < paddedDays.length; i += 7) {
-    weeks.push(paddedDays.slice(i, i + 7));
-  }
-
-  // Month label positions: first week-column where a new month begins.
-  const monthLabels: { weekIndex: number; label: string }[] = [];
+  const months: { column: number; label: string }[] = [];
   let lastMonth = -1;
-  for (let wi = 0; wi < weeks.length; wi++) {
-    for (const cell of weeks[wi]) {
-      if (!cell) continue;
-      const d = new Date(cell.dayMs);
-      if (d.getMonth() !== lastMonth) {
-        lastMonth = d.getMonth();
-        monthLabels.push({
-          weekIndex: wi,
-          label: d.toLocaleString("default", { month: "short" }),
-        });
-      }
-      break;
-    }
-  }
+  slots.forEach((day, index) => {
+    if (!day) return;
+    const date = new Date(dayNoonMs(day));
+    if (date.getMonth() === lastMonth) return;
+    lastMonth = date.getMonth();
+    // A month starting mid-column is labelled at the first column it fills.
+    const column = Math.floor(index / 7) + (index % 7 === 0 ? 0 : 1);
+    // Too close to the previous label to fit beside it: the earlier, partial
+    // month gives way.
+    if (months.length > 0 && column - months[months.length - 1].column < 3) months.pop();
+    months.push({ column, label: date.toLocaleDateString(i18n.language, { month: "short" }) });
+  });
 
-  const cellSize = 13;
-  const cellGap = 3;
-  const step = cellSize + cellGap;
-  const rowLabelWidth = 28;
-  const svgWidth = rowLabelWidth + weeks.length * step;
-  const svgHeight = 20 + 7 * step; // month labels row + 7 day rows
+  const width = LABEL_WIDTH + columns * STEP;
+  const height = MONTH_ROW + 7 * STEP;
 
   return (
-    <div className='overflow-x-auto'>
-      <svg width={svgWidth} height={svgHeight} aria-label={t("uptime.heatmapAriaLabel")} role='img'>
-        {/* Month labels */}
-        {monthLabels.map(({ weekIndex, label }) => (
-          <text
-            key={`${label}-${weekIndex}`}
-            x={rowLabelWidth + weekIndex * step}
-            y={12}
-            fontSize={10}
-            fill='var(--ink-muted)'
-            fontFamily='inherit'
-          >
-            {label}
-          </text>
-        ))}
-
-        {/* Day-of-week row labels (Mon, Wed, Fri to save space) */}
-        {[1, 3, 5].map((dow) => (
-          <text
-            key={dow}
-            x={rowLabelWidth - 4}
-            y={20 + dow * step + cellSize / 2 + 3}
-            fontSize={9}
-            fill='var(--ink-muted)'
-            textAnchor='end'
-            fontFamily='inherit'
-          >
-            {DAY_LABELS[dow]}
-          </text>
-        ))}
-
-        {/* Day cells */}
-        {weeks.map((week, wi) =>
-          week.map((cell, di) => {
-            if (!cell) return null;
-            const x = rowLabelWidth + wi * step;
-            const y = 20 + di * step;
-            const color = QUALITY_COLOR[cell.quality];
-            const opacity = QUALITY_OPACITY[cell.quality];
-            const outageLabel =
-              cell.totalOutageMs > 0 ? ` · ${formatDurationMs(cell.totalOutageMs, t)} outage` : "";
-            const title =
-              cell.quality === "none"
-                ? `${cell.dateLabel} — not recorded`
-                : `${cell.dateLabel}${outageLabel}`;
-
-            return (
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      className='block h-auto w-full'
+      role='group'
+      aria-label={t("uptime.gridAria")}
+    >
+      {months.map(({ column, label }) => (
+        <text
+          key={`${label}-${column}`}
+          x={LABEL_WIDTH + column * STEP}
+          y={10}
+          fontSize={9}
+          fill='var(--ink-muted)'
+        >
+          {label}
+        </text>
+      ))}
+      {[1, 3, 5].map((weekday) => (
+        <text
+          key={weekday}
+          x={LABEL_WIDTH - 6}
+          y={MONTH_ROW + weekday * STEP + CELL - 2}
+          fontSize={9}
+          fill='var(--ink-muted)'
+          textAnchor='end'
+        >
+          {weekdays[weekday]}
+        </text>
+      ))}
+      {slots.map((day, index) => {
+        if (!day) return null;
+        const selected = day.startMs === selectedStartMs;
+        const label = `${formatDate(dayNoonMs(day), locale)}:${t(`uptime.quality.${day.quality}`)}`;
+        const recorded =
+          day.recordedMs === 0
+            ? ""
+            : ` · ${t("uptime.dayRecorded", { recorded: formatEventDuration(day.recordedMs, t) })}`;
+        return (
+          <Tooltip key={day.startMs}>
+            <TooltipTrigger asChild>
               <rect
-                key={cell.dayMs}
-                x={x}
-                y={y}
-                width={cellSize}
-                height={cellSize}
+                x={LABEL_WIDTH + Math.floor(index / 7) * STEP}
+                y={MONTH_ROW + (index % 7) * STEP}
+                width={CELL}
+                height={CELL}
                 rx={2.5}
-                fill={color}
-                opacity={opacity}
-              >
-                <title>{title}</title>
-              </rect>
-            );
-          }),
-        )}
-      </svg>
-
-      {/* Legend */}
-      <div className='mt-2 flex items-center gap-3 text-[11px] text-muted-foreground'>
-        <span>{t("uptime.legendLess")}</span>
-        {(["none", "perfect", "good", "degraded", "poor"] as DayQuality[]).map((q) => (
-          <span
-            key={q}
-            className='inline-block size-[11px] rounded-[2px]'
-            style={{
-              background: QUALITY_COLOR[q],
-              opacity: QUALITY_OPACITY[q],
-            }}
-            title={t(`uptime.quality.${q}`)}
-          />
-        ))}
-        <span>{t("uptime.legendMore")}</span>
-      </div>
-    </div>
+                fill={QUALITY_COLOR[day.quality]}
+                stroke={selected ? "var(--ink)" : "none"}
+                strokeWidth={1.5}
+                className='cursor-pointer outline-none focus-visible:stroke-[var(--ink)]'
+                role='button'
+                tabIndex={0}
+                aria-label={label + recorded}
+                aria-pressed={selected}
+                onClick={() => onSelect(day)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    onSelect(day);
+                  }
+                }}
+              />
+            </TooltipTrigger>
+            <TooltipContent>{label + recorded}</TooltipContent>
+          </Tooltip>
+        );
+      })}
+    </svg>
   );
 }
