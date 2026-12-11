@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://github.com/DaveyHert/Dishylink/security
+    about: Please report suspected vulnerabilities privately, not as a public issue.
+  - name: Question or general help
+    url: https://dishylink.com
+    about: Setup questions, guides and "is this normal?" before filing a bug.
+  - name: Read the docs first
+    url: https://github.com/DaveyHert/Dishylink#readme
+    about: Setup, Docker, extension and developer notes live in the README.
