@@ -201,3 +201,54 @@ describe("TelemetryChart trailing gap", () => {
     expect(noDataBandCount()).toBe(1);
   });
 });
+
+describe("TelemetryChart hover", () => {
+  const chart = (samples: TelemetrySample[]) => (
+    <TelemetryChart
+      samples={samples}
+      series={LATENCY_SERIES}
+      windowMinutes={1}
+      windowEndMs={NOW + 1}
+      formatValue={(value) => `${value.toFixed(0)} ms`}
+    />
+  );
+  const tooltip = () => document.querySelector(".bg-popover");
+
+  /** Rest the pointer on the newest reading, at the right-hand end of the plot. */
+  async function hoverNewest() {
+    const svg = await waitFor(() => {
+      const found = document.querySelector("svg");
+      const measured = found?.getAttribute("width") === String(found?.parentElement?.clientWidth);
+      return measured && found?.querySelector("path[stroke]") ? found : null;
+    }, "chart at its measured width");
+    const line = document.querySelector("path[stroke]")!.getBoundingClientRect();
+    svg.dispatchEvent(
+      new PointerEvent("pointermove", {
+        bubbles: true,
+        clientX: line.right,
+        clientY: line.top,
+      }),
+    );
+    await waitFor(tooltip, "tooltip");
+  }
+
+  test("survives the readings under a still pointer going away", async () => {
+    const samples = minuteOfSamples();
+    const screen = await render(chart(samples));
+    await hoverNewest();
+    await screen.rerender(chart(samples.slice(0, 10)));
+    expect(document.querySelector("svg")).not.toBeNull();
+    expect(tooltip()).toBeNull();
+    await screen.rerender(chart([]));
+    expect(tooltip()).toBeNull();
+  });
+
+  test("goes on naming the reading under the pointer when earlier ones drop out", async () => {
+    const samples = minuteOfSamples().map((sample, index) => ({ ...sample, latencyMs: index }));
+    const screen = await render(chart(samples));
+    await hoverNewest();
+    const newest = tooltip()!.textContent;
+    await screen.rerender(chart(samples.slice(30)));
+    expect(tooltip()?.textContent).toBe(newest);
+  });
+});
