@@ -126,6 +126,8 @@ const PROTOSET_PATH = process.env.HISTORIAN_PROTOSET ?? resolve("public/dish.pro
 const DATA_FILE = join(DATA_DIR, "energy.ndjson");
 const LATENCY_FILE = join(DATA_DIR, "latency.ndjson");
 const SAMPLES_SNAPSHOT_FILE = join(DATA_DIR, "samples.json");
+/** Touched every minute, so its age says how long the recorder has been off. */
+const HEARTBEAT_FILE = join(DATA_DIR, "last-alive");
 const THERMAL_FILE = join(DATA_DIR, "thermal.ndjson");
 const EVENTS_FILE = join(DATA_DIR, "events.ndjson");
 const CLIENTS_FILE = join(DATA_DIR, "clients.ndjson");
@@ -218,6 +220,13 @@ const routerOrigins = createRouterOrigins(
  */
 const SAMPLE_WINDOW_MS = 6 * 3_600_000;
 const SNAPSHOT_EVERY_MS = 60_000;
+/**
+ * How often the full-resolution chart windows are saved. Each save rewrites the
+ * whole window — megabytes of which only the newest seconds are new — so once a
+ * minute came to several gigabytes a day. Under the 15 minutes of history the dish
+ * keeps itself, so after a crash its next reply fills the hole in the dish's charts.
+ */
+const CHART_SNAPSHOT_EVERY_MS = 10 * 60_000;
 /** A debugging aid, not a store — nothing should ever need more than the most
  *  recent megabyte of it. */
 const LOG_MAX_BYTES = 1_048_576;
@@ -1142,20 +1151,34 @@ function loadSampleSnapshot(): void {
 }
 
 /**
- * History can only hold what this process witnessed. The sample snapshot is
- * rewritten every minute while running, so its mtime is a heartbeat: a boot
- * that finds it stale means the recorder was off in between. Record the gap
- * itself as an episode, so absence in the History tab reads "not recorded"
- * rather than implying "nothing happened".
+ * History can only hold what this process witnessed. The heartbeat file is
+ * touched every minute while running: a boot that finds it stale means the
+ * recorder was off in between. Record the gap itself as an episode, so absence
+ * in the History tab reads "not recorded" rather than implying "nothing
+ * happened".
+ *
+ * The sample snapshot counts too: it was the heartbeat before this file existed,
+ * so the first boot after an update has only that to go by.
  */
 function recordRecorderGap(): void {
-  if (!existsSync(SAMPLES_SNAPSHOT_FILE)) return;
-  const lastAliveMs = statSync(SAMPLES_SNAPSHOT_FILE).mtimeMs;
+  const written = [HEARTBEAT_FILE, SAMPLES_SNAPSHOT_FILE].filter((file) => existsSync(file));
+  if (written.length === 0) return;
+  const lastAliveMs = Math.max(...written.map((file) => statSync(file).mtimeMs));
   const nowMs = Date.now();
   // Under three minutes is a restart, not an outage worth a history row.
   if (nowMs - lastAliveMs < 3 * 60_000) return;
   alertStore.open("system", "recorderOff", lastAliveMs);
   alertStore.close("system", "recorderOff", nowMs);
+}
+
+function touchHeartbeat(): void {
+  // Nothing recorded yet means there is no history for a gap to interrupt.
+  if (latestSamples.length === 0) return;
+  try {
+    writeFileSync(HEARTBEAT_FILE, "");
+  } catch (error) {
+    console.warn(`[historian] heartbeat write failed: ${(error as Error).message}`);
+  }
 }
 
 /** Round for the snapshot/API payload — chart precision, not lab precision. */
@@ -2050,7 +2073,8 @@ const pollObstructionCycle = nonOverlapping(pollObstruction);
 export function start(): void {
   void pollCycle();
   setInterval(() => void pollCycle(), POLL_MS);
-  setInterval(writeSampleSnapshot, SNAPSHOT_EVERY_MS);
+  setInterval(touchHeartbeat, SNAPSHOT_EVERY_MS);
+  setInterval(writeSampleSnapshot, CHART_SNAPSHOT_EVERY_MS);
   setInterval(() => {
     rotateLogIfLarge(OUT_LOG_FILE);
     rotateLogIfLarge(ERR_LOG_FILE);
@@ -2065,7 +2089,7 @@ export function start(): void {
   void pollObstructionCycle();
   setInterval(() => void pollObstructionCycle(), 300_000);
   setInterval(recordClients, CLIENTS_RECORD_MS);
-  setInterval(() => clientWindow.snapshot(), SNAPSHOT_EVERY_MS);
+  setInterval(() => clientWindow.snapshot(), CHART_SNAPSHOT_EVERY_MS);
   setInterval(() => clientTotals.snapshot(), SNAPSHOT_EVERY_MS);
   setInterval(() => {
     const folded = store.compact();
@@ -2094,9 +2118,19 @@ export function start(): void {
 // A standalone recorder has no host to wait for. An embedded one calls start()
 // itself, once its pauser and account reader are in place.
 if (process.env.HISTORIAN_EMBED !== "1") start();
-process.on("SIGTERM", () => {
+
+/** Save everything held only in memory. For a host to call as it quits. */
+export function saveBeforeExit(): void {
+  touchHeartbeat();
   writeSampleSnapshot();
   clientWindow.snapshot();
   clientTotals.snapshot();
+}
+
+function saveAndExit(): void {
+  saveBeforeExit();
   process.exit(0);
-});
+}
+process.on("SIGTERM", saveAndExit);
+// Ctrl-C in a terminal. An embedded host handles its own.
+if (process.env.HISTORIAN_EMBED !== "1") process.on("SIGINT", saveAndExit);
