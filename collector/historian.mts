@@ -53,6 +53,7 @@ import { PostmortemStore } from "./postmortemStore.mts";
 import { buildOutageReport, BEFORE_WINDOW_MS, isOutageSourceKey } from "../core/postmortem.ts";
 import { THERMAL_ALERT_KEYS } from "../core/alertDefinitions.ts";
 import { ClientStore, type ClientReading } from "./clientStore.mts";
+import { RouterBackoff } from "./routerBackoff.mts";
 import { ClientWindow } from "./clientWindow.mts";
 import { resolveRows, foldMinuteCollisions } from "../core/clientHistory.ts";
 import { ClientTotalsStore } from "./clientTotals.mts";
@@ -295,6 +296,10 @@ async function deviceCall(
   >;
 }
 
+const routerBackoff = new RouterBackoff();
+/** What the dish last said about its router; null while the dish is not answering. */
+let latestRouterPresence: RouterPresence | null = null;
+
 /**
  * A device call to the router, tried against each address it may be reachable at.
  *
@@ -314,6 +319,19 @@ async function routerCall(
   fieldNumber: number,
   timeoutMs = REQUEST_TIMEOUT_MS,
 ): Promise<Record<string, unknown>> {
+  if (!routerBackoff.mayAsk(Date.now(), latestRouterPresence))
+    throw new Error("router silent, not asked again yet");
+  try {
+    const reply = await askRouter(fieldNumber, timeoutMs);
+    routerBackoff.answered();
+    return reply;
+  } catch (error) {
+    routerBackoff.missed(Date.now());
+    throw error;
+  }
+}
+
+async function askRouter(fieldNumber: number, timeoutMs: number): Promise<Record<string, unknown>> {
   if (ROUTER_URL_OVERRIDE) return deviceCall(ROUTER_URL_OVERRIDE, fieldNumber, timeoutMs);
   const deadline = Date.now() + timeoutMs;
   return routerOrigins.run((origin) => {
@@ -1264,10 +1282,11 @@ async function pollObstruction(): Promise<void> {
  * on disk carried that error: overlapping duplicates, and one that closed five
  * seconds before it opened.
  */
-async function pollAlerts(): Promise<void> {
+async function pollAlerts(): Promise<{ routerAnswered: boolean }> {
   const observation: AlertObservation = {};
   try {
     const dishStatus = await getStatusAlerts();
+    latestRouterPresence = dishStatus.routerPresence;
     observation.dish = {
       alerts: dishStatus.alerts,
       ethSpeedMbps: dishStatus.ethSpeedMbps,
@@ -1280,6 +1299,7 @@ async function pollAlerts(): Promise<void> {
     // not a cleared alert — and raises the unreachability itself, so it survives
     // in history instead of only being a console warning.
     observation.dish = { alerts: null, atMs: Date.now() };
+    latestRouterPresence = null;
   }
   try {
     // One status reply, two consumers: the alert set, and the ping the sample
@@ -1304,6 +1324,7 @@ async function pollAlerts(): Promise<void> {
     atMs: Date.now(),
   };
   recordAlertTransitions(alertEngine.update(observation));
+  return { routerAnswered: observation.router.alerts !== null };
 }
 
 /**
@@ -1354,6 +1375,10 @@ async function radioTempSnapshot(): Promise<{ readings: RadioStatReading[]; atMs
  */
 /** Newest rates from the fast poll, waiting to be recorded. */
 let latestClientReadings: ClientReading[] = [];
+let latestClientReadingsAtMs = 0;
+/** Past one slow poll, a reading no longer describes now, and recording it would
+ *  invent traffic for as long as the router stays silent. */
+const CLIENT_READINGS_MAX_AGE_MS = REQUEST_TIMEOUT_MS + CLIENTS_RECORD_MS;
 // A router that stops answering must not stack a request every poll until the
 // connection budget starves the dish poll — at 200ms this is the poll where
 // overlap would bite first. The guard is `nonOverlapping` at the scheduler,
@@ -1361,7 +1386,10 @@ let latestClientReadings: ClientReading[] = [];
 async function pollClients(): Promise<void> {
   try {
     const readings = await getClientReadings();
-    if (readings.length > 0) latestClientReadings = readings;
+    if (readings.length > 0) {
+      latestClientReadings = readings;
+      latestClientReadingsAtMs = Date.now();
+    }
   } catch {
     // router unreachable (or bypass mode) — keep what we have
   }
@@ -1458,8 +1486,11 @@ function settleDeviceBlocks(): void {
 function recordClients(): void {
   if (latestClientReadings.length === 0) return;
   const now = Date.now();
-  clientWindow.ingest(latestClientReadings, now);
-  clientStore.ingest(latestClientReadings, now);
+  // Ingested even when empty: that is what writes out the last minute recorded.
+  const readings =
+    now - latestClientReadingsAtMs <= CLIENT_READINGS_MAX_AGE_MS ? latestClientReadings : [];
+  clientWindow.ingest(readings, now);
+  clientStore.ingest(readings, now);
 }
 
 /**
@@ -1524,7 +1555,7 @@ function nonOverlapping(run: () => Promise<void>): () => Promise<void> {
 }
 
 async function poll(): Promise<void> {
-  await pollAlerts();
+  const { routerAnswered } = await pollAlerts();
 
   let history: Awaited<ReturnType<typeof getHistory>>;
   try {
@@ -1541,13 +1572,17 @@ async function poll(): Promise<void> {
 
   // The router keeps its own event log (power cycles, band-switching, updates …)
   // in wifi_get_history — same rolling/reset behaviour, so persist it the same way.
-  try {
-    const wifiHistory = await getWifiHistory();
-    const newRouterEvents = eventStore.upsert(decodeWifiHistoryEvents(wifiHistory));
-    if (newRouterEvents > 0)
-      console.log(`[historian] recorded ${newRouterEvents} event(s) from the router log`);
-  } catch (error) {
-    console.warn(`[historian] router history unreachable: ${(error as Error).message}`);
+  // Not asked when it has just failed to answer its status: waiting out a second
+  // deadline would hold back the next dish poll for a log that can be read later.
+  if (routerAnswered) {
+    try {
+      const wifiHistory = await getWifiHistory();
+      const newRouterEvents = eventStore.upsert(decodeWifiHistoryEvents(wifiHistory));
+      if (newRouterEvents > 0)
+        console.log(`[historian] recorded ${newRouterEvents} event(s) from the router log`);
+    } catch (error) {
+      console.warn(`[historian] router history unreachable: ${(error as Error).message}`);
+    }
   }
 
   // Stamped onto the samples this poll appends, from the status pollAlerts read
