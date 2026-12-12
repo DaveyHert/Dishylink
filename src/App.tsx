@@ -225,9 +225,9 @@ export default function App() {
           <AccountPanel lanOnline={lanOnline} />
         </DetailsModal>
       )}
-      {/* Uptime / SLA modal */}
+      {/* Uptime modal */}
       {openPanel === "uptime" && (
-        <DetailsModal title={t("navigation.uptime")} onClose={() => setOpenPanel(null)} size='wide'>
+        <DetailsModal title={t("uptime.title")} onClose={() => setOpenPanel(null)} size='wide'>
           <UptimePanel />
         </DetailsModal>
       )}
