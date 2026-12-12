@@ -24,6 +24,8 @@ export interface SkyCameraOptions {
   /** A press that did not turn into an orbit drag, in client coordinates.
    *  Omitted where there is nothing to pick, as on the dashboard card. */
   onTap?: (clientX: number, clientY: number) => void;
+  /** The viewer has just taken hold, so a scene drawing slowly should stop waiting. */
+  onHandled?: () => void;
   /** Where the viewer starts. The card frames the dome at a fixed distance;
    *  the full view opens here and lets you zoom from it. */
   distance?: number;
@@ -40,6 +42,12 @@ export interface SkyCameraView {
 export interface SkyCamera {
   /** Advance inertia and auto-rotation, then hand back this frame's view. */
   view(now: number, dt: number): SkyCameraView;
+  /**
+   * How the view is moving, which is how often it is worth drawing: "handled" while
+   * the viewer is driving it, coasting, or watching it ease home; "drifting" under
+   * the slow auto-rotation; "still" when the next frame would repeat this one.
+   */
+  motion(now: number): "handled" | "drifting" | "still";
   /** Returns the new state, so a button can render the right icon. */
   toggleRotation(): boolean;
   /** Whether rotation is on, so a button can seed its icon from the truth
@@ -76,12 +84,15 @@ const DISTANCE_MIN = 0.45,
 const TARGET_Y_FAR = 0.42,
   TARGET_Y_NEAR = 0.13,
   FOCUS_FAR = 3.0;
+/** Flick inertia decays without ever reaching zero; under this it moves nothing a
+ *  screen could show. */
+const COASTING_RAD = 1e-4;
 /** Movement beyond this many pixels is an orbit, not a tap. */
 const TAP_SLOP = 4;
 
 export function createSkyCamera(
   canvas: HTMLCanvasElement,
-  { onTap, distance: initialDistance, zoomable = true }: SkyCameraOptions,
+  { onTap, onHandled, distance: initialDistance, zoomable = true }: SkyCameraOptions,
 ): SkyCamera {
   let { yaw, pitch } = INITIAL;
   let distance = initialDistance ?? INITIAL.distance;
@@ -123,6 +134,7 @@ export function createSkyCamera(
     canvas.setPointerCapture(e.pointerId);
     lastInteraction = performance.now();
     pressAt = { x: e.clientX, y: e.clientY };
+    onHandled?.();
   };
   const onPointerMove = (e: PointerEvent) => {
     if (!dragging) return;
@@ -151,6 +163,7 @@ export function createSkyCamera(
     resetTo = null;
     distance = Math.min(DISTANCE_MAX, Math.max(floor(), distance + e.deltaY * 0.0035));
     lastInteraction = performance.now();
+    onHandled?.();
   };
 
   canvas.addEventListener("pointerdown", onPointerDown);
@@ -202,6 +215,13 @@ export function createSkyCamera(
           target[2] + distance * Math.cos(pitch) * Math.cos(yaw),
         ],
       };
+    },
+    motion(now) {
+      if (dragging || resetTo || Math.abs(velocity) > COASTING_RAD) return "handled";
+      // The whole yield after a touch, not just the drag: a wheel notch is followed
+      // by another, and a drag's release by the rotation picking up.
+      if (now - lastInteraction <= RESUME_AFTER_DRAG_MS) return "handled";
+      return autoRotate ? "drifting" : "still";
     },
     toggleRotation() {
       autoRotate = !autoRotate;

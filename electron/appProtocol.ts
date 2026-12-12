@@ -77,6 +77,14 @@ export function registerAppProtocolScheme(): void {
 export const APP_ENTRY_URL = `${SCHEME}://${HOST}/index.html`;
 
 /**
+ * How long a dish or router call may run, all of its addresses together. The window's
+ * own deadlines stop at the app:// boundary: without one here, a silent device holds
+ * each call for the OS connect timeout (~75s), Chromium runs six at a time per host,
+ * and polls queue up in memory faster than they fail.
+ */
+const DEVICE_TIMEOUT_MS = 10_000;
+
+/**
  * Forward a renderer request to a LAN or web origin from the main process. The
  * dish returns an empty 200 to any request carrying a Referer/Origin it does not
  * recognize, so those are dropped rather than forwarded; the host header is left to
@@ -137,9 +145,13 @@ async function proxy(
   chargeToRecorder = false,
 ): Promise<Response> {
   const init = await forwardable(request);
-  const send = () => net.fetch(targetUrl, init);
-  if (!chargeToRecorder) return send();
-  return chargingLanBytes(() => targetUrl, init, send);
+  if (!chargeToRecorder) return net.fetch(targetUrl, init);
+  init.signal = AbortSignal.timeout(DEVICE_TIMEOUT_MS);
+  return chargingLanBytes(
+    () => targetUrl,
+    init,
+    () => net.fetch(targetUrl, init),
+  );
 }
 
 /**
@@ -151,6 +163,7 @@ async function proxy(
  */
 async function proxyRouter(request: Request, path: string): Promise<Response> {
   const init = await forwardable(request);
+  init.signal = AbortSignal.timeout(DEVICE_TIMEOUT_MS);
   if (ROUTER_ORIGIN_OVERRIDE)
     return chargingLanBytes(
       () => ROUTER_ORIGIN_OVERRIDE + path,

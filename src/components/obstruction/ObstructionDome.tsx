@@ -1,9 +1,9 @@
 // The dashboard's obstruction dome: the sky view's WebGL scene, stripped to bare sky dome and dish.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { DishObstructionMapJson, DishStatusJson } from "@core/dishClient";
 import { createSkyScene, type SkyScene } from "../satellite/skyScene";
-import { liveSurvey } from "../satellite/skySurvey";
+import { useLiveSurvey } from "../satellite/skySurvey";
 import { useDomeTrim } from "../../hooks/useDomeTrim";
 import { domeTrimEnabled } from "../../lib/domeTrim";
 
@@ -30,9 +30,9 @@ export function ObstructionDome({
   const [scene, setScene] = useState<SkyScene | null>(null);
   const trimmed = useDomeTrim();
 
-  const survey = useMemo(() => liveSurvey(obstructionMap, status), [obstructionMap, status]);
-  // `survey` is a new object on every status poll, so building on it directly
-  // would tear the scene down and stand a new one up about once a second. The
+  const survey = useLiveSurvey(obstructionMap, status);
+  // `survey` is a new object whenever the map or the dish's pointing moves, so
+  // building on it directly would tear the scene down to stand up the same one. The
   // scene reads it from here instead, updated after commit rather than while
   // rendering, which React may repeat or discard.
   const surveyRef = useRef(survey);

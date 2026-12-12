@@ -20,9 +20,13 @@
 
 import {
   appendFileSync,
+  closeSync,
   existsSync,
+  fstatSync,
   mkdirSync,
+  openSync,
   readFileSync,
+  readSync,
   renameSync,
   writeFileSync,
 } from "node:fs";
@@ -58,6 +62,104 @@ export function readJsonLines<Row>(filePath: string, isValidRow?: (row: Row) => 
     }
   }
   return rows;
+}
+
+const HEAD_BYTES = 8 * 1024;
+const TAIL_CHUNK_BYTES = 64 * 1024;
+const NEWLINE = 0x0a;
+
+/**
+ * The rows of a JSON Lines log newest first, read from the end of the file only as
+ * far back as the caller keeps asking.
+ *
+ * For logs that hold a year and are asked about an hour. Reading one whole cost the
+ * dashboard's latency tile most of a second and several hundred megabytes every
+ * refresh by December, on the thread that also serves the window.
+ *
+ * Torn lines are skipped for the reason `readJsonLines` gives. Split on the newline
+ * byte rather than on decoded text, since a chunk can begin inside a character.
+ */
+export function* readJsonLinesNewestFirst<Row>(filePath: string): Generator<Row> {
+  if (!existsSync(filePath)) return;
+  const file = openSync(filePath, "r");
+  try {
+    let position = fstatSync(file).size;
+    // The front of the line whose start lies in a chunk not read yet.
+    let partial: Buffer = Buffer.alloc(0);
+    while (position > 0) {
+      const length = Math.min(TAIL_CHUNK_BYTES, position);
+      position -= length;
+      const chunk = Buffer.alloc(length);
+      readSync(file, chunk, 0, length, position);
+      const bytes = Buffer.concat([chunk, partial]);
+      let lineEnd = bytes.length;
+      for (
+        let newline = bytes.lastIndexOf(NEWLINE);
+        newline !== -1;
+        newline = newline === 0 ? -1 : bytes.lastIndexOf(NEWLINE, newline - 1)
+      ) {
+        yield* parseRow<Row>(bytes.toString("utf8", newline + 1, lineEnd));
+        lineEnd = newline;
+      }
+      partial = bytes.subarray(0, lineEnd);
+    }
+    yield* parseRow<Row>(partial.toString("utf8"));
+  } finally {
+    closeSync(file);
+  }
+}
+
+/** The line's row, or nothing for a blank or torn one. */
+function parseRow<Row>(line: string): Row[] {
+  if (!line) return [];
+  try {
+    return [JSON.parse(line) as Row];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Rows of a minute log whose minute falls in [startSec, endSec), oldest first.
+ *
+ * Stops at the first row before the range, which is sound because these logs only
+ * ever grow forwards: a store appends a minute only when it is later than every
+ * minute it has written.
+ */
+export function readMinuteRange<Row extends { minute: number }>(
+  filePath: string,
+  startSec: number,
+  endSec: number,
+): Row[] {
+  const rows: Row[] = [];
+  for (const row of readJsonLinesNewestFirst<Row>(filePath)) {
+    if (row.minute < startSec) break;
+    if (row.minute < endSec) rows.push(row);
+  }
+  return rows.reverse();
+}
+
+/** The newest minute in a minute log, or -1 when it holds none. */
+export function newestMinute(filePath: string): number {
+  for (const row of readJsonLinesNewestFirst<{ minute: number }>(filePath)) return row.minute;
+  return -1;
+}
+
+/** The oldest minute in a minute log, or null when its head holds no row — the one
+ *  thing compaction has to know before it is worth reading the rest. */
+export function oldestMinute(filePath: string): number | null {
+  if (!existsSync(filePath)) return null;
+  const file = openSync(filePath, "r");
+  try {
+    const head = Buffer.alloc(HEAD_BYTES);
+    const length = readSync(file, head, 0, HEAD_BYTES, 0);
+    // A line cut off by the end of the read fails to parse, like any torn one.
+    for (const line of head.toString("utf8", 0, length).split("\n"))
+      for (const row of parseRow<{ minute: number }>(line)) return row.minute;
+    return null;
+  } finally {
+    closeSync(file);
+  }
 }
 
 /**

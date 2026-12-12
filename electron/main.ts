@@ -150,6 +150,9 @@ const devServerUrl = process.env.VITE_DEV_SERVER_URL;
 
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
+// What the macOS tray is showing, so a reading that changes neither repaints nothing.
+let trayFace: string | null = null;
+let trayTitle = "";
 
 const NOTIFY_ITEM_ID = "notify-alerts";
 const NOTIFY_REASON_ITEM_ID = "notify-alerts-reason";
@@ -419,7 +422,18 @@ function throughputTitle(downBps: number, upBps: number, padded = true): string 
 function applyTrayIcon(): void {
   if (tray === null || process.platform !== "darwin") return;
   const hidden = preferences().menuBarThroughput && preferences().hideTrayIcon;
+  const face = hidden ? "hidden" : preferences().trayIconStyle;
+  // Called with every throughput reading; the image is a file to decode and scale.
+  if (face === trayFace) return;
+  trayFace = face;
   tray.setImage(hidden ? nativeImage.createEmpty() : macTrayImage());
+}
+
+/** The macOS tray title, handed to the menu bar only when the text has moved. */
+function setTrayTitle(title: string): void {
+  if (title === trayTitle) return;
+  trayTitle = title;
+  tray?.setTitle(title, { fontType: "monospaced" });
 }
 
 /** Paint the readout from the latest throughput, or clear it when off. A stale
@@ -432,7 +446,7 @@ function applyMenuBarThroughput(): void {
   if (hideIconItem !== null) hideIconItem.visible = on;
   applyTrayIcon();
   if (!on) {
-    if (process.platform === "darwin") tray.setTitle("");
+    if (process.platform === "darwin") setTrayTitle("");
     else hideThroughputWidget();
     return;
   }
@@ -441,9 +455,7 @@ function applyMenuBarThroughput(): void {
   const downBps = fresh ? sample.downBps : 0;
   const upBps = fresh ? sample.upBps : 0;
   if (process.platform === "darwin") {
-    tray.setTitle(throughputTitle(downBps, upBps, !preferences().hideTrayIcon), {
-      fontType: "monospaced",
-    });
+    setTrayTitle(throughputTitle(downBps, upBps, !preferences().hideTrayIcon));
   } else {
     // The widget has room for the spaced unit; the menu-bar title packs it out.
     showThroughputWidget();
