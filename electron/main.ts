@@ -25,6 +25,7 @@ import {
   handleApiRequest,
   onAlertTransitions,
   onThroughput,
+  saveCollector,
   setLiveThroughputEnabled,
   type ThroughputSample,
 } from "./collector";
@@ -794,5 +795,8 @@ void app.whenReady().then(async () => {
 // Lives in the tray after its window closes, so collection keeps running; quits only
 // via the tray's Quit. Hence no quit on window-all-closed.
 app.on("window-all-closed", () => {});
+
+// The recorder saves its large files only every ten minutes.
+app.on("will-quit", saveCollector);
 
 app.on("activate", showWindow);
