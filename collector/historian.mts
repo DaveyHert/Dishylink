@@ -304,23 +304,18 @@ async function deviceCall(
  * twice as long as they were. Spending one budget across the attempts keeps the
  * recording identical to what a single call produced.
  *
- * It also decides, correctly, when the fallback is worth trying at all. An
- * address taken by another router refuses instantly, leaving nearly the whole
- * budget for the IPv6 attempt that will succeed. A genuinely absent router
- * consumes the budget going silent, and no second address would have answered
- * anyway.
+ * How the budget is divided is `run`'s business (see core/routerEndpoint): an
+ * address that stays silent must not spend what the next one needs.
  */
 async function routerCall(
   fieldNumber: number,
   timeoutMs = REQUEST_TIMEOUT_MS,
 ): Promise<Record<string, unknown>> {
   if (ROUTER_URL_OVERRIDE) return deviceCall(ROUTER_URL_OVERRIDE, fieldNumber, timeoutMs);
-  const deadline = Date.now() + timeoutMs;
-  return routerOrigins.run((origin) => {
-    const remaining = deadline - Date.now();
-    if (remaining <= 0) throw new Error("router call budget spent");
-    return deviceCall(origin + ROUTER_PATH, fieldNumber, remaining);
-  });
+  return routerOrigins.run(
+    (origin, attemptMs) => deviceCall(origin + ROUTER_PATH, fieldNumber, attemptMs),
+    timeoutMs,
+  );
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

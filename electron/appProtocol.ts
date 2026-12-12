@@ -163,23 +163,24 @@ async function proxy(
  */
 async function proxyRouter(request: Request, path: string): Promise<Response> {
   const init = await forwardable(request);
-  init.signal = AbortSignal.timeout(DEVICE_TIMEOUT_MS);
-  if (ROUTER_ORIGIN_OVERRIDE)
+  if (ROUTER_ORIGIN_OVERRIDE) {
+    init.signal = AbortSignal.timeout(DEVICE_TIMEOUT_MS);
     return chargingLanBytes(
       () => ROUTER_ORIGIN_OVERRIDE + path,
       init,
       () => net.fetch(ROUTER_ORIGIN_OVERRIDE + path, init),
     );
+  }
   // run() may try more than one origin, so the one that answered is read back.
   let reachedUrl = path;
   return chargingLanBytes(
     () => reachedUrl,
     init,
     () =>
-      routerOrigins.run((origin) => {
+      routerOrigins.run((origin, timeoutMs) => {
         reachedUrl = origin + path;
-        return net.fetch(reachedUrl, init);
-      }),
+        return net.fetch(reachedUrl, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+      }, DEVICE_TIMEOUT_MS),
   );
 }
 

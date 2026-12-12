@@ -94,6 +94,9 @@ export function routerOriginsFrom(
   ];
 }
 
+/** Less than this left of a budget is not worth opening a connection for. */
+const MIN_ATTEMPT_MS = 50;
+
 /**
  * Runs router calls against the first origin that works, and remembers it.
  *
@@ -126,8 +129,19 @@ export function createRouterOrigins(
      * Try `run` against each candidate until one resolves. The last failure is
      * rethrown when none does, so callers see a real error rather than a
      * synthetic one hiding what actually went wrong.
+     *
+     * `budgetMs` bounds all the attempts together, and each is told how long it
+     * may take. An address that refuses costs almost nothing, but a silent one
+     * takes all it is given, so while no address is known to work the budget is
+     * split between those left to try. Otherwise a silent IPv4 address would hide
+     * a router that answers on IPv6 for good. The remembered origin is given the
+     * whole budget: a working router that is slow once is not cut short for it.
      */
-    async run<T>(run: (origin: string) => Promise<T>): Promise<T> {
+    async run<T>(
+      run: (origin: string, timeoutMs: number) => Promise<T>,
+      budgetMs = Infinity,
+    ): Promise<T> {
+      const deadline = Date.now() + budgetMs;
       const candidates = routerOriginsFrom(listOwnIps(), readConfiguredAddress());
       // The remembered origin goes first; the rest stay in their usual order so
       // a stale preference costs one attempt, not a reshuffled search.
@@ -136,9 +150,12 @@ export function createRouterOrigins(
           ? [preferred, ...candidates.filter((origin) => origin !== preferred)]
           : candidates;
       let lastError: unknown;
-      for (const origin of ordered) {
+      for (const [index, origin] of ordered.entries()) {
+        const remainingMs = deadline - Date.now();
+        if (index > 0 && remainingMs < MIN_ATTEMPT_MS) break;
+        const shares = origin === preferred ? 1 : ordered.length - index;
         try {
-          const result = await run(origin);
+          const result = await run(origin, Math.floor(remainingMs / shares));
           preferred = origin;
           return result;
         } catch (error) {

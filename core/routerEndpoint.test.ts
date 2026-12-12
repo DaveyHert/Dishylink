@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import {
   createRouterOrigins,
   expandIpv6,
@@ -203,5 +203,72 @@ describe("createRouterOrigins", () => {
       }),
     ).rejects.toThrow("ECONNREFUSED");
     expect(origins.current).toBeNull();
+  });
+
+  describe("within a budget", () => {
+    const IPV6_ORIGIN = "http://[2605:59c1:19af:3710::1]:9001";
+
+    /** An address that never replies: it fails only once its time has run out. */
+    const silent = (timeoutMs: number) =>
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("TimeoutError")), timeoutMs),
+      );
+
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+
+    it("reaches a later address when the first one is silent", async () => {
+      const origins = createRouterOrigins(ips);
+      const startedAt = Date.now();
+      const call = origins.run(
+        async (origin, timeoutMs) => (origin === IPV6_ORIGIN ? "clients" : silent(timeoutMs)),
+        4_000,
+      );
+      await vi.advanceTimersByTimeAsync(4_000);
+      await expect(call).resolves.toBe("clients");
+      expect(origins.current).toBe(IPV6_ORIGIN);
+      expect(Date.now() - startedAt).toBeLessThanOrEqual(4_000);
+    });
+
+    it("leaves nearly all of it to the next address when the first refuses", async () => {
+      const allowed: number[] = [];
+      const origins = createRouterOrigins(ips);
+      await origins.run(async (origin, timeoutMs) => {
+        allowed.push(timeoutMs);
+        if (origin === ROUTER_IPV4_ORIGIN) throw new Error("ECONNREFUSED");
+      }, 4_000);
+      expect(allowed).toEqual([2_000, 4_000]);
+    });
+
+    it("gives up on time, with the real error, when every address is silent", async () => {
+      const origins = createRouterOrigins(() => [GLOBAL, ULA]);
+      const startedAt = Date.now();
+      let failedAt = 0;
+      const call = origins
+        .run((_origin, timeoutMs) => silent(timeoutMs), 4_000)
+        .catch((error: Error) => {
+          failedAt = Date.now();
+          return error.message;
+        });
+      await vi.advanceTimersByTimeAsync(10_000);
+      await expect(call).resolves.toBe("TimeoutError");
+      expect(failedAt - startedAt).toBeGreaterThan(3_900);
+      expect(failedAt - startedAt).toBeLessThanOrEqual(4_000);
+    });
+
+    it("gives a remembered address all of it, and asks nobody else if that runs out", async () => {
+      const origins = createRouterOrigins(ips);
+      await origins.run(async () => "ok", 4_000);
+      const tried: [string, number][] = [];
+      const call = origins
+        .run((origin, timeoutMs) => {
+          tried.push([origin, timeoutMs]);
+          return silent(timeoutMs);
+        }, 4_000)
+        .catch((error: Error) => error.message);
+      await vi.advanceTimersByTimeAsync(10_000);
+      await expect(call).resolves.toBe("TimeoutError");
+      expect(tried).toEqual([[ROUTER_IPV4_ORIGIN, 4_000]]);
+    });
   });
 });
