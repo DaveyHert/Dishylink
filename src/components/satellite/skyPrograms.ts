@@ -144,6 +144,8 @@ export function createPrograms(gl: WebGLRenderingContext): SkyPrograms {
     gl.attachShader(p, compile(gl.VERTEX_SHADER, vertex));
     gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fragment));
     gl.linkProgram(p);
+    // Flagged now and freed with the program, which is the only thing using them.
+    for (const shader of gl.getAttachedShaders(p) ?? []) gl.deleteShader(shader);
     return p;
   };
 

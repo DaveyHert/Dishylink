@@ -17,7 +17,7 @@ import type {
 import type { SatelliteFeed } from "../../hooks/useSatellites";
 import type { ObserverLocation } from "../../lib/satellites";
 import { useObstructionSnapshots } from "../../hooks/useObstructionSnapshots";
-import { liveSurvey, snapshotSurvey } from "./skySurvey";
+import { useLiveSurvey, snapshotSurvey } from "./skySurvey";
 import { ObstructionTimeLapse } from "../obstruction/ObstructionTimeLapse";
 import { ObstructionKey, ObstructionStats } from "../obstruction/ObstructionKey";
 import { Loading } from "../ui/loading";
@@ -111,7 +111,7 @@ export function SatelliteView({
   const snapshots = useObstructionSnapshots();
   const [scrubIndex, setScrubIndex] = useState<number | null>(null); // null = live
 
-  const live = useMemo(() => liveSurvey(obstructionMap, status), [obstructionMap, status]);
+  const live = useLiveSurvey(obstructionMap, status);
   const viewingHistory = scrubIndex !== null && scrubIndex < snapshots.length;
   const survey = useMemo(
     () =>
@@ -142,9 +142,9 @@ export function SatelliteView({
     return () => removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
-  // Build once, when a survey first exists. `survey` is a new object on every
-  // status poll, so depending on it directly would tear the scene down and stand
-  // a new one up roughly once a second — hence the ref plus a boolean trigger.
+  // Build once, when a survey first exists. `survey` is a new object
+  // whenever the map or the dish's pointing moves, so depending on it directly would
+  // tear the scene down to stand up the same one — hence the ref plus a boolean trigger.
   const surveyRef = useRef(survey);
   useEffect(() => {
     surveyRef.current = survey;
