@@ -25,6 +25,7 @@
 
 import { ROUTER_LAN_ADDRESS } from "./dishClient";
 import { expandIpv6, normalizeIpAddress, originFor } from "./ipAddress";
+import { routerAddressForSubnet, SUBNET_PRESETS } from "./routerNetworks";
 
 export { expandIpv6 };
 
@@ -69,8 +70,39 @@ export function routerAddressesFrom(ownIps: readonly string[]): string[] {
   return [...seen];
 }
 
+/** A dotted quad as one number, or null when it is not one. */
+function ipv4ToNumber(address: string): number | null {
+  if (address.includes(":") || normalizeIpAddress(address) !== address) return null;
+  return address.split(".").reduce((value, octet) => value * 256 + Number(octet), 0);
+}
+
+/**
+ * The address a Starlink router has when this host's own IPv4 address, written
+ * with its prefix length ("10.3.8.207/16"), is in one of the subnets the official
+ * app offers. Null for any other address.
+ *
+ * The prefix length has to match as well. These ranges are common, and a 10.0.0.x
+ * network cut to /24 was not set up by a Starlink router.
+ */
+export function presetRouterAddress(ownCidr: string): string | null {
+  const [address, prefixLength] = ownCidr.split("/");
+  const own = ipv4ToNumber(address);
+  if (own === null) return null;
+  for (const subnet of SUBNET_PRESETS) {
+    if (subnet.split("/")[1] !== prefixLength) continue;
+    const router = routerAddressForSubnet(subnet);
+    const hostsInSubnet = 2 ** (32 - Number(prefixLength));
+    if (Math.floor(own / hostsInSubnet) === Math.floor(ipv4ToNumber(router)! / hostsInSubnet))
+      return router;
+  }
+  return null;
+}
+
 /**
  * Every origin worth trying, IPv4 first.
+ *
+ * A host inside another of Starlink's subnets starts with the router's address
+ * there, because on such a network nothing answers at the default one.
  *
  * The order is the guarantee against regression: on a setup where the router's
  * IPv4 address is its own, the first entry answers and nothing else is ever
@@ -88,9 +120,13 @@ export function routerOriginsFrom(
 ): string[] {
   const configured = configuredAddress ? normalizeIpAddress(configuredAddress) : null;
   if (configured) return [originFor(configured, ROUTER_PORT)];
+  const presets = ownIps.map(presetRouterAddress).filter((address) => address !== null);
   return [
-    ROUTER_IPV4_ORIGIN,
-    ...routerAddressesFrom(ownIps).map((address) => `http://[${address}]:${ROUTER_PORT}`),
+    ...new Set([
+      ...presets.map((address) => originFor(address, ROUTER_PORT)),
+      ROUTER_IPV4_ORIGIN,
+      ...routerAddressesFrom(ownIps).map((address) => `http://[${address}]:${ROUTER_PORT}`),
+    ]),
   ];
 }
 
@@ -110,12 +146,24 @@ export function routerOriginsFrom(
  * `readConfiguredAddress` is read per call for the same reason the addresses are:
  * a setting changed while this process runs has to take effect on the next
  * request, and the historian can run for weeks between restarts.
+ *
+ * `dishListsRouter` says whether the dish currently vouches for a Starlink router.
+ * Without that, the gateway of a network that merely looks like one of Starlink's
+ * is somebody else's, and is left alone.
  */
 export function createRouterOrigins(
-  listOwnIps: () => readonly string[],
+  listHostIps: () => readonly string[],
   readConfiguredAddress: () => string | null = () => null,
+  dishListsRouter: () => boolean = () => false,
 ) {
   let preferred: string | null = null;
+
+  // An address that has already answered stays in use while the dish is silent.
+  const listOwnIps = () =>
+    listHostIps().filter((ip) => {
+      const preset = presetRouterAddress(ip);
+      return !preset || dishListsRouter() || originFor(preset, ROUTER_PORT) === preferred;
+    });
 
   return {
     /** For diagnostics and tests — which origin is currently believed good. */

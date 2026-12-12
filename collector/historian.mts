@@ -19,6 +19,7 @@ import {
   identityFromEnv,
   resolveHostIdentity,
   type HostNetworkIdentity,
+  ownAddresses,
 } from "../core/hostNetworkIdentity.ts";
 import { clientIsHost } from "../core/routerClientUpdate.ts";
 import { join, resolve } from "node:path";
@@ -199,15 +200,18 @@ const ROUTER_PATH = "/SpaceX.API.Device.Device/Handle";
  *  process at a stand-in, and for the probe scripts under scripts/. */
 const ROUTER_URL_OVERRIDE = process.env.ROUTER_URL ?? null;
 
+/** Whether the dish's last reply listed a router that should answer on the LAN. */
+let dishListsRouter = false;
+
+/** The same, for the host that forwards the window's own router calls. */
+export function isRouterListedByDish(): boolean {
+  return dishListsRouter;
+}
+
 const routerOrigins = createRouterOrigins(
-  () => [
-    ...(identityFromEnv()?.ipAddresses ?? []),
-    ...Object.values(networkInterfaces())
-      .flat()
-      .filter((entry) => entry && entry.family === "IPv6" && !entry.internal)
-      .map((entry) => entry!.address),
-  ],
+  () => [...(identityFromEnv()?.ipAddresses ?? []), ...ownAddresses()],
   () => readConfiguredRouterAddress(),
+  isRouterListedByDish,
 );
 
 /**
@@ -1274,7 +1278,9 @@ async function pollAlerts(): Promise<void> {
       routerPresence: dishStatus.routerPresence,
       atMs: Date.now(),
     };
+    dishListsRouter = dishStatus.routerPresence === "present";
   } catch {
+    dishListsRouter = false;
     // No reply. A null alert set is the engine's "asked and got nothing", which
     // holds the dish's own episodes open — an unreachable dish means no reading,
     // not a cleared alert — and raises the unreachability itself, so it survives

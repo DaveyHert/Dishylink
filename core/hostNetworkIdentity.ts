@@ -28,6 +28,16 @@ export function localNetworkIdentity(): HostNetworkIdentity {
   };
 }
 
+/** This host's addresses in the form core/routerEndpoint reads: IPv6 bare, IPv4
+ *  with its prefix length ("10.3.8.207/16"). Read per call rather than once: a
+ *  laptop that joins a different network gets different ones. */
+export function ownAddresses(): string[] {
+  return Object.values(networkInterfaces())
+    .flatMap((entries) => entries ?? [])
+    .filter((entry) => !entry.internal)
+    .flatMap((entry) => (entry.family === "IPv6" ? entry.address : (entry.cidr ?? [])));
+}
+
 function splitCsv(value: string | undefined): string[] {
   return (value ?? "")
     .split(",")

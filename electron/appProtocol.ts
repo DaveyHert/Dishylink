@@ -8,12 +8,12 @@
 
 import { protocol, net } from "electron";
 import { readFile } from "node:fs/promises";
-import { networkInterfaces } from "node:os";
 import { join, extname, normalize, sep } from "node:path";
+import { ownAddresses } from "../core/hostNetworkIdentity";
 import { createRouterOrigins } from "../core/routerEndpoint";
 import { dishOriginFrom } from "../core/dishEndpoint";
 import { preferences } from "./preferences";
-import { recordProxiedLanBytes } from "./collector";
+import { isRouterListedByDish, recordProxiedLanBytes } from "./collector";
 
 const SCHEME = "app";
 const HOST = "bundle";
@@ -35,16 +35,10 @@ function dishOrigin(): string {
  *  build at a stand-in. Unset, the router is found by core/routerEndpoint. */
 const ROUTER_ORIGIN_OVERRIDE = process.env.ROUTER_ORIGIN ?? null;
 
-/** This host's own IPv6 addresses, which is where the router's are derived from.
- *  Read per call rather than once: a laptop that joins a different network gets
- *  a different prefix, and a value cached at startup would outlive its network. */
 const routerOrigins = createRouterOrigins(
-  () =>
-    Object.values(networkInterfaces())
-      .flat()
-      .filter((entry) => entry && entry.family === "IPv6" && !entry.internal)
-      .map((entry) => entry!.address),
+  ownAddresses,
   () => preferences().routerAddress,
+  isRouterListedByDish,
 );
 
 const CONTENT_TYPES: Record<string, string> = {

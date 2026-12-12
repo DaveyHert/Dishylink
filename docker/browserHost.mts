@@ -17,12 +17,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
-import { networkInterfaces } from "node:os";
 import { createRouterOrigins } from "../core/routerEndpoint.ts";
 import { DISH_LAN_ADDRESS, ROUTER_LAN_ADDRESS } from "../core/dishClient.ts";
 import { dishOriginFrom } from "../core/dishEndpoint.ts";
 import { normalizeIpAddress } from "../core/ipAddress.ts";
-import { identityFromEnv } from "../core/hostNetworkIdentity.ts";
+import { identityFromEnv, ownAddresses } from "../core/hostNetworkIdentity.ts";
 import type { RouterClientUpdate } from "../core/routerClientUpdate.ts";
 import { CollectorBusyError } from "../collector/collectorLock.mts";
 import { isLocalOrigin } from "../collector/localOrigin.mts";
@@ -181,14 +180,9 @@ function serveStatic(urlPath: string, response: ServerResponse): void {
 }
 
 const routerOrigins = createRouterOrigins(
-  () => [
-    ...(identityFromEnv()?.ipAddresses ?? []),
-    ...Object.values(networkInterfaces())
-      .flat()
-      .filter((entry) => entry && entry.family === "IPv6" && !entry.internal)
-      .map((entry) => entry!.address),
-  ],
+  () => [...(identityFromEnv()?.ipAddresses ?? []), ...ownAddresses()],
   () => readRouterAddress(),
+  () => isRouterListedByDish(),
 );
 
 const cookieFile = resolve(
@@ -292,9 +286,11 @@ let handleRequest: ((request: IncomingMessage, response: ServerResponse) => void
 /** Dish and router traffic this process forwarded for the dashboard. A no-op
  *  until the recorder starts, since there is nothing to charge it to. */
 let chargeLanBytes: (bytes: { receivedBytes: number; sentBytes: number }) => void = () => {};
+let isRouterListedByDish: () => boolean = () => false;
 try {
   const historian = await import("../collector/historian.mts");
   chargeLanBytes = historian.recordSelfTraffic;
+  isRouterListedByDish = historian.isRouterListedByDish;
   historian.setRouterAddressReader(() => readRouterAddress());
   historian.setDishAddressReader(() => readDishAddress());
   historian.setAccountSessionReader(() => readCookie() !== null);
