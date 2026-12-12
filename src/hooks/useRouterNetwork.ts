@@ -330,6 +330,7 @@ export function useRouterNetwork(active: boolean): RouterNetwork {
       try {
         clientRef.current ??= DishClient.load("router");
         const routerClient = await clientRef.current;
+        if (disposed) return;
         // Seed once from the historian before the first poll appends to it.
         if (historyRef.current.size === 0) {
           const { history: persisted, newestSampleMs } = await fetchPersistedClientHistory();
@@ -466,8 +467,13 @@ export function useRouterNetwork(active: boolean): RouterNetwork {
           }
         };
 
+        // The panel can close while either of these waits, for seconds when the
+        // router is not answering. Cleanup has run by then and will not run again,
+        // so a timer set after it would poll the router until the page closed.
         await pollClients();
+        if (disposed) return;
         await tailSamples();
+        if (disposed) return;
         timerId = window.setInterval(pollClients, CLIENTS_POLL_MS);
         samplesTimerId = window.setInterval(tailSamples, SAMPLES_POLL_MS);
       } catch {
