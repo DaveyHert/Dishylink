@@ -51,15 +51,22 @@ function report(endMs: number, overrides: Partial<OutageReport> = {}): OutageRep
 }
 
 describe("PostmortemStore retention", () => {
-  it("keeps reports from within the last 30 days", () => {
+  it("keeps reports from within the last year", () => {
     const store = new PostmortemStore(file);
-    store.add(report(Date.now() - 29 * 24 * HOUR_MS, { id: "A" }));
+    store.add(report(Date.now() - 300 * 24 * HOUR_MS, { id: "A" }));
     expect(store.all()).toHaveLength(1);
   });
 
-  it("drops reports older than 30 days on the next write", () => {
+  it("answers a shorter window when one is asked for", () => {
     const store = new PostmortemStore(file);
-    store.add(report(Date.now() - 31 * 24 * HOUR_MS, { id: "old" }));
+    store.add(report(Date.now() - 40 * 24 * HOUR_MS, { id: "older" }));
+    store.add(report(Date.now(), { id: "recent" }));
+    expect(store.all(30 * 24 * HOUR_MS).map((row) => row.id)).toEqual(["recent"]);
+  });
+
+  it("drops reports older than the uptime calendar reaches on the next write", () => {
+    const store = new PostmortemStore(file);
+    store.add(report(Date.now() - 372 * 24 * HOUR_MS, { id: "old" }));
     store.add(report(Date.now(), { id: "new" }));
 
     const remaining = store.all();
@@ -71,7 +78,7 @@ describe("PostmortemStore retention", () => {
   it("hides an aged-out report when nothing has been written since", () => {
     // Seeded directly: add() flushes, and flush prunes on the same cutoff, so
     // writing an already-old report would prune it immediately and prove nothing.
-    writeFileSync(file, JSON.stringify(report(Date.now() - 40 * 24 * HOUR_MS)) + "\n");
+    writeFileSync(file, JSON.stringify(report(Date.now() - 375 * 24 * HOUR_MS)) + "\n");
     expect(new PostmortemStore(file).all()).toHaveLength(0);
   });
 });
@@ -92,5 +99,20 @@ describe("PostmortemStore.add", () => {
     expect(store.add(row)).toBe(true);
     expect(store.add(row)).toBe(false);
     expect(store.all()).toHaveLength(1);
+  });
+});
+
+describe("PostmortemStore history marker", () => {
+  it("starts a fresh log's complete history now, and keeps it across a reopen", () => {
+    const before = Date.now();
+    const first = new PostmortemStore(file).historySinceMs;
+    expect(first).toBeGreaterThanOrEqual(before);
+    expect(new PostmortemStore(file).historySinceMs).toBe(first);
+  });
+
+  it("vouches for the last 30 days of a log that already held reports", () => {
+    writeFileSync(file, JSON.stringify(report(Date.now() - HOUR_MS)) + "\n");
+    const since = new PostmortemStore(file).historySinceMs;
+    expect(Date.now() - since).toBeGreaterThanOrEqual(30 * 24 * HOUR_MS - 1_000);
   });
 });

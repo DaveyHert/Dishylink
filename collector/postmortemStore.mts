@@ -7,25 +7,41 @@
 // self-contained, shareable artifact, so it stays reachable (and copyable) long
 // after the events panel has rolled past the outage that produced it.
 
+import { readFileSync, writeFileSync } from "node:fs";
 import {
   ensureParentDirectory,
   readJsonLines,
   writeJsonLinesAtomically,
 } from "./jsonLinesFile.mts";
-import type { OutageReport } from "../core/postmortem.ts";
-
-// 30 days. Self-contained and small, so a month costs a handful of rows; the
-// events panel beside it is 48 h, which is why the report lives longer.
-const RETENTION_MS = 30 * 24 * 3_600_000;
+import {
+  initialReportHistorySinceMs,
+  REPORT_RETENTION_MS as RETENTION_MS,
+  type OutageReport,
+} from "../core/postmortem.ts";
 
 export class PostmortemStore {
   private reports = new Map<string, OutageReport>();
+  /** From when this log holds every report, kept beside it once decided. */
+  readonly historySinceMs: number;
 
   constructor(private readonly filePath: string) {
     ensureParentDirectory(filePath);
     for (const report of readJsonLines<OutageReport>(filePath)) {
       this.reports.set(report.id, report);
     }
+    const sincePath = filePath.replace(/\.ndjson$/, "") + "-since.json";
+    let since: number | null = null;
+    try {
+      const stored = (JSON.parse(readFileSync(sincePath, "utf8")) as { sinceMs?: unknown }).sinceMs;
+      if (typeof stored === "number" && Number.isFinite(stored)) since = stored;
+    } catch {
+      // first run with this file
+    }
+    if (since === null) {
+      since = initialReportHistorySinceMs(Date.now(), this.reports.size > 0);
+      writeFileSync(sincePath, JSON.stringify({ sinceMs: since }), "utf8");
+    }
+    this.historySinceMs = since;
   }
 
   private flush(): void {
@@ -51,12 +67,12 @@ export class PostmortemStore {
   }
 
   /**
-   * Reports newest-first, for the API. The retention cutoff is applied here as
-   * well as in flush — flush only runs when a report is added, so a quiet
-   * stretch (the usual case) would otherwise serve rows past the window.
+   * Reports newest-first, ended within `windowMs`. The window is applied here
+   * as well as in flush: flush only runs when a report is added, so a quiet
+   * stretch would otherwise serve rows past retention.
    */
-  all(): OutageReport[] {
-    const cutoffMs = Date.now() - RETENTION_MS;
+  all(windowMs: number = RETENTION_MS): OutageReport[] {
+    const cutoffMs = Date.now() - Math.min(windowMs, RETENTION_MS);
     return [...this.reports.values()]
       .filter((report) => report.endMs >= cutoffMs)
       .sort((a, b) => b.endMs - a.endMs);

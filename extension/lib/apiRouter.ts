@@ -12,6 +12,7 @@
 
 import { energyRangeBounds, RANGES, summarizeEnergy, type Range } from "@core/energySummary";
 import { ClientTotalsCore, migrateSnapshot } from "@core/clientTotals";
+import { reportWindowMs } from "@core/postmortem";
 import {
   announcementSubject,
   announcesAsGroup,
@@ -65,7 +66,14 @@ export async function routeApiRequest(
   }
 
   if (url.pathname === "/api/outages/reports") {
-    return { status: 200, body: { reports: await store.readReports(now.getTime()) } };
+    const windowMs = reportWindowMs(url.searchParams.get("days"));
+    return {
+      status: 200,
+      body: {
+        reports: await store.readReports(now.getTime(), windowMs),
+        historySinceMs: await store.readReportHistorySince(now.getTime()),
+      },
+    };
   }
 
   if (url.pathname === "/api/radio") {

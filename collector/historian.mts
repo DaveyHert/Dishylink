@@ -50,7 +50,14 @@ import { summarizeLatency } from "../core/latencySummary.ts";
 import { ThermalStore } from "./thermalStore.mts";
 import { EventStore } from "./eventStore.mts";
 import { PostmortemStore } from "./postmortemStore.mts";
-import { buildOutageReport, BEFORE_WINDOW_MS, isOutageSourceKey } from "../core/postmortem.ts";
+import {
+  buildOutageReport,
+  BEFORE_WINDOW_MS,
+  foldDishCheck,
+  isOutageSourceKey,
+  reportWindowMs,
+  type WatchedSilence,
+} from "../core/postmortem.ts";
 import { THERMAL_ALERT_KEYS } from "../core/alertDefinitions.ts";
 import { ClientStore, type ClientReading } from "./clientStore.mts";
 import { ClientWindow } from "./clientWindow.mts";
@@ -1095,6 +1102,7 @@ export function recordAlertTransitions(transitions: AlertTransition[]): void {
           dishEvents: eventStore.all(),
           samples: latestSamples,
           minuteBuckets: store.readRange(beforeStartSec, beforeEndSec),
+          watchedMs: silenceWatchedAtReplyMs,
           dishAlerts: alertStore
             .all()
             .filter((episode) => episode.source === "dish")
@@ -1256,6 +1264,13 @@ async function pollObstruction(): Promise<void> {
   }
 }
 
+/** A failing cycle runs three request timeouts while ticks are skipped, so its
+ *  checks land about 15 s apart; anything far past that is this machine asleep. */
+const DISH_CHECK_MAX_GAP_MS = 30_000;
+let dishSilence: WatchedSilence | null = null;
+/** How much of the silence this cycle's reply ended was watched. */
+let silenceWatchedAtReplyMs: number | null = null;
+
 /**
  * Every episode boundary below is stamped after its call returns, never from a
  * clock read at the top of the cycle. A timestamp taken before an await does not
@@ -1274,12 +1289,22 @@ async function pollAlerts(): Promise<void> {
       routerPresence: dishStatus.routerPresence,
       atMs: Date.now(),
     };
+    const folded = foldDishCheck(dishSilence, true, observation.dish.atMs, DISH_CHECK_MAX_GAP_MS);
+    dishSilence = folded.silence;
+    silenceWatchedAtReplyMs = folded.endedWatchedMs;
   } catch {
     // No reply. A null alert set is the engine's "asked and got nothing", which
     // holds the dish's own episodes open — an unreachable dish means no reading,
     // not a cleared alert — and raises the unreachability itself, so it survives
     // in history instead of only being a console warning.
+    silenceWatchedAtReplyMs = null;
     observation.dish = { alerts: null, atMs: Date.now() };
+    dishSilence = foldDishCheck(
+      dishSilence,
+      false,
+      observation.dish.atMs,
+      DISH_CHECK_MAX_GAP_MS,
+    ).silence;
   }
   try {
     // One status reply, two consumers: the alert set, and the ping the sample
@@ -1938,7 +1963,12 @@ export function handleRequest(request: IncomingMessage, response: ServerResponse
   // artifact itself: self-contained, frozen at generation, newest first.
   if (url.pathname === "/api/outages/reports") {
     response.setHeader("Content-Type", "application/json");
-    response.end(JSON.stringify({ reports: postmortemStore.all() }));
+    response.end(
+      JSON.stringify({
+        reports: postmortemStore.all(reportWindowMs(url.searchParams.get("days"))),
+        historySinceMs: postmortemStore.historySinceMs,
+      }),
+    );
     return;
   }
   if (url.pathname === "/api/obstruction/snapshots") {
@@ -2070,7 +2100,9 @@ export function start(): void {
   setInterval(() => {
     const folded = store.compact();
     if (folded > 0)
-      console.log(`[historian] folded ${folded} minute(s) from past years into monthly summaries`);
+      console.log(
+        `[historian] folded ${folded} minute(s) older than a year into monthly summaries`,
+      );
     const latencyFolded = latencyStore.compact();
     if (latencyFolded > 0)
       console.log(
