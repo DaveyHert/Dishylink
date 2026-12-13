@@ -19,6 +19,9 @@ export async function recordOutageReports(
   open: readonly AlertEpisode[],
   transitions: readonly AlertTransition[],
   nowMs: number,
+  /** How much of the dish silence this tick's reply ended was watched, from
+   *  foldDishCheck. Null when none ended or it is unknown. */
+  watchedMs: number | null = null,
 ): Promise<number> {
   let written = 0;
   for (const transition of transitions) {
@@ -48,6 +51,7 @@ export async function recordOutageReports(
         dishEvents,
         samples,
         minuteBuckets,
+        watchedMs,
         dishAlerts: alerts
           .filter((candidate) => candidate.source === "dish")
           .map((candidate) => ({

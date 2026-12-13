@@ -5,11 +5,9 @@
 // per-second readings actually collected for that minute (≤60) — so gaps in
 // collection show up as low sample counts rather than fabricated energy.
 //
-// Retention follows the calendar, the way Starlink's own usage page does:
-// per-minute detail for the current year only. Older minutes are not deleted —
-// they are folded into one row per month (see MonthBucket) before the minutes
-// go. A year of minutes is ~525k lines to answer "how much in March"; the
-// rollup answers it with one, and nothing any view can draw is lost.
+// Per-minute detail is kept for a rolling 12 months, which the uptime calendar
+// reads day by day. Older minutes are not deleted: they are folded into one row
+// per month (see MonthBucket) before the minutes go.
 
 import {
   appendJsonLines,
@@ -23,8 +21,8 @@ import {
 import {
   foldSamplesToMinutes,
   foldMinutesToMonths,
+  minuteRetentionStartSec,
   monthKeyOf,
-  startOfYearSec,
   type MinuteBucket,
   type MonthBucket,
 } from "../core/energyBuckets.ts";
@@ -47,13 +45,12 @@ export class EnergyStore {
   }
 
   /**
-   * Keep per-minute detail for the current calendar year; fold everything older
-   * into monthly rows first, so a year rollover summarises last year rather than
-   * erasing it. Idempotent: a month already archived is not written twice.
+   * Fold minutes older than the retention start into monthly rows, then drop
+   * them. Idempotent: a month already archived is not written twice.
    */
   compact(): number {
-    const cutoffSec = startOfYearSec(new Date());
-    // Nothing has expired on all but one day a year, and the oldest row says so.
+    const cutoffSec = minuteRetentionStartSec(new Date());
+    // Nothing has expired on all but one day a month, and the oldest row says so.
     const oldest = oldestMinute(this.filePath);
     if (oldest !== null && oldest >= cutoffSec) return 0;
     const all = this.readAll();
