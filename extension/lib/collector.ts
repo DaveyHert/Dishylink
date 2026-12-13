@@ -37,6 +37,7 @@ import {
   type HistoryStore,
 } from "./history";
 import { recordOutageReports } from "./outageReports";
+import { foldDishCheck } from "@core/postmortem";
 import { packObstructionCells } from "./obstruction";
 import { dishHandleUrl, routerHandleUrl } from "./endpoints";
 
@@ -50,6 +51,10 @@ const OBSTRUCTION_INTERVAL_MS = 3_600_000; // one snapshot an hour, as the histo
 // while tolerating alarm jitter, and the counter delta is valid across any gap
 // the counter did not reset. Tune against real inter-drain gaps if they run wide.
 const CLIENT_MAX_GAP_MS = 5 * 60_000;
+// The gap between two failed dish checks still counted as watched. Tighter than
+// the odometer's: a late alarm here only undercounts a silence, while a closed
+// browser or a sleeping machine counted as watched would inflate it by hours.
+const DISH_CHECK_MAX_GAP_MS = 2 * 60_000;
 
 let pendingSelfTraffic = { receivedBytes: 0, sentBytes: 0 };
 
@@ -162,6 +167,13 @@ export async function drainOnce(host: MeterHost): Promise<DrainResult> {
   // unreachable (or non-Starlink) router surfaces as its own unreachability
   // alert, not as a dropped tick.
   const dish = await readDishAlerts(client);
+  const silence = foldDishCheck(
+    await store.readDishSilence(),
+    dish.alerts !== null,
+    dish.atMs,
+    DISH_CHECK_MAX_GAP_MS,
+  );
+  await store.writeDishSilence(silence.silence);
   const router = await readRouterAlerts(store);
   const observation: AlertObservation = {
     dish,
@@ -174,7 +186,7 @@ export async function drainOnce(host: MeterHost): Promise<DrainResult> {
   };
   await drainObstruction(store, client).catch(() => {});
   const { transitions, active, open } = await recordAlerts(store, observation, now);
-  await recordOutageReports(store, open, transitions, now).catch(() => {});
+  await recordOutageReports(store, open, transitions, now, silence.endedWatchedMs).catch(() => {});
   // Run on the clock, not on the router's reply: a cycle rolls whether or not the
   // router answered, and a rule whose device is away still has to release the
   // pause it applied when the cycle turns over.

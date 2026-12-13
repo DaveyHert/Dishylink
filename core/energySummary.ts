@@ -6,11 +6,11 @@
 // totals. One summary serves both /api/energy (kWh) and /api/usage (GB) — energy
 // and traffic ride the same buckets.
 
-import { type MinuteBucket } from "./energyBuckets";
+import { type MinuteBucket, uptimeCalendarStartSec } from "./energyBuckets";
 
-export type Range = "1h" | "6h" | "12h" | "today" | "day" | "week" | "month";
+export type Range = "1h" | "6h" | "12h" | "today" | "day" | "365d" | "week" | "month";
 
-export const RANGES: Range[] = ["1h", "6h", "12h", "today", "day", "week", "month"];
+export const RANGES: Range[] = ["1h", "6h", "12h", "today", "day", "365d", "week", "month"];
 
 function hoursBackSec(now: Date, hours: number): number {
   return Math.floor(now.getTime() / 1000) - hours * 3_600;
@@ -58,6 +58,7 @@ export const RANGE_SPECS: Record<Range, RangeSpec> = {
   "12h": { startSec: (now) => hoursBackSec(now, 12), group: "fixed", fixedSec: 3_600 }, // hourly bars
   today: { startSec: (now) => startOfDaySec(now, 0), group: "fixed", fixedSec: 3_600 }, // hourly, since midnight
   day: { startSec: (now) => startOfDaySec(now, 13), group: "calendarDay" }, // last 14 individual days
+  "365d": { startSec: uptimeCalendarStartSec, group: "calendarDay" }, // the uptime calendar
   week: { startSec: (now) => startOfWeekSec(now, 11), group: "calendarWeek" }, // last 12 individual weeks
   // Calendar year, as Starlink's own usage page does it: Jan–Dec of this year,
   // not a window straddling into last year. Older months live on as one-row
