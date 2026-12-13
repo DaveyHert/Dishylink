@@ -407,7 +407,7 @@ export function useRouterNetwork(active: boolean): RouterNetwork {
         // meaningfully. Ride along with every fifth tail instead.
         let tailTick = 0;
         const tailSamples = async () => {
-          if (tailInFlight) return;
+          if (disposed || tailInFlight) return;
           tailInFlight = true;
           try {
             const since = lastSampleMsRef.current;
@@ -423,6 +423,9 @@ export function useRouterNetwork(active: boolean): RouterNetwork {
               samples?: ClientSampleJson[];
               totals?: ClientUsageTotal[];
             };
+            // Closing emptied the history, and the next open seeds only if it is
+            // still empty.
+            if (disposed) return;
             // Independent of whether new rate samples landed — an idle device
             // still has a total worth keeping current. Kept by identity when
             // nothing actually moved, so a quiet network stops re-rendering
@@ -480,6 +483,13 @@ export function useRouterNetwork(active: boolean): RouterNetwork {
       readConfigRef.current = () => {};
       window.clearInterval(timerId);
       window.clearInterval(samplesTimerId);
+      // A reading per second per device, so worth tens of megabytes on a busy
+      // network, and only an open panel draws it. The next open seeds afresh,
+      // which also covers the time it was closed: the tail alone reaches back no
+      // further than the historian's raw window.
+      historyRef.current = new Map();
+      lastSampleMsRef.current = 0;
+      setThroughputHistory(new Map());
     };
   }, [active]);
 
