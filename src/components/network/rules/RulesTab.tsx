@@ -16,6 +16,7 @@ import { Dialog, DialogContent } from "../../ui/dialog";
 import { RuleCard } from "./RuleCard";
 import { RuleStatus } from "./RuleStatus";
 import { RuleDialog } from "./RuleDialog";
+import { ConfirmDeleteRule } from "./ConfirmDeleteRule";
 import { MeterIcon } from "../../../assets/icons/MeterIcon";
 import type { MemberCandidate } from "./allowanceTerms";
 
@@ -26,6 +27,7 @@ export function RulesTab({ candidates }: { candidates: MemberCandidate[] }) {
   const [editing, setEditing] = useState<Rule | null>(null);
   const [viewing, setViewing] = useState<Rule | null>(null);
   const [creating, setCreating] = useState(false);
+  const [deleting, setDeleting] = useState<Rule | null>(null);
   // The list reloads every ten seconds, and a card held open should follow its
   // rule rather than the copy that was open when it was clicked.
   const shown = viewing && (rules.find((rule) => rule.id === viewing.id) ?? viewing);
@@ -122,7 +124,7 @@ export function RulesTab({ candidates }: { candidates: MemberCandidate[] }) {
                     </button>
                     <button
                       type='button'
-                      onClick={() => void removeRule(rule)}
+                      onClick={() => setDeleting(rule)}
                       className='w-full cursor-pointer rounded-md px-2.5 py-1.5 text-left text-[13px] text-destructive transition-colors hover:bg-[color-mix(in_srgb,var(--status-critical)_10%,transparent)]'
                     >
                       {t("rules.removeRule")}
@@ -180,6 +182,15 @@ export function RulesTab({ candidates }: { candidates: MemberCandidate[] }) {
           close();
           setViewing(null);
           void reload();
+        }}
+      />
+
+      <ConfirmDeleteRule
+        open={deleting !== null}
+        name={deleting?.name}
+        onOpenChange={(next) => !next && setDeleting(null)}
+        onConfirm={() => {
+          if (deleting) void removeRule(deleting);
         }}
       />
     </div>

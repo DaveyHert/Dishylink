@@ -7,7 +7,9 @@
 // and nothing is paused — which is what "off" means for a schedule that has
 // nothing else to enforce.
 
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ConfirmDeleteRule } from "./rules/ConfirmDeleteRule";
 import { Trash2 } from "lucide-react";
 import { Button } from "../ui/button";
 import { clockLabel, daysLabel } from "./rules/scheduleTerms";
@@ -18,6 +20,7 @@ import type { DeviceGroup } from "@core/deviceGroup";
 export function ScheduledPauseOverview({ deviceGroups }: { deviceGroups: DeviceGroups }) {
   const { t } = useTranslation();
   const timeLocale = useTimeLocale();
+  const [deleting, setDeleting] = useState<DeviceGroup | null>(null);
 
   const scheduled = deviceGroups.groups.filter((group) => group.schedule !== undefined);
   if (scheduled.length === 0) return null;
@@ -76,7 +79,7 @@ export function ScheduledPauseOverview({ deviceGroups }: { deviceGroups: DeviceG
               type='button'
               aria-label={t("pauseAll.overviewDelete")}
               className='grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_10%,transparent)] hover:text-destructive'
-              onClick={() => void deviceGroups.remove(group.groupId)}
+              onClick={() => setDeleting(group)}
             >
               <Trash2 className='size-3.5' />
             </button>
@@ -84,6 +87,14 @@ export function ScheduledPauseOverview({ deviceGroups }: { deviceGroups: DeviceG
         );
       })}
       {deviceGroups.error && <p className='text-[11.5px] text-destructive'>{deviceGroups.error}</p>}
+      <ConfirmDeleteRule
+        open={deleting !== null}
+        name={deleting?.name}
+        onOpenChange={(next) => !next && setDeleting(null)}
+        onConfirm={() => {
+          if (deleting) void deviceGroups.remove(deleting.groupId);
+        }}
+      />
     </div>
   );
 }
