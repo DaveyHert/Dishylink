@@ -1,5 +1,14 @@
 import snapshot from "./reviews.json";
 import { STORES } from "../constants";
+import { DEFAULT_LOCALE, LOCALE_BY_ENGLISH_NAME, type Locale } from "../i18n/locales";
+
+// Each language's translation of every review, by id. Written by hand alongside a
+// refresh; a review with no entry yet is shown in English.
+const translationFiles = import.meta.glob<Record<string, string>>("./reviews-i18n/*.json", {
+  eager: true,
+  import: "default",
+});
+const translations = (locale: Locale) => translationFiles[`./reviews-i18n/${locale}.json`] ?? {};
 
 // Written by scripts/fetch-reviews.mjs — refresh with `npm run reviews` and
 // commit the JSON rather than editing it by hand.
@@ -28,6 +37,8 @@ export interface Review {
   avatar: string;
   /** Set when `text` is our English translation; the page says so beside the quote. */
   translatedFrom?: string;
+  /** The reviewer's own words, when `text` is a translation of them. */
+  original?: string;
   /** Which app a dishylink.com review was sent from, e.g. "Mac app". */
   via?: string | null;
   /** ISO country code. Only Edge publishes one; every other source leaves it out. */
@@ -35,6 +46,22 @@ export interface Review {
 }
 
 export const reviews = snapshot.reviews as Review[];
+
+/**
+ * A review as a reader of `locale` sees it: the reviewer's own words when they
+ * wrote in that language, otherwise a translation, with the language it was
+ * written in so the page can say it was translated.
+ */
+export function reviewIn(review: Review, locale: Locale): { text: string; from?: Locale } {
+  const written = review.translatedFrom
+    ? (LOCALE_BY_ENGLISH_NAME[review.translatedFrom] ?? DEFAULT_LOCALE)
+    : DEFAULT_LOCALE;
+  const translated = locale === DEFAULT_LOCALE ? review.text : translations(locale)[review.id];
+  if (written === locale) return { text: review.original ?? translated ?? review.text };
+  if (translated) return { text: translated, from: written };
+  // No translation into this language yet: the English text, translated or not.
+  return { text: review.text, from: written === DEFAULT_LOCALE ? undefined : written };
+}
 
 /** Faces for reviews that came with no words: shown in the grid, not clickable. */
 export const silentFaces: string[] = snapshot.silent;

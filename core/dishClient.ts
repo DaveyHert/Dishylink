@@ -54,7 +54,9 @@ export const ROUTER_LAN_HANDLE_URL = `http://${ROUTER_LAN_ADDRESS}:9001/SpaceX.A
  *  (the dev server's own process, preparing a cloud write) has no such origin
  *  and needs this absolute one instead. */
 export const DISH_LAN_ADDRESS = "192.168.100.1";
-export const DISH_LAN_HANDLE_URL = `http://${DISH_LAN_ADDRESS}:9201/SpaceX.API.Device.Device/Handle`;
+/** Fixed in firmware, and the same at any address the dish is forwarded to. */
+export const DISH_PORT = 9201;
+export const DISH_LAN_HANDLE_URL = `http://${DISH_LAN_ADDRESS}:${DISH_PORT}/SpaceX.API.Device.Device/Handle`;
 
 // Oneof field numbers inside SpaceX.API.Device.Request (from the dish schema).
 const REQUEST_FIELD = {
@@ -268,16 +270,32 @@ export interface DishDiagnosticsJson {
   alignmentStats?: DishAlignmentStatsJson;
 }
 
+/** The passphrase always reads back as `•••••`, never the real value. */
+export interface WifiPassphraseAuthJson {
+  password?: string;
+}
+
 export interface WifiBasicServiceSetJson {
   bssid?: string;
   ssid?: string;
   band?: string;
   ifaceName?: string;
+  hidden?: boolean;
+  authOpen?: Record<string, unknown>;
+  authWpa2?: WifiPassphraseAuthJson;
+  authWpa3?: WifiPassphraseAuthJson;
+  authWpa2Wpa3?: WifiPassphraseAuthJson;
 }
 
 export interface WifiLanNetworkJson {
   ipv4?: string;
+  /** `lan` for the router's own network, `lan1`, `lan2`… for each one added. */
   domain?: string;
+  vlan?: number;
+  guest?: boolean;
+  /** The official app's Auto mode: the network is up only while there is internet. */
+  disableWhenOffline?: boolean;
+  clientIsolation?: boolean;
   basicServiceSets?: WifiBasicServiceSetJson[];
 }
 

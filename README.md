@@ -101,11 +101,13 @@ below as requiring an optional Starlink account connection:
 - **Software updates**: pick the reboot window, or defer updates for 3 days.
 - **Maintenance**: reboot the dish, reset the learned obstruction map, and
   stow/unstow motorized kits.
-- **Router**: SSIDs and their bands, mesh node trust, firmware and country, and
-  a router reboot.
-- **Router address and subnet**: point Dishylink at a router that isn't on the
-  default address, and change the address range the router hands out. Changing the
-  subnet needs a connected account.
+- **Router**: mesh node trust, firmware and country, and a router reboot.
+- **WiFi networks**: rename a network, change its password or its subnet, add a
+  network, or remove one you added. The router never reveals saved passwords, so
+  every save asks for the current password of each network it keeps. Needs a
+  connected account.
+- **Router address**: point Dishylink at a router that isn't on the default
+  address.
 - **Custom DNS**: point the router at your own resolvers.
 - **Bypass mode**: put the router into bridge mode for your own networking gear.
 - **Connected devices**: pause or unpause another device while it is connected.
@@ -155,8 +157,7 @@ npm run dev:extension    # browser extension, loaded unpacked from .output/ (WXT
 ```
 
 Windows needs `dev:electron:win` rather than `dev:electron`: it sets the
-environment variable through `cross-env` and skips the icon generation step,
-neither of which works from a Windows shell.
+environment variable through `cross-env`, since the inline form doesn't work from a Windows shell.
 
 All three read the real hardware, so you have to be on the Starlink LAN for
 anything to appear. Tests and typechecks run anywhere.

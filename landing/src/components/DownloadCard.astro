@@ -3,13 +3,31 @@ import Icon from "./Icon.astro";
 import Button from "./Button.astro";
 import CardSurface from "./CardSurface.astro";
 import type { DownloadPlatform } from "../constants";
+import { useLocale } from "../i18n";
 
 interface Props {
   platforms: DownloadPlatform[];
   version: string;
 }
 
-const { platforms, version } = Astro.props;
+const { t } = useLocale(Astro);
+const d = t.download;
+type PlatformId = keyof typeof d.platforms;
+const known = (id: string): id is PlatformId => id in d.platforms;
+
+// constants.ts describes the builds in English; the words a visitor reads come from here.
+const platforms = Astro.props.platforms.map((platform) => ({
+  ...platform,
+  label: known(platform.id) ? d.platforms[platform.id] : platform.label,
+  choiceLabel: platform.id === "web" ? d.browser : d.architecture,
+  requirement: known(platform.id) ? d.requirements[platform.id] : platform.requirement,
+  options: platform.options.map((option) => ({
+    ...option,
+    label: option.id === "universal" ? d.universal : option.label,
+    fileType: option.fileType === "Store" ? d.store : option.fileType,
+  })),
+}));
+const { version } = Astro.props;
 
 // Selected state is expressed as aria-selected / aria-pressed and styled from
 // those, so the script toggles one attribute and never a list of classes.
@@ -26,13 +44,13 @@ const CTA =
   "ml-auto aria-disabled:cursor-default aria-disabled:border-dashed aria-disabled:border-rule-2 aria-disabled:bg-transparent aria-disabled:text-ink-3 aria-disabled:hover:bg-transparent";
 ---
 
-<CardSurface data-download-card>
+<CardSurface data-download-card data-label-download={d.download} data-label-soon={d.soon}>
   <div class="relative z-10 grid md:grid-cols-[15.5rem_1fr]">
     <div
       class="border-b border-rule bg-ink/[0.02] p-5 md:border-r md:border-b-0 md:p-6 dark:bg-black/30"
     >
-      <p class={LABEL}>Platform</p>
-      <div class="mt-4 flex gap-2 md:flex-col" role="tablist" aria-label="Platform">
+      <p class={LABEL}>{d.platform}</p>
+      <div class="mt-4 flex gap-2 md:flex-col" role="tablist" aria-label={d.platform}>
         {
           platforms.map((platform, index) => (
             <button
@@ -86,16 +104,16 @@ const CTA =
 
             <div class="mt-7 flex flex-wrap items-center gap-3 border-t border-rule pt-6">
               <span class={CHIP}>
-                <span class="text-ink-3">Version:</span> <span class="text-ink">v{version}</span>
+                <span class="text-ink-3">{d.version}</span> <span class="text-ink">v{version}</span>
               </span>
               <span class={CHIP} data-meta="file">
-                <span class="text-ink-3">File:</span>{" "}
+                <span class="text-ink-3">{d.file}</span>{" "}
                 <span class="text-ink" data-value>
                   {platform.options[0].fileType}
                 </span>
               </span>
               <span class={CHIP} data-meta="size" hidden={!platform.options[0].size}>
-                <span class="text-ink-3">Size:</span>{" "}
+                <span class="text-ink-3">{d.size}</span>{" "}
                 <span class="text-ink" data-value>
                   {platform.options[0].size}
                 </span>
@@ -111,7 +129,7 @@ const CTA =
               >
                 <Icon name="download" class="size-[18px]" />
                 <span data-cta-label>
-                  {platform.options[0].href ? "Download" : "Coming soon"}
+                  {platform.options[0].href ? d.download : d.soon}
                 </span>
               </Button>
             </div>
@@ -123,28 +141,6 @@ const CTA =
     </div>
   </div>
 </CardSurface>
-
-<noscript>
-  <div class="mt-4 rounded-2xl border border-rule bg-surface p-6">
-    <p class={LABEL}>All downloads</p>
-    <ul class="mt-4 grid gap-2 text-[15px] sm:grid-cols-2">
-      {
-        platforms.flatMap((platform) =>
-          platform.options
-            .filter((option) => option.href)
-            .map((option) => (
-              <li>
-                <a class="text-ink underline underline-offset-2" href={option.href}>
-                  {platform.label} · {option.label}
-                  {option.size ? ` (${option.size})` : ""}
-                </a>
-              </li>
-            )),
-        )
-      }
-    </ul>
-  </div>
-</noscript>
 
 <script>
   const card = document.querySelector<HTMLElement>("[data-download-card]");
@@ -189,7 +185,9 @@ const CTA =
           cta.removeAttribute("href");
           cta.setAttribute("aria-disabled", "true");
         }
-        if (ctaLabel) ctaLabel.textContent = href ? "Download" : "Coming soon";
+        if (ctaLabel) {
+          ctaLabel.textContent = (href ? card?.dataset.labelDownload : card?.dataset.labelSoon) ?? "";
+        }
       }
     }
 
@@ -239,3 +237,27 @@ const CTA =
     }
   }
 </script>
+
+{/* Stays below the script. With a component as the template's first node, the Astro compiler
+    folds a <script> placed after a <noscript> into it, where it never runs. */}
+<noscript>
+  <div class="mt-4 rounded-2xl border border-rule bg-surface p-6">
+    <p class={LABEL}>{d.all}</p>
+    <ul class="mt-4 grid gap-2 text-[15px] sm:grid-cols-2">
+      {
+        platforms.flatMap((platform) =>
+          platform.options
+            .filter((option) => option.href)
+            .map((option) => (
+              <li>
+                <a class="text-ink underline underline-offset-2" href={option.href}>
+                  {platform.label} · {option.label}
+                  {option.size ? ` (${option.size})` : ""}
+                </a>
+              </li>
+            )),
+        )
+      }
+    </ul>
+  </div>
+</noscript>

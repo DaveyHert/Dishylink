@@ -271,13 +271,6 @@ export function fetchCloudUsage(signal?: AbortSignal): Promise<CloudUsage> {
   return cloudGet<CloudUsage>("/cloud/usage", signal);
 }
 
-/** The subnet the router reports, asked of the account rather than the LAN — the
- *  only reader that still answers for a router this network cannot see. */
-export async function fetchCloudRouterSubnet(signal?: AbortSignal): Promise<string | null> {
-  const { subnet } = await cloudGet<{ subnet: string | null }>("/cloud/router-subnet", signal);
-  return subnet;
-}
-
 /** The connected devices the router reports, asked of the account rather than
  *  the LAN. The same roster, from the one path that still answers when this
  *  machine is not on that network — or cannot see the router at all. */

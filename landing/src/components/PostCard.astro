@@ -3,6 +3,7 @@ import { Image } from "astro:assets";
 import Icon from "./Icon.astro";
 import Logo from "./Logo.astro";
 import { formatPostDate, postPath, readingMinutes, type Post } from "../data/blog";
+import { fill, useLocale } from "../i18n";
 
 interface Props {
   post: Post;
@@ -13,6 +14,7 @@ interface Props {
 
 const { post, featured = false, heading: Heading = "h2" } = Astro.props;
 const { title, description, publishDate, cover, tags, draft } = post.data;
+const { locale, t } = useLocale(Astro);
 ---
 
 <a
@@ -55,15 +57,15 @@ const { title, description, publishDate, cover, tags, draft } = post.data;
       {
         tags[0] && (
           <>
-            <span class="text-ink-2">{tags[0]}</span>
+            <span class="text-ink-2">{t.blog.topicNames[tags[0]] ?? tags[0]}</span>
             <span aria-hidden="true">·</span>
           </>
         )
       }
-      <time datetime={publishDate.toISOString()}>{formatPostDate(publishDate)}</time>
+      <time datetime={publishDate.toISOString()}>{formatPostDate(publishDate, locale)}</time>
       <span aria-hidden="true">·</span>
-      <span>{readingMinutes(post)} min read</span>
-      {draft && <span class="rounded-full border border-rule-2 px-2 py-0.5">Draft</span>}
+      <span>{fill(t.post.minutes, { count: readingMinutes(post) })}</span>
+      {draft && <span class="rounded-full border border-rule-2 px-2 py-0.5">{t.post.draft}</span>}
     </p>
     <Heading
       class:list={[
@@ -79,7 +81,7 @@ const { title, description, publishDate, cover, tags, draft } = post.data;
     {
       featured && (
         <p class="mt-6 inline-flex items-center gap-2 font-semibold">
-          Read article
+          {t.post.readArticle}
           <Icon
             name="arrow"
             class="size-4 transition-transform duration-200 ease-out group-hover:translate-x-1"

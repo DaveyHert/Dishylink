@@ -7,8 +7,15 @@ const policies = defineCollection({
   loader: glob({ pattern: "PRIVACY.md", base: ".." }),
 });
 
+// The policy's other languages, one file per language code (es.md, fr.md, …).
+const privacy = defineCollection({
+  loader: glob({ pattern: "*.md", base: "./src/content/privacy" }),
+});
+
+// English posts sit at the top level; each translation sits under its language's
+// folder with the same file name, so "es/<slug>" is the Spanish copy of "<slug>".
 const blog = defineCollection({
-  loader: glob({ pattern: "*.md", base: "./src/content/blog" }),
+  loader: glob({ pattern: "**/*.md", base: "./src/content/blog" }),
   schema: ({ image }) =>
     z.object({
       title: z.string(),
@@ -21,7 +28,9 @@ const blog = defineCollection({
       coverCredit: z.string().optional(),
       tags: z.array(z.string()).default([]),
       draft: z.boolean().default(false),
+      /** Translations only: the hash of the English file it was translated from (see data/blog.ts). */
+      sourceHash: z.string().optional(),
     }),
 });
 
-export const collections = { policies, blog };
+export const collections = { policies, privacy, blog };

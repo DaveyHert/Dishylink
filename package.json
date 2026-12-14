@@ -11,7 +11,7 @@
   "scripts": {
     "postinstall": "wxt prepare",
     "dev": "vite",
-    "dev:electron": "node scripts/make-icon.mjs && ELECTRON=1 vite",
+    "dev:electron": "ELECTRON=1 vite",
     "dev:electron:win": "cross-env ELECTRON=1 vite",
     "build": "tsc -b && vite build",
     "build:electron": "ELECTRON=1 vite build",

@@ -1,0 +1,50 @@
+---
+import Icon from "./Icon.astro";
+import { LANGUAGE_NAMES, LOCALES, localizePath, unlocalizePath, useLocale } from "../i18n";
+
+// Links to this same page in every language. Picking one is remembered, so an
+// English page opened later goes straight to that language (Base.astro).
+const { locale, t } = useLocale(Astro);
+const path = unlocalizePath(Astro.url.pathname);
+---
+
+<details data-menu class="relative">
+  <summary
+    aria-label={t.language.label}
+    class="flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg px-2 text-sm text-ink-2 transition-colors hover:bg-surface hover:text-ink [&::-webkit-details-marker]:hidden"
+  >
+    <Icon name="globe" class="size-4" />
+    <span class="font-mono text-[12px] uppercase max-sm:hidden">{locale}</span>
+  </summary>
+  <ul
+    class="absolute right-0 z-50 mt-2 w-40 overflow-hidden rounded-xl border border-rule/50 bg-[color-mix(in_srgb,var(--color-surface)_80%,transparent)] p-1.5 text-ink shadow-[0_12px_40px_rgb(0_0_0/0.28),inset_0_1px_0_rgb(255_255_255/0.08)] backdrop-blur-xl backdrop-saturate-150 dark:bg-[color-mix(in_srgb,#0e0e0e_80%,transparent)] dark:shadow-[0_12px_40px_rgb(0_0_0/0.45),inset_0_1px_0_rgb(255_255_255/0.08)]"
+  >
+    {
+      LOCALES.map((other) => (
+        <li>
+          <a
+            href={localizePath(other, path)}
+            hreflang={other}
+            lang={other}
+            data-pick-locale={other}
+            aria-current={other === locale ? "true" : undefined}
+            class="flex rounded-[8px] px-2 py-2 text-[13px] transition-colors hover:bg-rule/40 aria-[current=true]:font-semibold"
+          >
+            {LANGUAGE_NAMES[other]}
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</details>
+
+<script>
+  for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-pick-locale]")) {
+    link.addEventListener("click", () => {
+      try {
+        localStorage.setItem("dishylink-lang", link.dataset.pickLocale ?? "en");
+      } catch {}
+      link.href += location.hash;
+    });
+  }
+</script>

@@ -7,6 +7,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createCloudHandler, mergeSetCookies } from "./starlinkCloudHandler";
 import { GrpcWebError } from "../core/grpcWeb";
+import { LocalizedError } from "../core/i18n/errors";
 
 const AUTH_URL = "https://api.starlink.com/auth-rp/auth/user";
 const SESSION = "Starlink.Com.Sso=sso-value; Starlink.Com.Access.V1=old-token";
@@ -468,14 +469,27 @@ function gateway(
 }
 
 describe("updateRouterConfig", () => {
-  const SUBNET = { kind: "subnet" as const, subnet: "192.168.2.1/24", password: "hunter2hunter2" };
+  const NETWORKS = {
+    kind: "networks" as const,
+    change: {
+      action: "edit" as const,
+      domain: "lan1",
+      ssid: "Guest room",
+      splitSsid: null,
+      hidden: false,
+      mode: "guest" as const,
+      password: "guest-pass-1",
+      subnet: "192.168.3.1/24",
+    },
+    currentPasswords: [{ domain: "lan", ssid: "StarL X", password: "hunter2hunter2" }],
+  };
 
   const stall = (init?: RequestInit) =>
     new Promise<Response>((_resolve, reject) => {
       init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
     });
 
-  it("given: the write itself stalls, should: report the subnet change as applied", async () => {
+  it("given: the write itself stalls, should: report the networks change as applied", async () => {
     const handler = createCloudHandler({
       fetch: gateway(stall),
       readCookie: () => SESSION,
@@ -484,13 +498,13 @@ describe("updateRouterConfig", () => {
       prepareRouterConfigUpdate: async () => new Uint8Array(),
     });
 
-    await expect(handler.updateRouterConfig(SUBNET)).resolves.toMatchObject({
+    await expect(handler.updateRouterConfig(NETWORKS)).resolves.toMatchObject({
       status: 200,
       body: { applied: true },
     });
   });
 
-  it("given: the write dies with the network, should: report the subnet change as applied", async () => {
+  it("given: the write dies with the network, should: report the networks change as applied", async () => {
     // What a service worker sees. Its fetch rejects the instant the LAN goes,
     // rather than hanging until a deadline the way a desktop request does, so the
     // same successful write arrives as a TypeError instead of a timeout.
@@ -501,7 +515,7 @@ describe("updateRouterConfig", () => {
       prepareRouterConfigUpdate: async () => new Uint8Array(),
     });
 
-    await expect(handler.updateRouterConfig(SUBNET)).resolves.toMatchObject({
+    await expect(handler.updateRouterConfig(NETWORKS)).resolves.toMatchObject({
       status: 200,
       body: { applied: true },
     });
@@ -517,13 +531,13 @@ describe("updateRouterConfig", () => {
       prepareRouterConfigUpdate: async () => new Uint8Array(),
     });
 
-    await expect(handler.updateRouterConfig(SUBNET)).resolves.toMatchObject({
+    await expect(handler.updateRouterConfig(NETWORKS)).resolves.toMatchObject({
       status: 502,
       body: { error: "device_call_failed" },
     });
   });
 
-  it("given: the network dies before the write goes out, should: NOT claim the subnet moved", async () => {
+  it("given: the network dies before the write goes out, should: NOT claim the networks changed", async () => {
     const handler = createCloudHandler({
       fetch: gateway(() => Promise.reject(new TypeError("Failed to fetch"))),
       readCookie: () => SESSION,
@@ -534,13 +548,13 @@ describe("updateRouterConfig", () => {
         callGateway(new Uint8Array()),
     });
 
-    await expect(handler.updateRouterConfig(SUBNET)).resolves.toMatchObject({
+    await expect(handler.updateRouterConfig(NETWORKS)).resolves.toMatchObject({
       status: 502,
       body: { error: "device_call_failed" },
     });
   });
 
-  it("given: the read before the write stalls, should: NOT claim the subnet moved", async () => {
+  it("given: the read before the write stalls, should: NOT claim the networks changed", async () => {
     const handler = createCloudHandler({
       fetch: gateway(stall),
       readCookie: () => SESSION,
@@ -552,7 +566,7 @@ describe("updateRouterConfig", () => {
     });
 
     // Nothing was dispatched, so the router not answering describes no call made.
-    await expect(handler.updateRouterConfig(SUBNET)).resolves.toMatchObject({
+    await expect(handler.updateRouterConfig(NETWORKS)).resolves.toMatchObject({
       status: 504,
       body: { error: "prepare_call_timeout" },
     });
@@ -631,7 +645,7 @@ describe("updateRouterConfig", () => {
       prepareRouterConfigUpdate: async () => new Uint8Array(),
     });
 
-    await expect(handler.updateRouterConfig(SUBNET)).resolves.toMatchObject({
+    await expect(handler.updateRouterConfig(NETWORKS)).resolves.toMatchObject({
       status: 504,
       body: { error: "prepare_call_timeout" },
     });
@@ -807,7 +821,7 @@ describe("updateRouterConfig", () => {
     expect(targets).toEqual([TARGET]);
   });
 
-  it("given: a refused subnet write, should: not repeat a networks block read before it", async () => {
+  it("given: a refused networks write, should: not repeat a networks block read before it", async () => {
     let calls = 0;
     const handler = createCloudHandler({
       fetch: gateway(async () => {
@@ -825,7 +839,7 @@ describe("updateRouterConfig", () => {
       prepareRouterConfigUpdate: async () => new Uint8Array(),
     });
 
-    await expect(handler.updateRouterConfig(SUBNET)).resolves.toMatchObject({ status: 502 });
+    await expect(handler.updateRouterConfig(NETWORKS)).resolves.toMatchObject({ status: 502 });
     expect(calls).toBe(1);
   });
 
@@ -854,7 +868,45 @@ describe("updateRouterConfig", () => {
     });
 
     await expect(
-      handler.updateRouterConfig({ ...SUBNET, password: "short" }),
+      handler.updateRouterConfig({
+        ...NETWORKS,
+        change: { ...NETWORKS.change, password: "short" },
+      }),
+    ).resolves.toMatchObject({ status: 400 });
+    expect(prepared).toBe(false);
+  });
+
+  it("given: a refusal raised while preparing the write, should: pass its key and variables on", async () => {
+    const handler = createCloudHandler({
+      fetch: gateway(stall),
+      readCookie: () => SESSION,
+      retryDelayMs: 0,
+      prepareRouterConfigUpdate: async () => {
+        throw new LocalizedError("errors.networkPasswordMissing", { ssid: "Guest room" });
+      },
+    });
+
+    await expect(handler.updateRouterConfig(NETWORKS)).resolves.toMatchObject({
+      status: 502,
+      body: { key: "errors.networkPasswordMissing", vars: { ssid: "Guest room" } },
+    });
+  });
+
+  it("given: a current password still holding the router's mask, should: refuse before the account is touched", async () => {
+    let prepared = false;
+    const handler = createCloudHandler({
+      readCookie: () => SESSION,
+      prepareRouterConfigUpdate: async () => {
+        prepared = true;
+        return new Uint8Array();
+      },
+    });
+
+    await expect(
+      handler.updateRouterConfig({
+        ...NETWORKS,
+        currentPasswords: [{ domain: "lan", ssid: "StarL X", password: "••••••••" }],
+      }),
     ).resolves.toMatchObject({ status: 400 });
     expect(prepared).toBe(false);
   });

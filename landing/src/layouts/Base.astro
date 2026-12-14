@@ -2,12 +2,15 @@
 import "../styles/global.css";
 import Button from "../components/Button.astro";
 import Icon from "../components/Icon.astro";
+import { HTML_LANG, LOCALES, OG_LOCALE, localizePath, useLocale } from "../i18n";
 
 interface Props {
   title: string;
   description: string;
-  /** Page path for the canonical URL, e.g. "/" or "/privacy/". */
+  /** The page's path in English, e.g. "/" or "/privacy/"; each language's copy is derived from it. */
   path?: string;
+  /** False for pages that exist in English only, which then claim no other-language copies. */
+  translated?: boolean;
   /** Short pages: the body fills the window so the footer sits at the bottom. */
   fill?: boolean;
   /** Share image for this page; the site-wide one when absent. */
@@ -16,13 +19,27 @@ interface Props {
   article?: { headline: string; publishDate: Date; updatedDate?: Date };
 }
 
-const { title, description, path = "/", fill = false, image, article } = Astro.props;
-const canonical = new URL(path, Astro.site ?? "https://dishylink.com").toString();
+const {
+  title,
+  description,
+  path = "/",
+  translated = true,
+  fill = false,
+  image,
+  article,
+} = Astro.props;
+const { locale, t } = useLocale(Astro);
+const lang = HTML_LANG[locale];
+const absolute = (href: string) => new URL(href, Astro.site ?? "https://dishylink.com").toString();
+const canonical = absolute(localizePath(locale, path));
+const alternates = translated
+  ? LOCALES.map((other) => ({ hreflang: HTML_LANG[other], href: absolute(localizePath(other, path)) }))
+  : [];
 const share = image ?? {
   src: "/og.png",
   width: 1200,
   height: 630,
-  alt: "Dishylink — monitor your Starlink's performance and health, shown on the app's dashboard.",
+  alt: t.meta.shareAlt,
 };
 const ogImage = new URL(share.src, Astro.site ?? "https://dishylink.com").toString();
 
@@ -40,8 +57,7 @@ const organizationSchema = {
   url: site,
   logo: new URL("/apple-touch-icon.png", `${site}/`).toString(),
   email: "hello@dishylink.com",
-  description:
-    "Independent open-source project building Dishylink, a local-first monitoring app for Starlink. Not affiliated with, endorsed by or sponsored by SpaceX or Starlink.",
+  description: t.meta.organizationDescription,
   sameAs: ["https://github.com/DaveyHert/dishylink", "https://x.com/daveyhert"],
   founder: {
     "@type": "Person",
@@ -59,7 +75,7 @@ const websiteSchema = {
   name: "Dishylink",
   url: site,
   description,
-  inLanguage: "en",
+  inLanguage: LOCALES.map((other) => HTML_LANG[other]),
   publisher: { "@id": ORGANIZATION_ID },
 };
 
@@ -82,48 +98,12 @@ const appSchema = {
 const faqSchema = {
   "@context": "https://schema.org",
   "@type": "FAQPage",
-  mainEntity: [
-    {
-      "@type": "Question",
-      name: "Is Dishylink an official Starlink app?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "No. Dishylink is an unofficial, independent project and is not affiliated with, endorsed by or connected to SpaceX or Starlink.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "Does Dishylink need a Starlink account or an internet connection?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "No. Dishylink talks to your dish and router directly over your local network, so it keeps working during an outage — which is exactly when you want to see what happened. Signing in to a Starlink account is optional and read-only, and only adds your plan and billing figures.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "Is my telemetry sent anywhere?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Never. Everything Dishylink records is written to your own machine and stays there. There is no cloud sync, no analytics and no tracking of any kind.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "Which platforms does Dishylink run on?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "A native desktop app for macOS and Windows, and a browser extension for Chrome, Edge and Firefox. The desktop app is the one that records around the clock.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "How much does Dishylink cost?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Nothing. Dishylink is free and open source, with no paid tier and no feature held back behind one.",
-      },
-    },
-  ],
+  inLanguage: lang,
+  mainEntity: t.faq.schema.map(({ q, a }) => ({
+    "@type": "Question",
+    name: q,
+    acceptedAnswer: { "@type": "Answer", text: a },
+  })),
 };
 
 const articleSchema = article && {
@@ -136,15 +116,42 @@ const articleSchema = article && {
   image: ogImage,
   datePublished: article.publishDate.toISOString(),
   dateModified: (article.updatedDate ?? article.publishDate).toISOString(),
-  inLanguage: "en",
+  inLanguage: lang,
   author: organizationSchema.founder,
   publisher: { "@id": ORGANIZATION_ID },
 };
 ---
 
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang={lang} data-theme="dark">
   <head>
+    {
+      translated && locale === "en" && (
+        <script is:inline data-locales={LOCALES.join(" ")}>
+          // First paint of an English page: a visitor whose browser asks for one of the
+          // site's other languages, or who picked one in the language menu, is sent to
+          // that copy. Prefixed URLs are an explicit choice and are never redirected.
+          (function () {
+            var locales = document.currentScript.dataset.locales.split(" ");
+            var target = null;
+            try {
+              target = localStorage.getItem("dishylink-lang");
+            } catch (e) {}
+            if (!target) {
+              var tags = navigator.languages || [navigator.language];
+              for (var i = 0; i < tags.length && !target; i++) {
+                var code = String(tags[i] || "").split("-")[0].toLowerCase();
+                if (code === "en") break;
+                if (locales.indexOf(code) > -1) target = code;
+              }
+            }
+            if (target && target !== "en" && locales.indexOf(target) > -1) {
+              location.replace("/" + target + location.pathname + location.search + location.hash);
+            }
+          })();
+        </script>
+      )
+    }
     {/* Left out of `astro dev` so local sessions stay out of the reports. */}
     {
       import.meta.env.PROD && (
@@ -184,14 +191,32 @@ const articleSchema = article && {
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    {
+      alternates.map(({ hreflang, href }) => (
+        <link rel="alternate" hreflang={hreflang} href={href} />
+      ))
+    }
+    {translated && <link rel="alternate" hreflang="x-default" href={absolute(path)} />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="sitemap" href="/sitemap-index.xml" />
-    <link rel="alternate" type="application/rss+xml" title="Dishylink blog" href="/rss.xml" />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={t.meta.rssTitle}
+      href={localizePath(locale, "/rss.xml")}
+    />
 
     <meta property="og:type" content={article ? "article" : "website"} />
     <meta property="og:site_name" content="Dishylink" />
+    <meta property="og:locale" content={OG_LOCALE[locale]} />
+    {
+      translated &&
+        LOCALES.filter((other) => other !== locale).map((other) => (
+          <meta property="og:locale:alternate" content={OG_LOCALE[other]} />
+        ))
+    }
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
@@ -245,7 +270,7 @@ const articleSchema = article && {
       <Button
         id="lightbox-close"
         type="button"
-        aria-label="Close"
+        aria-label={t.meta.close}
         variant="overlay"
         size="icon-lg"
         class="absolute top-4 right-4"

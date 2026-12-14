@@ -2,26 +2,30 @@
 import Logo from "./Logo.astro";
 import SectionRule from "./SectionRule.astro";
 import { GITHUB, ISSUES, PRIVACY } from "../constants";
+import { localizePath, useLocale } from "../i18n";
+
+const { locale, t } = useLocale(Astro);
+const local = (path: string) => localizePath(locale, path);
 
 const links = [
-  { label: "Features", href: "/#features" },
-  { label: "Reviews", href: "/#reviews" },
-  { label: "Privacy", href: PRIVACY },
-  { label: "FAQ", href: "/#faq" },
-  { label: "GitHub", href: GITHUB },
-  { label: "Report a bug", href: ISSUES },
+  { label: t.footer.features, href: local("/#features") },
+  { label: t.footer.reviews, href: local("/#reviews") },
+  { label: t.footer.privacy, href: local(PRIVACY) },
+  { label: t.footer.faq, href: local("/#faq") },
+  { label: t.footer.github, href: GITHUB },
+  { label: t.footer.bug, href: ISSUES },
 ];
 ---
 
 <SectionRule />
 <footer class="mx-auto max-w-7xl px-5 py-12">
   <div class="flex flex-wrap items-center gap-x-8 gap-y-4">
-    <a href="/" class="flex items-center gap-2.5 font-semibold">
+    <a href={local("/")} class="flex items-center gap-2.5 font-semibold">
       <Logo class="size-5" />
       Dishylink
     </a>
 
-    <nav class="flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-2" aria-label="Footer">
+    <nav class="flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-2" aria-label={t.footer.label}>
       {
         links.map((link) => (
           <a
@@ -40,10 +44,6 @@ const links = [
   {/* Google only honours data-nosnippet on a div, span or section. Without it the search
       result for a page could show this notice in place of the page's own description. */}
   <div data-nosnippet>
-    <p class="mt-8 text-sm leading-relaxed text-ink-2">
-      Dishylink is an unofficial, independent project. It is not affiliated with, endorsed by, or
-      connected to SpaceX or Starlink, and Starlink is a trademark of Space Exploration
-      Technologies Corp.
-    </p>
+    <p class="mt-8 text-sm leading-relaxed text-ink-2">{t.footer.notice}</p>
   </div>
 </footer>

@@ -1,0 +1,21 @@
+---
+import PostPage from "../../../views/PostPage.astro";
+import { postPages, type Post } from "../../../data/blog";
+import { PREFIXED_LOCALES } from "../../../i18n/locales";
+
+export async function getStaticPaths() {
+  const pages = await Promise.all(
+    PREFIXED_LOCALES.map(async (lang) =>
+      (await postPages(lang)).map(({ params, props }) => ({ params: { ...params, lang }, props })),
+    ),
+  );
+  return pages.flat();
+}
+
+interface Props {
+  post: Post;
+  others: Post[];
+}
+---
+
+<PostPage {...Astro.props} />
