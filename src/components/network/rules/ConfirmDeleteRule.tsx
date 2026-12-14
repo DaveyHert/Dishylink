@@ -37,7 +37,7 @@ export function ConfirmDeleteRule({
           <DialogTitle className='text-[19px] leading-snug'>
             {name ? t("rules.deleteConfirmTitle", { name }) : t("rules.deleteConfirmTitleUnnamed")}
           </DialogTitle>
-          <DialogDescription className='text-[13.5px] leading-relaxed'>
+          <DialogDescription className='text-[13px]'>
             {t("rules.deleteConfirmBody")}
           </DialogDescription>
         </DialogHeader>
