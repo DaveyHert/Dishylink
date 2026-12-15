@@ -86,6 +86,11 @@ export default defineConfig(({ command }) => ({
       // real layout — none of which jsdom can do.
       {
         extends: true,
+        // The test renderer imports react-dom/client, which no source file in
+        // the run reaches first. Found mid-run, it makes Vite reload the page,
+        // and test files still loading then fail to import. Prepared up front,
+        // nothing is found mid-run.
+        optimizeDeps: { include: ["react-dom/client"] },
         test: {
           name: "browser",
           include: ["src/**/*.test.tsx", "extension/**/*.browser.test.ts"],
