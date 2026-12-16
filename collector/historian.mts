@@ -27,6 +27,7 @@ import { FileDescriptorSetSchema } from "@bufbuild/protobuf/wkt";
 import { grpcWebUnaryCall } from "../core/grpcWeb.ts";
 import { routerPresence, type RouterPresence } from "../core/routerPresence.ts";
 import type { DishStatusJson } from "../core/dishClient.ts";
+import { dialRouter } from "../core/routerDial.ts";
 import { createRouterOrigins } from "../core/routerEndpoint.ts";
 import { dishHandleUrlFrom } from "../core/dishEndpoint.ts";
 import { readDevRouterAddress } from "./devRouterAddress.mts";
@@ -215,6 +216,7 @@ const routerOrigins = createRouterOrigins(
       .map((entry) => entry!.address),
   ],
   () => readConfiguredRouterAddress(),
+  dialRouter,
 );
 
 /**
@@ -303,16 +305,12 @@ async function deviceCall(
 }
 
 /**
- * A device call to the router, tried against each address it may be reachable at.
+ * A device call to the router, at whichever of its addresses is listening.
  *
- * `timeoutMs` bounds the whole thing, not each attempt. That is the point: this
- * process derives outages from how long a call took to fail, so a fallback that
- * doubled the time a dead router takes to report dead would write down outages
- * twice as long as they were. Spending one budget across the attempts keeps the
- * recording identical to what a single call produced.
- *
- * How the budget is divided is `run`'s business (see core/routerEndpoint): an
- * address that stays silent must not spend what the next one needs.
+ * `timeoutMs` bounds the whole thing, finding the address included. That is the
+ * point: this process derives outages from how long a call took to fail, so a
+ * search that added to the time a dead router takes to report dead would write
+ * down outages longer than they were.
  */
 async function routerCall(
   fieldNumber: number,

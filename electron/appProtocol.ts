@@ -10,6 +10,7 @@ import { protocol, net } from "electron";
 import { readFile } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
 import { join, extname, normalize, sep } from "node:path";
+import { dialRouter } from "../core/routerDial";
 import { createRouterOrigins } from "../core/routerEndpoint";
 import { dishOriginFrom } from "../core/dishEndpoint";
 import { preferences } from "./preferences";
@@ -45,6 +46,7 @@ const routerOrigins = createRouterOrigins(
       .filter((entry) => entry && entry.family === "IPv6" && !entry.internal)
       .map((entry) => entry!.address),
   () => preferences().routerAddress,
+  dialRouter,
 );
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -156,10 +158,9 @@ async function proxy(
 
 /**
  * Forward to the router, which unlike the dish has an address another router can
- * take: try IPv4, then the IPv6 addresses derived from this host's own prefixes.
- *
- * Only a rejected fetch — nobody home — moves on to the next origin. An HTTP
- * error is the router answering, and is returned as-is.
+ * take: at IPv4 or one of the IPv6 addresses derived from this host's own
+ * prefixes, whichever is listening. An HTTP error is the router answering, and is
+ * returned as-is.
  */
 async function proxyRouter(request: Request, path: string): Promise<Response> {
   const init = await forwardable(request);
@@ -171,7 +172,7 @@ async function proxyRouter(request: Request, path: string): Promise<Response> {
       () => net.fetch(ROUTER_ORIGIN_OVERRIDE + path, init),
     );
   }
-  // run() may try more than one origin, so the one that answered is read back.
+  // run() picks the origin, so the one it went to is read back.
   let reachedUrl = path;
   return chargingLanBytes(
     () => reachedUrl,
