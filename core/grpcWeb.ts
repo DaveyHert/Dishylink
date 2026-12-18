@@ -13,6 +13,9 @@ export class GrpcWebError extends Error {
   constructor(
     public readonly grpcStatus: number,
     grpcMessage: string,
+    /** Set when the HTTP reply itself failed with no gRPC status: whatever
+     *  answered does not speak gRPC-web, so it is not a Starlink device. */
+    public readonly httpStatus?: number,
   ) {
     super(`grpc-web call failed (status ${grpcStatus}): ${grpcMessage}`);
     this.name = "GrpcWebError";
@@ -109,6 +112,7 @@ export async function grpcWebUnaryCall(
     throw new GrpcWebError(
       httpResponse.status === 401 || httpResponse.status === 403 ? 16 : 2,
       `HTTP ${httpResponse.status}`,
+      httpResponse.status,
     );
   }
 
