@@ -26,6 +26,7 @@
 
 import { ROUTER_LAN_ADDRESS } from "./dishClient";
 import { expandIpv6, normalizeIpAddress, originFor } from "./ipAddress";
+import { routerAddressForSubnet, SUBNET_PRESETS } from "./routerNetworks";
 
 export { expandIpv6 };
 
@@ -70,8 +71,42 @@ export function routerAddressesFrom(ownIps: readonly string[]): string[] {
   return [...seen];
 }
 
+/** A dotted quad as one number, or null when it is not one. */
+function ipv4ToNumber(address: string): number | null {
+  if (address.includes(":") || normalizeIpAddress(address) !== address) return null;
+  return address.split(".").reduce((value, octet) => value * 256 + Number(octet), 0);
+}
+
+/**
+ * The address a Starlink router has when this host's own IPv4 address, written
+ * with its prefix length ("10.3.8.207/16"), is in one of the subnets the official
+ * app offers. Null for any other address.
+ *
+ * The prefix length has to match as well. These ranges are common, and a 10.0.0.x
+ * network cut to /24 was not set up by a Starlink router.
+ */
+export function presetRouterAddress(ownCidr: string): string | null {
+  const [address, prefixLength] = ownCidr.split("/");
+  const own = ipv4ToNumber(address);
+  if (own === null) return null;
+  for (const subnet of SUBNET_PRESETS) {
+    if (subnet.split("/")[1] !== prefixLength) continue;
+    const router = routerAddressForSubnet(subnet);
+    const hostsInSubnet = 2 ** (32 - Number(prefixLength));
+    if (Math.floor(own / hostsInSubnet) === Math.floor(ipv4ToNumber(router)! / hostsInSubnet))
+      return router;
+  }
+  return null;
+}
+
 /**
  * Every origin worth trying, IPv4 first.
+ *
+ * A host inside another of Starlink's subnets starts with the router's address
+ * there, because on such a network nothing answers at the default one. A host
+ * that is also inside the default subnet starts with the default all the same:
+ * its other match is more likely a VPN's range that happens to look like one of
+ * Starlink's, and the first address dialled should not be somebody else's.
  *
  * The order is the guarantee against regression: on a setup where the router's
  * IPv4 address is its own, the first entry accepts and every request goes there.
@@ -88,9 +123,14 @@ export function routerOriginsFrom(
 ): string[] {
   const configured = configuredAddress ? normalizeIpAddress(configuredAddress) : null;
   if (configured) return [originFor(configured, ROUTER_PORT)];
+  const presets = ownIps.map(presetRouterAddress).filter((address) => address !== null);
   return [
-    ROUTER_IPV4_ORIGIN,
-    ...routerAddressesFrom(ownIps).map((address) => `http://[${address}]:${ROUTER_PORT}`),
+    ...new Set([
+      ...(presets.includes(ROUTER_LAN_ADDRESS) ? [ROUTER_IPV4_ORIGIN] : []),
+      ...presets.map((address) => originFor(address, ROUTER_PORT)),
+      ROUTER_IPV4_ORIGIN,
+      ...routerAddressesFrom(ownIps).map((address) => `http://[${address}]:${ROUTER_PORT}`),
+    ]),
   ];
 }
 
@@ -162,11 +202,16 @@ const UNREACHABLE_CODES = new Set([
  * Concurrent calls share one search. With a single address there is nothing to
  * choose, and nothing is dialled. `readConfiguredAddress` is read per call so a
  * changed setting applies to the next request; the historian runs for weeks.
+ *
+ * `dishListsRouter` says whether the dish currently vouches for a Starlink router.
+ * Without that, the gateway of a network that merely looks like one of Starlink's
+ * is somebody else's, and is neither dialled nor asked.
  */
 export function createRouterOrigins(
-  listOwnIps: () => readonly string[],
+  listHostIps: () => readonly string[],
   readConfiguredAddress: () => string | null,
   dial: RouterDial,
+  dishListsRouter: () => boolean = () => false,
 ) {
   let preferred: string | null = null;
   // When the remembered address last went from answering to timing out.
@@ -175,6 +220,15 @@ export function createRouterOrigins(
   // Addresses the router has answered from. Only these are given the benefit of
   // the doubt, so a struggling router is never asked twice in one call.
   const answeredFrom = new Set<string>();
+
+  // An address that has already answered stays in use while the dish is silent.
+  const listOwnIps = () =>
+    listHostIps().filter((ip) => {
+      const preset = presetRouterAddress(ip);
+      if (!preset || dishListsRouter()) return true;
+      const origin = originFor(preset, ROUTER_PORT);
+      return origin === preferred && answeredFrom.has(origin);
+    });
 
   /** Note what a failed call says about `origin`, and whether to look elsewhere now. */
   function failed(origin: string, error: unknown): boolean {

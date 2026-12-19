@@ -3,6 +3,7 @@ import { GrpcWebError } from "./grpcWeb";
 import {
   createRouterOrigins,
   expandIpv6,
+  presetRouterAddress,
   ROUTER_IPV4_ORIGIN,
   routerAddressesFrom,
   routerFailureKind,
@@ -117,6 +118,29 @@ describe("routerOriginsFrom", () => {
     expect(routerOriginsFrom([], "192.168.2")).toEqual([ROUTER_IPV4_ORIGIN]);
     expect(routerOriginsFrom([], "")).toEqual([ROUTER_IPV4_ORIGIN]);
     expect(routerOriginsFrom([], null)).toEqual([ROUTER_IPV4_ORIGIN]);
+  });
+});
+
+describe("presetRouterAddress", () => {
+  it.each([
+    ["10.3.8.207/16", "10.3.0.1"], // a Mini set to 10.3.0.1/16, 2026-12-12
+    ["10.0.200.4/16", "10.0.0.1"],
+    ["192.168.4.20/24", "192.168.4.1"],
+    ["192.168.1.53/24", "192.168.1.1"],
+  ])("finds the router for %s", (own, router) => {
+    expect(presetRouterAddress(own)).toBe(router);
+  });
+
+  it.each([
+    "10.0.0.5/24", // another vendor's 10.0.0.x
+    "10.75.1.2/16",
+    "10.4.0.9/16",
+    "192.168.5.20/24",
+    "10.3.8.207/32", // a VPN's address
+    "10.3.8.207", // prefix length unknown
+    "fd31:f2af:2ed9:10:1:2:3:4",
+  ])("finds none for %s", (own) => {
+    expect(presetRouterAddress(own)).toBeNull();
   });
 });
 
@@ -536,5 +560,133 @@ describe("createRouterOrigins", () => {
     );
     const outcome = await settle(origins.run(async () => "ok", 4_000));
     expect((outcome as Error & { code?: string }).code).toBe("ECONNREFUSED");
+  });
+
+  describe("inside one of Starlink's other subnets", () => {
+    const MINI_ORIGIN = "http://10.3.0.1:9001";
+    const onMini = () => ["10.3.8.207/16", GLOBAL];
+
+    it("dials the router there first while the dish lists one", async () => {
+      const { dial, dialled } = network({
+        [MINI_ORIGIN]: "accepts",
+        [ROUTER_IPV4_ORIGIN]: "accepts",
+      });
+      const origins = createRouterOrigins(
+        onMini,
+        () => null,
+        dial,
+        () => true,
+      );
+      expect(await settle(origins.run(request(1, []), 4_000))).toBe(MINI_ORIGIN);
+      expect(dialled).toEqual([MINI_ORIGIN]);
+    });
+
+    it.each([
+      ["before", ["192.168.1.53/24", "10.0.5.9/16"]],
+      ["after", ["10.0.5.9/16", "192.168.1.53/24"]],
+    ])(
+      "starts at the default when the host is also inside it, listed %s a VPN's",
+      async (_order, ips) => {
+        const VPN_ORIGIN = "http://10.0.0.1:9001";
+        const { dial, dialled } = network({
+          [ROUTER_IPV4_ORIGIN]: "accepts",
+          [VPN_ORIGIN]: "accepts",
+        });
+        const origins = createRouterOrigins(
+          () => ips,
+          () => null,
+          dial,
+          () => true,
+        );
+        expect(await settle(origins.run(request(1, []), 4_000))).toBe(ROUTER_IPV4_ORIGIN);
+        expect(dialled).toEqual([ROUTER_IPV4_ORIGIN]);
+      },
+    );
+
+    it("neither dials nor asks that address when the dish lists no router", async () => {
+      const { dial, dialled } = network({ [MINI_ORIGIN]: "accepts" });
+      const asked: [string, number][] = [];
+      const origins = createRouterOrigins(
+        onMini,
+        () => null,
+        dial,
+        () => false,
+      );
+      await settle(origins.run(request(1, asked), 4_000));
+      expect(dialled).toEqual([ROUTER_IPV4_ORIGIN, IPV6_GLOBAL]);
+      expect(asked).toEqual([]);
+    });
+
+    it("keeps an address that has answered while the dish is silent, until it fails", async () => {
+      let listed = true;
+      const { dial, dialled } = network({
+        [MINI_ORIGIN]: "accepts",
+        [ROUTER_IPV4_ORIGIN]: "refuses",
+        [IPV6_GLOBAL]: "refuses",
+      });
+      const origins = createRouterOrigins(
+        onMini,
+        () => null,
+        dial,
+        () => listed,
+      );
+      await settle(origins.run(request(1, []), 4_000));
+      listed = false;
+      expect(await settle(origins.run(request(1, []), 4_000))).toBe(MINI_ORIGIN);
+      expect(dialled).toEqual([MINI_ORIGIN]);
+
+      const refused = new Error("net::ERR_CONNECTION_REFUSED");
+      await settle(origins.run(() => Promise.reject(refused), 4_000));
+      dialled.length = 0;
+      await settle(origins.run(request(1, []), 4_000));
+      expect(dialled).toEqual([ROUTER_IPV4_ORIGIN, IPV6_GLOBAL]);
+    });
+
+    it("drops an address that only accepted a connection once the dish lists no router", async () => {
+      let listed = true;
+      const { dial, dialled } = network({ [MINI_ORIGIN]: "accepts" });
+      const origins = createRouterOrigins(
+        onMini,
+        () => null,
+        dial,
+        () => listed,
+      );
+      await settle(origins.run(request(null, []), 4_000), 5_000);
+      expect(origins.current).toBe(MINI_ORIGIN);
+      listed = false;
+      dialled.length = 0;
+      const asked: [string, number][] = [];
+      await settle(origins.run(request(1, asked), 4_000));
+      expect(dialled).toEqual([ROUTER_IPV4_ORIGIN, IPV6_GLOBAL]);
+      expect(asked).toEqual([]);
+    });
+
+    it("asks a configured address and nothing else", async () => {
+      const { dial, dialled } = network({ [MINI_ORIGIN]: "accepts" });
+      const asked: [string, number][] = [];
+      const origins = createRouterOrigins(
+        onMini,
+        () => "192.168.2.1",
+        dial,
+        () => true,
+      );
+      await settle(origins.run(request(1, asked), 4_000));
+      expect(dialled).toEqual([]);
+      expect(asked).toEqual([["http://192.168.2.1:9001", 4_000]]);
+    });
+
+    it("asks the default address without dialling when that is the subnet", async () => {
+      const { dial, dialled } = network({});
+      const asked: [string, number][] = [];
+      const origins = createRouterOrigins(
+        () => ["192.168.1.53/24"],
+        () => null,
+        dial,
+        () => true,
+      );
+      await settle(origins.run(request(1, asked), 4_000));
+      expect(dialled).toEqual([]);
+      expect(asked).toEqual([[ROUTER_IPV4_ORIGIN, 4_000]]);
+    });
   });
 });

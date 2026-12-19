@@ -199,7 +199,9 @@ two recorders double the router's 200 ms client poll.
 Optional, in `compose.yaml`:
 
 - `HOST_LAN_IP` / `HOST_MAC` — the host's LAN address, so "This device" and
-  pause-self-protect still work through Docker Desktop's port publish.
+  pause-self-protect still work through Docker Desktop's port publish. Given
+  with its prefix length (`10.3.8.207/16`), the address also lets Dishylink
+  find a router the Starlink app has moved off 192.168.1.1.
 
 Cloud session writes stay localhost-only. Opening the dashboard via the host's
 LAN IP from a phone still shows live data and history.

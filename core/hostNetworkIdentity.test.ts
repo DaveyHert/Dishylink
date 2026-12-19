@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { identityFromEnv, resolveHostIdentity } from "./hostNetworkIdentity";
+import {
+  identityFromEnv,
+  resolveHostIdentity,
+  routerSearchAddressesFromEnv,
+} from "./hostNetworkIdentity";
+import { presetRouterAddress } from "./routerEndpoint";
 
 describe("identityFromEnv", () => {
   it("returns null when neither variable is set", () => {
@@ -28,6 +33,32 @@ describe("identityFromEnv", () => {
       ipAddresses: [],
       macAddresses: ["aa:bb:cc:dd:ee:ff"],
     });
+  });
+});
+
+describe("an address given with its prefix length", () => {
+  const env = { HOST_LAN_IP: "10.3.8.207/16, ::ffff:192.168.1.45/24, fd31:f2af:2ed9:10::5/64" };
+
+  it("is matched against the roster bare", () => {
+    expect(identityFromEnv(env)?.ipAddresses).toEqual([
+      "10.3.8.207",
+      "192.168.1.45",
+      "fd31:f2af:2ed9:10::5",
+    ]);
+  });
+
+  it("keeps the prefix length of an IPv4 address for the router search", () => {
+    expect(routerSearchAddressesFromEnv(env)).toEqual([
+      "10.3.8.207/16",
+      "192.168.1.45/24",
+      "fd31:f2af:2ed9:10::5",
+    ]);
+    expect(presetRouterAddress(routerSearchAddressesFromEnv(env)[0])).toBe("10.3.0.1");
+  });
+
+  it("finds no router subnet without one, or with a malformed one", () => {
+    for (const address of routerSearchAddressesFromEnv({ HOST_LAN_IP: "10.3.8.207, 10.3.8.207/x" }))
+      expect(presetRouterAddress(address)).toBeNull();
   });
 });
 

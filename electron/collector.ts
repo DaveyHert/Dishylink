@@ -24,6 +24,12 @@ let subscribeToAlerts: ((listener: AlertListener) => () => void) | null = null;
 let subscribeToThroughput: ((listener: ThroughputListener) => () => void) | null = null;
 let enableLiveThroughput: ((enabled: boolean) => void) | null = null;
 let chargeLanBytes: ((bytes: { receivedBytes: number; sentBytes: number }) => void) | null = null;
+let routerListedByDish: (() => boolean) | null = null;
+
+/** Whether the dish currently lists a router. False until the recorder has heard. */
+export function isRouterListedByDish(): boolean {
+  return routerListedByDish?.() ?? false;
+}
 
 export function recordProxiedLanBytes(bytes: { receivedBytes: number; sentBytes: number }): void {
   chargeLanBytes?.(bytes);
@@ -55,6 +61,7 @@ export async function startCollector(rendererRoot: string): Promise<void> {
   subscribeToAlerts = historian.onAlertTransitions;
   subscribeToThroughput = historian.onThroughput;
   enableLiveThroughput = historian.setLiveThroughputEnabled;
+  routerListedByDish = historian.isRouterListedByDish;
   // Last: the first poll can reach a rule that owes a pause, and the pauser above
   // is what sends it.
   historian.start();

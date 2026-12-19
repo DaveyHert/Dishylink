@@ -27,7 +27,9 @@ services:
       # VM's NICs). Without it the recorder cannot find its own row, and its
       # polling of the dish and router is counted as that device's data.
       # The address below is an example: put this machine's own in, or leave both
-      # commented — a wrong one blames a device that is not yours.
+      # commented — a wrong one blames a device that is not yours. Written with
+      # its prefix length (10.3.8.207/16), it also lets Dishylink find a router
+      # moved off 192.168.1.1 to another of the subnets the Starlink app offers.
       # HOST_LAN_IP: 192.168.1.45
       # HOST_MAC: aa:bb:cc:dd:ee:ff
     restart: unless-stopped

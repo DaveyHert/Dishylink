@@ -16,9 +16,10 @@ import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "n
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { networkInterfaces } from "node:os";
 import {
-  identityFromEnv,
   resolveHostIdentity,
+  routerSearchAddressesFromEnv,
   type HostNetworkIdentity,
+  ownAddresses,
 } from "../core/hostNetworkIdentity.ts";
 import { clientIsHost } from "../core/routerClientUpdate.ts";
 import { join, resolve } from "node:path";
@@ -208,16 +209,20 @@ const ROUTER_PATH = "/SpaceX.API.Device.Device/Handle";
  *  process at a stand-in, and for the probe scripts under scripts/. */
 const ROUTER_URL_OVERRIDE = process.env.ROUTER_URL ?? null;
 
+/** What the dish last said about its router; null while the dish is not answering. */
+let latestRouterPresence: RouterPresence | null = null;
+
+/** Whether the dish lists a router that should answer on the LAN. Exported for the
+ *  host that forwards the window's own router calls. */
+export function isRouterListedByDish(): boolean {
+  return latestRouterPresence === "present";
+}
+
 const routerOrigins = createRouterOrigins(
-  () => [
-    ...(identityFromEnv()?.ipAddresses ?? []),
-    ...Object.values(networkInterfaces())
-      .flat()
-      .filter((entry) => entry && entry.family === "IPv6" && !entry.internal)
-      .map((entry) => entry!.address),
-  ],
+  () => [...routerSearchAddressesFromEnv(), ...ownAddresses()],
   () => readConfiguredRouterAddress(),
   dialRouter,
+  isRouterListedByDish,
 );
 
 /**
@@ -306,8 +311,6 @@ async function deviceCall(
 }
 
 const routerBackoff = new RouterBackoff();
-/** What the dish last said about its router; null while the dish is not answering. */
-let latestRouterPresence: RouterPresence | null = null;
 
 /**
  * A device call to the router, at whichever of its addresses is listening.
