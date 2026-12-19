@@ -26,6 +26,7 @@ import {
 } from "./allowanceTerms";
 import { MeasureFields, SwitchRow } from "./ruleFormBlocks";
 import { useScheduleDraft } from "./scheduleTerms";
+import { ConfirmDeleteRule } from "./ConfirmDeleteRule";
 
 /** What a limit covering several devices is called, built from the devices it
  *  covers since there is no name to type. */
@@ -67,6 +68,7 @@ export function MeterForm({
   const groups = useDeviceGroups();
   const billingDay = billingDayOf(usage?.content?.billingCyclesAnnotated);
   const [pending, setPending] = useState<"save" | "delete" | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const busy = pending !== null;
   // Until the groups have been read, this device's membership is unknown. Saving
   // against that guess would write a device rule over a group's terms, which the
@@ -280,18 +282,7 @@ export function MeterForm({
                 size='sm'
                 className='cursor-pointer text-destructive hover:text-destructive'
                 disabled={busy}
-                onClick={() =>
-                  void apply("delete", async () => {
-                    // The card is showing the group's limit, so removing it takes
-                    // the group rather than leaving the other members metered by
-                    // something the user just deleted.
-                    if (heldBy) {
-                      await groups.remove(heldBy.groupId);
-                      await reload();
-                    } else await remove();
-                    onOpenChange(false);
-                  })
-                }
+                onClick={() => setConfirmingDelete(true)}
               >
                 {pending === "delete" ? (
                   <SpinLoader variant='segment' size={14} label={t("rules.deleting")} />
@@ -328,6 +319,23 @@ export function MeterForm({
           </Button>
         </div>
       </DialogFooter>
+      <ConfirmDeleteRule
+        open={confirmingDelete}
+        name={heldBy?.name ?? deviceName}
+        onOpenChange={setConfirmingDelete}
+        onConfirm={() =>
+          void apply("delete", async () => {
+            // The card is showing the group's limit, so removing it takes
+            // the group rather than leaving the other members metered by
+            // something the user just deleted.
+            if (heldBy) {
+              await groups.remove(heldBy.groupId);
+              await reload();
+            } else await remove();
+            onOpenChange(false);
+          })
+        }
+      />
     </>
   );
 }

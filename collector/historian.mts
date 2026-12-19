@@ -28,6 +28,7 @@ import { FileDescriptorSetSchema } from "@bufbuild/protobuf/wkt";
 import { grpcWebUnaryCall } from "../core/grpcWeb.ts";
 import { routerPresence, type RouterPresence } from "../core/routerPresence.ts";
 import type { DishStatusJson } from "../core/dishClient.ts";
+import { dialRouter } from "../core/routerDial.ts";
 import { createRouterOrigins } from "../core/routerEndpoint.ts";
 import { dishHandleUrlFrom } from "../core/dishEndpoint.ts";
 import { readDevRouterAddress } from "./devRouterAddress.mts";
@@ -218,6 +219,7 @@ export function isRouterListedByDish(): boolean {
 const routerOrigins = createRouterOrigins(
   () => [...(identityFromEnv()?.ipAddresses ?? []), ...ownAddresses()],
   () => readConfiguredRouterAddress(),
+  dialRouter,
   isRouterListedByDish,
 );
 
@@ -307,31 +309,22 @@ async function deviceCall(
 }
 
 /**
- * A device call to the router, tried against each address it may be reachable at.
+ * A device call to the router, at whichever of its addresses is listening.
  *
- * `timeoutMs` bounds the whole thing, not each attempt. That is the point: this
- * process derives outages from how long a call took to fail, so a fallback that
- * doubled the time a dead router takes to report dead would write down outages
- * twice as long as they were. Spending one budget across the attempts keeps the
- * recording identical to what a single call produced.
- *
- * It also decides, correctly, when the fallback is worth trying at all. An
- * address taken by another router refuses instantly, leaving nearly the whole
- * budget for the IPv6 attempt that will succeed. A genuinely absent router
- * consumes the budget going silent, and no second address would have answered
- * anyway.
+ * `timeoutMs` bounds the whole thing, finding the address included. That is the
+ * point: this process derives outages from how long a call took to fail, so a
+ * search that added to the time a dead router takes to report dead would write
+ * down outages longer than they were.
  */
 async function routerCall(
   fieldNumber: number,
   timeoutMs = REQUEST_TIMEOUT_MS,
 ): Promise<Record<string, unknown>> {
   if (ROUTER_URL_OVERRIDE) return deviceCall(ROUTER_URL_OVERRIDE, fieldNumber, timeoutMs);
-  const deadline = Date.now() + timeoutMs;
-  return routerOrigins.run((origin) => {
-    const remaining = deadline - Date.now();
-    if (remaining <= 0) throw new Error("router call budget spent");
-    return deviceCall(origin + ROUTER_PATH, fieldNumber, remaining);
-  });
+  return routerOrigins.run(
+    (origin, attemptMs) => deviceCall(origin + ROUTER_PATH, fieldNumber, attemptMs),
+    timeoutMs,
+  );
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

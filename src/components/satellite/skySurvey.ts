@@ -4,6 +4,7 @@
 // and the full sky view — because they read the same grid the same way and must
 // not drift into two answers about which cell is obstructed or which kit this is.
 
+import { useMemo } from "react";
 import type { DishObstructionMapJson, DishStatusJson } from "@core/dishClient";
 import { dishModelFor } from "../../lib/dishMesh";
 import { unpackCells, type ObstructionSnapshot } from "../../lib/obstructionSnapshots";
@@ -14,9 +15,9 @@ import type { SkySurvey } from "./skyGeometry";
 const KIND_CODE = { unmapped: 0, clear: 1, partial: 2, obstructed: 3 } as const;
 
 /** The live grid, flattened to the one byte per cell the scene wants. */
-export function liveSurvey(
+function liveSurvey(
   map: DishObstructionMapJson | null,
-  status: DishStatusJson | null,
+  pointing: Pick<SkySurvey, "dishModel" | "boresightAzimuthDeg" | "boresightElevationDeg">,
 ): SkySurvey | null {
   const gridSize = map?.numRows ?? 0;
   if (!map?.snr || !gridSize || map.numCols !== gridSize) return null;
@@ -27,16 +28,33 @@ export function liveSurvey(
       kinds[row * gridSize + col] = KIND_CODE[kindAt(row, col)];
     }
   }
-  const dishModel = dishModelFor(status);
   return {
     gridSize,
     maxThetaDeg: map.maxThetaDeg ?? 80,
     kinds,
-    boresightAzimuthDeg: status?.boresightAzimuthDeg ?? 0,
-    boresightElevationDeg: status?.boresightElevationDeg ?? 90,
-    dishModel,
-    mapReferenceFrame: resolveObstructionFrame(map.mapReferenceFrame, dishModel),
+    ...pointing,
+    mapReferenceFrame: resolveObstructionFrame(map.mapReferenceFrame, pointing.dishModel),
   };
+}
+
+/**
+ * The live survey, rebuilt when the sky or the dish's pointing changes.
+ *
+ * Keyed on the readings it draws from rather than on `status`, which is a new object
+ * every second: rebuilding on that re-walked the whole grid and re-uploaded the dome
+ * and the dish to the GPU once a second to draw the same picture.
+ */
+export function useLiveSurvey(
+  map: DishObstructionMapJson | null,
+  status: DishStatusJson | null,
+): SkySurvey | null {
+  const dishModel = dishModelFor(status);
+  const boresightAzimuthDeg = status?.boresightAzimuthDeg ?? 0;
+  const boresightElevationDeg = status?.boresightElevationDeg ?? 90;
+  return useMemo(
+    () => liveSurvey(map, { dishModel, boresightAzimuthDeg, boresightElevationDeg }),
+    [map, dishModel, boresightAzimuthDeg, boresightElevationDeg],
+  );
 }
 
 /** A stored snapshot, which already holds bucketed kinds rather than fractions. */

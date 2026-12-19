@@ -60,6 +60,15 @@ vi.stubGlobal("fetch", async (url: string) => {
   throw new TypeError("connection refused");
 });
 
+// Connections count as contact too: an address that must be left alone is not dialled.
+vi.mock("../core/routerDial.ts", () => ({
+  dialRouter: async (origin: string) => {
+    const { hostname } = new URL(origin);
+    asked.add(hostname);
+    if (!routerUp || hostname !== "10.3.0.1") throw new Error("connection refused");
+  },
+}));
+
 process.env.HISTORIAN_DATA_DIR = mkdtempSync(join(tmpdir(), "historian-router-subnet-"));
 process.env.HISTORIAN_EMBED = "1";
 

@@ -123,6 +123,14 @@ function surveyPalette(canvas: HTMLCanvasElement) {
   };
 }
 
+/**
+ * Frames a second while nothing but the slow auto-rotation is moving. At one turn
+ * every two minutes each of these steps is under a pixel, on the card and the full
+ * view alike; drawing at the display's own rate — 120 on current Macs — only kept
+ * the GPU awake. A hand on the view gets every frame the display offers.
+ */
+const DRIFT_FPS = { card: 20, full: 30 };
+
 export interface SatelliteMesh {
   positions: Float32Array;
   normals: Float32Array;
@@ -165,6 +173,7 @@ export function createSkyScene(
   const gl = context;
   const instancing = gl.getExtension("ANGLE_instanced_arrays");
 
+  const programs = createPrograms(gl);
   const {
     dot: dotProgram,
     star: starProgram,
@@ -172,10 +181,12 @@ export function createSkyScene(
     sat: satProgram,
     beam: beamProgram,
     trail: trailProgram,
-  } = createPrograms(gl);
+  } = programs;
 
+  const buffers: WebGLBuffer[] = [];
   const buffer = (data: Float32Array, usage: number = gl.STATIC_DRAW) => {
     const b = gl.createBuffer()!;
+    buffers.push(b);
     gl.bindBuffer(gl.ARRAY_BUFFER, b);
     gl.bufferData(gl.ARRAY_BUFFER, data, usage);
     return b;
@@ -599,6 +610,41 @@ export function createSkyScene(
     gl.disable(gl.BLEND);
   }
 
+  let frameHandle = 0;
+  let waitHandle = 0;
+  let visible = true;
+  let disposed = false;
+  let previous = performance.now();
+
+  /** Draw on the next frame, cutting short any wait between drifting ones. */
+  function drawSoon() {
+    window.clearTimeout(waitHandle);
+    waitHandle = 0;
+    if (frameHandle === 0 && visible && !disposed) frameHandle = requestAnimationFrame(frame);
+  }
+
+  /** Book the next frame at the rate this one's motion deserves. A timer between
+   *  drifting frames rather than a skipped one: an animation frame that draws nothing
+   *  still has the browser produce it. */
+  function scheduleNext(now: number) {
+    const motion = camera.motion(now);
+    // Satellites cross the sky whether or not the camera is turning.
+    if (motion === "handled") drawSoon();
+    else if (motion === "drifting" || sampleSatellites) {
+      const fps = satellites ? DRIFT_FPS.full : DRIFT_FPS.card;
+      // Short of the period by half a 60 Hz frame, so waiting for the display does
+      // not push every draw one refresh late.
+      waitHandle = window.setTimeout(drawSoon, 1_000 / fps - 8);
+    }
+  }
+
+  // Scrolled out of sight, the card is not worth a frame.
+  const visibility = new IntersectionObserver((entries) => {
+    visible = entries[entries.length - 1].isIntersecting;
+    if (visible) drawSoon();
+  });
+  visibility.observe(canvas);
+
   // The camera owns orbit, zoom and inertia; resolving a tap into a satellite
   // needs this frame's sky and matrix, which live here, so it reports the tap
   // and we answer it.
@@ -612,6 +658,7 @@ export function createSkyScene(
           if (onPick) onPick(pickAt(clientX, clientY));
         }
       : undefined,
+    onHandled: () => drawSoon(),
   });
 
   // ── knob ───────────────────────────────────────────────────────────────────
@@ -626,6 +673,7 @@ export function createSkyScene(
     const dpr = Math.min(devicePixelRatio, 2);
     canvas.width = canvas.clientWidth * dpr;
     canvas.height = canvas.clientHeight * dpr;
+    drawSoon();
   };
   addEventListener("resize", resize);
   resize();
@@ -678,10 +726,11 @@ export function createSkyScene(
     for (const loc of locs) instancing.vertexAttribDivisorANGLE(loc, 0);
   }
 
-  let frameHandle = 0;
-  let previous = performance.now();
   function frame(now: number) {
-    const dt = Math.min(0.05, (now - previous) / 1000);
+    frameHandle = 0;
+    // Capped so a return from the background resumes the turn rather than jumping it,
+    // and above the longest wait between drifting frames so those keep true time.
+    const dt = Math.min(0.1, (now - previous) / 1000);
     previous = now;
     refreshSatellites();
 
@@ -749,9 +798,9 @@ export function createSkyScene(
     gl.vertexAttribPointer(aData, 4, gl.FLOAT, false, 16, 0);
     if (domeVisible) gl.drawArrays(gl.POINTS, 0, domeData.length / 4);
 
-    frameHandle = requestAnimationFrame(frame);
+    if (visible) scheduleNext(now);
   }
-  frameHandle = requestAnimationFrame(frame);
+  drawSoon();
 
   return {
     setSurvey(next) {
@@ -764,22 +813,24 @@ export function createSkyScene(
       gl.bufferData(gl.ARRAY_BUFFER, domeData, gl.DYNAMIC_DRAW);
       gl.bindBuffer(gl.ARRAY_BUFFER, dishBuffer);
       gl.bufferData(gl.ARRAY_BUFFER, dishData, gl.DYNAMIC_DRAW);
+      drawSoon();
     },
     setTrimUnmapped(trim) {
       if (trim === trimUnmapped) return;
       trimUnmapped = trim;
-      // The dome buffer is rebuilt on every status poll anyway, so re-cutting it
-      // here costs no more than the frame that was already coming.
       domeData = buildDomePoints(survey, trimUnmapped);
       gl.bindBuffer(gl.ARRAY_BUFFER, domeBuffer);
       gl.bufferData(gl.ARRAY_BUFFER, domeData, gl.DYNAMIC_DRAW);
+      drawSoon();
     },
     setSampler(sample) {
       sampleSatellites = sample;
+      drawSoon();
     },
     setServing(sky) {
       servingName = sky?.name ?? null;
       if (!sky) beamTarget = null;
+      drawSoon();
     },
     setTrackers(next) {
       // A dropped tracker gets one last null — the same signal the draw loop
@@ -793,6 +844,7 @@ export function createSkyScene(
         if (!next.some((tracker) => tracker.name === previous.name)) previous.report(null);
       }
       trackers = next;
+      drawSoon();
     },
     getSatellite(name) {
       return frameSky.find((s) => s.name === name) ?? null;
@@ -801,6 +853,7 @@ export function createSkyScene(
       onPick = pick;
     },
     toggleRotation() {
+      drawSoon();
       return camera.toggleRotation();
     },
     isRotating() {
@@ -808,6 +861,7 @@ export function createSkyScene(
     },
     toggleDome() {
       domeVisible = !domeVisible;
+      drawSoon();
       return domeVisible;
     },
     isDomeVisible() {
@@ -815,11 +869,20 @@ export function createSkyScene(
     },
     resetView() {
       camera.resetView();
+      drawSoon();
     },
     dispose() {
+      disposed = true;
       cancelAnimationFrame(frameHandle);
+      window.clearTimeout(waitHandle);
+      visibility.disconnect();
       camera.dispose();
       removeEventListener("resize", resize);
+      // Freed by name rather than left to the collector, which sees a few hundred
+      // bytes of handles and not the GPU memory behind them. The context itself
+      // stays: a canvas only ever has one, and a rebuilt scene reuses it.
+      for (const held of buffers) gl.deleteBuffer(held);
+      for (const held of Object.values(programs)) gl.deleteProgram(held);
     },
   };
 }
