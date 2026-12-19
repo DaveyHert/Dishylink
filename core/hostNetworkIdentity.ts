@@ -45,6 +45,10 @@ function splitCsv(value: string | undefined): string[] {
     .filter(Boolean);
 }
 
+function hostLanIpsFromEnv(env: NodeJS.Dict<string>): string[] {
+  return splitCsv(env.HOST_LAN_IP).map((ip) => ip.replace(/^::ffff:/i, "").toLowerCase());
+}
+
 /**
  * Host identity injected from outside this process — used when the Node
  * process's own NICs are not the machine on the Starlink LAN (Docker Desktop
@@ -53,12 +57,23 @@ function splitCsv(value: string | undefined): string[] {
 export function identityFromEnv(
   env: NodeJS.Dict<string> = process.env,
 ): HostNetworkIdentity | null {
-  const ipAddresses = [
-    ...new Set(splitCsv(env.HOST_LAN_IP).map((ip) => ip.replace(/^::ffff:/i, "").toLowerCase())),
-  ];
+  // An address may carry a prefix length for the router search; matching this
+  // host in the router's roster compares bare addresses.
+  const ipAddresses = [...new Set(hostLanIpsFromEnv(env).map((ip) => ip.split("/")[0]))];
   const macAddresses = [...new Set(splitCsv(env.HOST_MAC).map((mac) => mac.toLowerCase()))];
   if (ipAddresses.length === 0 && macAddresses.length === 0) return null;
   return { ipAddresses, macAddresses };
+}
+
+/**
+ * `HOST_LAN_IP` in the form core/routerEndpoint reads, as `ownAddresses` gives
+ * this process's own. Written with its prefix length ("10.3.8.207/16"), an IPv4
+ * address lets a container find a router moved to another of Starlink's subnets.
+ */
+export function routerSearchAddressesFromEnv(env: NodeJS.Dict<string> = process.env): string[] {
+  return [
+    ...new Set(hostLanIpsFromEnv(env).map((ip) => (ip.includes(":") ? ip.split("/")[0] : ip))),
+  ];
 }
 
 /** Env identity if set, otherwise this process's own interfaces. */

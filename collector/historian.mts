@@ -16,8 +16,8 @@ import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "n
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { networkInterfaces } from "node:os";
 import {
-  identityFromEnv,
   resolveHostIdentity,
+  routerSearchAddressesFromEnv,
   type HostNetworkIdentity,
   ownAddresses,
 } from "../core/hostNetworkIdentity.ts";
@@ -219,7 +219,7 @@ export function isRouterListedByDish(): boolean {
 }
 
 const routerOrigins = createRouterOrigins(
-  () => [...(identityFromEnv()?.ipAddresses ?? []), ...ownAddresses()],
+  () => [...routerSearchAddressesFromEnv(), ...ownAddresses()],
   () => readConfiguredRouterAddress(),
   dialRouter,
   isRouterListedByDish,

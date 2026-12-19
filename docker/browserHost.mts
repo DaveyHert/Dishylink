@@ -22,7 +22,11 @@ import { createRouterOrigins } from "../core/routerEndpoint.ts";
 import { DISH_LAN_ADDRESS, ROUTER_LAN_ADDRESS } from "../core/dishClient.ts";
 import { dishOriginFrom } from "../core/dishEndpoint.ts";
 import { normalizeIpAddress } from "../core/ipAddress.ts";
-import { identityFromEnv, ownAddresses } from "../core/hostNetworkIdentity.ts";
+import {
+  identityFromEnv,
+  ownAddresses,
+  routerSearchAddressesFromEnv,
+} from "../core/hostNetworkIdentity.ts";
 import type { RouterClientUpdate } from "../core/routerClientUpdate.ts";
 import { CollectorBusyError } from "../collector/collectorLock.mts";
 import { isLocalOrigin } from "../collector/localOrigin.mts";
@@ -181,7 +185,7 @@ function serveStatic(urlPath: string, response: ServerResponse): void {
 }
 
 const routerOrigins = createRouterOrigins(
-  () => [...(identityFromEnv()?.ipAddresses ?? []), ...ownAddresses()],
+  () => [...routerSearchAddressesFromEnv(), ...ownAddresses()],
   () => readRouterAddress(),
   dialRouter,
   () => isRouterListedByDish(),
