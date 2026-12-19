@@ -43,12 +43,15 @@ function requestedField(body: Uint8Array): number {
 let routerUp = true;
 let routerRole = "CONTROLLER";
 let routerAsks = 0;
+/** Sent in place of every router reply while set. */
+let routerRepliesWith: (() => Response) | null = null;
 
 vi.stubGlobal("fetch", async (url: string, init: { body: Uint8Array }) => {
   const field = requestedField(init.body);
   if (url === ROUTER_URL) {
     routerAsks++;
     if (!routerUp) throw new TypeError("connection refused");
+    if (routerRepliesWith) return routerRepliesWith();
     if (field !== GET_CLIENTS_FIELD) return reply({ wifiGetStatus: {} });
     return reply({
       wifiGetClients: {
@@ -125,5 +128,17 @@ describe("a router that stops answering", () => {
     await vi.advanceTimersByTimeAsync(10_000);
     expect(await asksOver(MINUTE_MS)).toBeGreaterThan(290);
     expect(newestDeviceMinuteMs()).toBeGreaterThan(Date.now() - 3 * MINUTE_MS);
+  });
+
+  it("is not silent while it answers with gRPC errors", async () => {
+    routerRepliesWith = () => new Response("", { headers: { "grpc-status": "7" } });
+    await vi.advanceTimersByTimeAsync(MINUTE_MS);
+    expect(await asksOver(MINUTE_MS)).toBeGreaterThan(290);
+  });
+
+  it("counts as silent when what replies is another device's web page", async () => {
+    routerRepliesWith = () => new Response("<!DOCTYPE html><html></html>");
+    await vi.advanceTimersByTimeAsync(MINUTE_MS);
+    expect(await asksOver(5 * MINUTE_MS)).toBeLessThanOrEqual(60);
   });
 });
