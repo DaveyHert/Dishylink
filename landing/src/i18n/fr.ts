@@ -422,7 +422,7 @@ export const fr: Dictionary = {
   privacy: {
     title: "Politique de confidentialité — Dishylink",
     description:
-      "Ce que l'application Dishylink fait de vos données : tout ce qu'elle mesure reste sur votre machine, et la connexion d'un compte Starlink est facultative.",
+      "Ce que l'application Dishylink fait de vos données : tout ce qu'elle mesure reste sur votre machine, et la connexion d'un compte Starlink est facultative.",
   },
 
   changelog: {
