@@ -14,7 +14,10 @@
 import {
   appendJsonLines,
   ensureParentDirectory,
+  newestMinute,
+  oldestMinute,
   readJsonLines,
+  readMinuteRange,
   writeJsonLinesAtomically,
 } from "./jsonLinesFile.mts";
 import {
@@ -47,9 +50,7 @@ export class LatencyStore {
     this.monthlyPath = filePath.replace(/\.ndjson$/, "") + "-monthly.ndjson";
     ensureParentDirectory(filePath);
     this.compact();
-    for (const bucket of this.readAll()) {
-      if (bucket.minute > this.maxWrittenMinute) this.maxWrittenMinute = bucket.minute;
-    }
+    this.maxWrittenMinute = newestMinute(filePath);
   }
 
   /**
@@ -58,8 +59,11 @@ export class LatencyStore {
    * erasing it. Idempotent: a month already archived is not written twice.
    */
   compact(): number {
-    const all = this.readAll();
     const cutoffSec = latencyYearStartSec(new Date());
+    // Nothing has expired on all but one day a year, and the oldest row says so.
+    const oldest = oldestMinute(this.filePath);
+    if (oldest !== null && oldest >= cutoffSec) return 0;
+    const all = this.readAll();
     const kept = all.filter((bucket) => bucket.minute >= cutoffSec);
     const expired = all.filter((bucket) => bucket.minute < cutoffSec);
     if (expired.length === 0) return 0;
@@ -102,6 +106,6 @@ export class LatencyStore {
 
   /** Persisted buckets whose minute falls in [startSec, endSec). */
   readRange(startSec: number, endSec: number): LatencyMinuteBucket[] {
-    return this.readAll().filter((bucket) => bucket.minute >= startSec && bucket.minute < endSec);
+    return readMinuteRange<LatencyMinuteBucket>(this.filePath, startSec, endSec);
   }
 }

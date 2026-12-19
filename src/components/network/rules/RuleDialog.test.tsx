@@ -210,6 +210,10 @@ describe("RuleDialog", () => {
     render(<Harness rule={deviceRule()} />);
 
     await page.getByRole("button", { name: "Delete rule" }).click();
+    // Asked first: nothing is deleted until the confirmation's own button.
+    await expect.element(page.getByText("This can’t be undone.", { exact: false })).toBeVisible();
+    expect(deviceRulesRemoved).toEqual([]);
+    await page.getByRole("button", { name: "Delete rule" }).last().click();
 
     await expect.poll(() => deviceRulesRemoved).toEqual(["42"]);
     expect(groupsRemoved).toEqual([]);
@@ -242,6 +246,9 @@ describe("RuleDialog", () => {
     await expect.poll(() => rulesRestarted).toEqual([{ groupId: "kids" }]);
 
     await page.getByRole("button", { name: "Delete rule" }).click();
+    await expect.element(page.getByText("Delete “Kids devices”?")).toBeVisible();
+    expect(groupsRemoved).toEqual([]);
+    await page.getByRole("button", { name: "Delete rule" }).last().click();
     await expect.poll(() => groupsRemoved).toEqual(["kids"]);
     expect(deviceRulesRemoved).toEqual([]);
   });

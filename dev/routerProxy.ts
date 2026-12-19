@@ -1,11 +1,10 @@
 // Dev-server route to the Starlink router, replacing a plain `server.proxy`
-// entry so the request can be retried against a second address.
+// entry so the request can go to whichever of the router's addresses is listening.
 //
 // The router's IPv4 address is one another router can be using, in which case it
-// answers from an IPv6 address instead (see core/routerEndpoint). Retrying needs
-// the request body a second time, and a proxy that streams the body has already
-// spent it by the time the first attempt fails — so it is buffered here and each
-// attempt sends its own copy.
+// answers from an IPv6 address instead (see core/routerEndpoint). The body is
+// buffered because the request goes to a second address when the first turns out
+// not to be the router, and a streamed body is spent by then.
 //
 // Bytes, not a string: this carries grpc-web frames, and decoding them as text
 // corrupts every non-UTF8 byte in the payload.
@@ -16,6 +15,7 @@ import { networkInterfaces } from "node:os";
 import type { Plugin } from "vite";
 import { ROUTER_LAN_ADDRESS } from "../core/dishClient";
 import { normalizeIpAddress } from "../core/ipAddress";
+import { dialRouter } from "../core/routerDial";
 import { createRouterOrigins } from "../core/routerEndpoint";
 import { DEV_ROUTER_ADDRESS_FILE, readDevRouterAddress } from "../collector/devRouterAddress.mts";
 
@@ -58,6 +58,7 @@ export function routerProxy(): Plugin {
         .filter((entry) => entry && entry.family === "IPv6" && !entry.internal)
         .map((entry) => entry!.address),
     readDevRouterAddress,
+    dialRouter,
   );
 
   return {
@@ -107,13 +108,15 @@ export function routerProxy(): Plugin {
         const body = hasBody ? await readBody(req) : undefined;
 
         try {
-          const upstream = await origins.run((origin) =>
-            fetch(origin + path, {
-              method: req.method,
-              headers,
-              body: body as BodyInit | undefined,
-              signal: AbortSignal.timeout(10_000),
-            }),
+          const upstream = await origins.run(
+            (origin, timeoutMs) =>
+              fetch(origin + path, {
+                method: req.method,
+                headers,
+                body: body as BodyInit | undefined,
+                signal: AbortSignal.timeout(timeoutMs),
+              }),
+            10_000,
           );
           upstream.headers.forEach((value, name) => {
             if (!SKIP_RESPONSE_HEADERS.has(name)) res.setHeader(name, value);

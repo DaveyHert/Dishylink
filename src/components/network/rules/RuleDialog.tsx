@@ -25,6 +25,7 @@ import {
 } from "./allowanceTerms";
 import { MeasureFields, RuleDialogShell, SwitchRow } from "./ruleFormBlocks";
 import { useScheduleDraft } from "./scheduleTerms";
+import { ConfirmDeleteRule } from "./ConfirmDeleteRule";
 
 export function RuleDialog({
   rule,
@@ -78,6 +79,7 @@ function RuleForm({
   const [members, setMembers] = useState<string[]>(rule?.memberKeys ?? []);
   const [shared, setShared] = useState(rule?.mode === "pooled");
   const [pending, setPending] = useState<"save" | "delete" | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const busy = pending !== null;
   const [error, setError] = useState<string | null>(null);
 
@@ -233,7 +235,7 @@ function RuleForm({
                 size='sm'
                 className='cursor-pointer text-destructive hover:text-destructive'
                 disabled={busy}
-                onClick={() => void deleteRule()}
+                onClick={() => setConfirmingDelete(true)}
               >
                 {pending === "delete" ? (
                   <SpinLoader variant='segment' size={14} label={t("rules.deleting")} />
@@ -259,6 +261,12 @@ function RuleForm({
           </Button>
         </div>
       </DialogFooter>
+      <ConfirmDeleteRule
+        open={confirmingDelete}
+        name={rule?.name}
+        onOpenChange={setConfirmingDelete}
+        onConfirm={() => void deleteRule()}
+      />
     </>
   );
 }

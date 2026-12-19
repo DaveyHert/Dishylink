@@ -101,6 +101,17 @@ export function formatClockTimeShort(timestampMs: number, locale: string): strin
   );
 }
 
+/** Characters in this locale's widest clock time, so a time column can be
+ *  sized once instead of resizing row by row. */
+export function widestClockTime(locale: string): number {
+  let widest = 0;
+  for (let hour = 0; hour < 24; hour++) {
+    const sample = formatClockTimeShort(new Date(2024, 0, 1, hour, 59).getTime(), locale);
+    widest = Math.max(widest, sample.length);
+  }
+  return widest;
+}
+
 export function formatDate(timestampMs: number, locale: string): string {
   return dateTimeFormat(locale, "date", { day: "numeric", month: "short", year: "numeric" }).format(
     timestampMs,
