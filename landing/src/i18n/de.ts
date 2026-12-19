@@ -25,6 +25,7 @@ export const de: Dictionary = {
     faq: "FAQ",
     more: "Mehr",
     privacy: "Datenschutz",
+    changelog: "Änderungsprotokoll",
     contribute: "Mitwirken",
     orderStarlink: "Starlink bestellen",
     github: "Dishylink auf GitHub",
@@ -52,6 +53,7 @@ export const de: Dictionary = {
     features: "Funktionen",
     reviews: "Bewertungen",
     privacy: "Datenschutz",
+    changelog: "Änderungsprotokoll",
     faq: "FAQ",
     github: "GitHub",
     bug: "Fehler melden",
@@ -419,6 +421,14 @@ export const de: Dictionary = {
     title: "Datenschutzerklärung — Dishylink",
     description:
       "Was die Dishylink-App mit Ihren Daten macht: Alles, was sie misst, bleibt auf Ihrem Rechner, und das Verbinden eines Starlink-Kontos ist optional.",
+  },
+
+  changelog: {
+    title: "Änderungsprotokoll — Dishylink",
+    description: "Jede Dishylink-Version und was sich in ihr geändert hat.",
+    eyebrow: "Änderungsprotokoll",
+    heading: "Neu in Dishylink",
+    intro: "Alle Versionen, die neueste zuerst, mit den Änderungen in jeder.",
   },
 
   review: {

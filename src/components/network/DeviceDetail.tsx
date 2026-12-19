@@ -272,7 +272,7 @@ export function DeviceDetail({
             <DialogTitle className='text-[19px] leading-snug'>
               {t("network.pauseConfirmTitle", { name })}
             </DialogTitle>
-            <DialogDescription className='text-[13.5px] leading-relaxed'>
+            <DialogDescription className='text-[13px]'>
               {t("network.pauseConfirmBody")}
             </DialogDescription>
           </DialogHeader>
