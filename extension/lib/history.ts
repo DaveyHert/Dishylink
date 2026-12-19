@@ -12,7 +12,7 @@ import {
   addMinuteBucket,
   addMonthBucket,
   foldMinutesToMonths,
-  startOfYearSec,
+  minuteRetentionStartSec,
   type MinuteBucket,
   type MonthBucket,
 } from "@core/energyBuckets";
@@ -30,7 +30,12 @@ import { restoredRule, type MeterRule } from "@core/dataMeter";
 import type { DevicePause } from "@core/devicePause";
 import type { DeviceGroup } from "@core/deviceGroup";
 import type { AlertSeverity } from "@core/alertDefinitions";
-import type { OutageReport } from "@core/postmortem";
+import {
+  initialReportHistorySinceMs,
+  REPORT_RETENTION_MS,
+  type OutageReport,
+  type WatchedSilence,
+} from "@core/postmortem";
 
 /** One device's aggregated throughput for a closed minute — the row /api/clients
  *  serves as `history` behind the 6-hour chart. Recorded once a minute by the
@@ -103,10 +108,9 @@ export interface HistoryStore {
   commit(deltas: MinuteBucket[], cursor: SampleCursor): Promise<void>;
   /** Buckets whose minute (epoch seconds) falls within [startSec, endSec]. */
   readMinutes(startSec: number, endSec: number): Promise<MinuteBucket[]>;
-  /** Fold minutes older than the current calendar year into monthly archive
-   *  rows, then drop them from the minute store — the same trade the historian's
-   *  server-side EnergyStore makes, so an install that runs for years doesn't
-   *  keep one row per minute forever. Returns how many minutes were archived. */
+  /** Fold minutes older than the rolling 12 months into monthly archive rows,
+   *  then drop them from the minute store, the same trade the historian's
+   *  EnergyStore makes. Returns how many minutes were archived. */
   compactEnergy(nowMs?: number): Promise<number>;
   /** Archived monthly summaries, oldest first. */
   readMonths(): Promise<MonthBucket[]>;
@@ -166,8 +170,13 @@ export interface HistoryStore {
   /** Keep an outage report. A report already held under the same id stands:
    *  an episode closes once, and the first report is the one frozen at its close. */
   putReport(report: OutageReport, nowMs?: number): Promise<void>;
-  /** Reports within their retention window, newest first. */
-  readReports(nowMs?: number): Promise<OutageReport[]>;
+  /** Reports ended within `windowMs` (at most retention), newest first. */
+  readReports(nowMs?: number, windowMs?: number): Promise<OutageReport[]>;
+  /** From when the report history is complete, decided on first ask and kept. */
+  readReportHistorySince(nowMs?: number): Promise<number>;
+  /** The dish silence the drains are watching, kept across worker teardown. */
+  readDishSilence(): Promise<WatchedSilence | null>;
+  writeDishSilence(silence: WatchedSilence | null): Promise<void>;
 }
 
 const OBSTRUCTION_RETENTION_MS = 7 * 24 * 3_600_000;
@@ -186,10 +195,6 @@ const CLIENT_SAMPLE_RETENTION_MS = 20 * 60_000;
 // The dish's raw 1 Hz window, six hours deep — the span the main charts request
 // to backfill on reload (/api/samples?minutes=360).
 const SAMPLE_RETENTION_MS = 6 * 3_600_000;
-
-// A report is small and self-contained, so it outlives the 48 h events window
-// it was generated beside: an outage is still worth reading up on a week later.
-const REPORT_RETENTION_MS = 30 * 24 * 3_600_000;
 
 /** The episodes a batch of transitions produces, against what is already on
  *  record. Pure, so both stores persist the same thing. An open that is already
@@ -261,6 +266,8 @@ const CLIENT_MINUTES = "clientMinutes";
 const CLIENT_SAMPLES = "clientSamples";
 const CURSOR_KEY = "cursor";
 const RADIO_CURRENT_KEY = "radioCurrent";
+const REPORT_HISTORY_SINCE_KEY = "reportHistorySince";
+const DISH_SILENCE_KEY = "dishSilence";
 const CLIENT_TOTALS_KEY = "clientTotals";
 const METER_RULES_KEY = "meterRules";
 const DEVICE_PAUSES_KEY = "devicePauses";
@@ -359,7 +366,7 @@ export class IndexedDbHistory implements HistoryStore {
   }
 
   async compactEnergy(nowMs: number = Date.now()): Promise<number> {
-    const cutoffSec = startOfYearSec(new Date(nowMs));
+    const cutoffSec = minuteRetentionStartSec(new Date(nowMs));
     const tx = this.db.transaction([MINUTES, MONTHS], "readwrite");
     const minutes = tx.objectStore(MINUTES);
     const months = tx.objectStore(MONTHS);
@@ -606,11 +613,41 @@ export class IndexedDbHistory implements HistoryStore {
     await transactionDone(tx);
   }
 
-  async readReports(nowMs: number = Date.now()): Promise<OutageReport[]> {
+  async readReports(
+    nowMs: number = Date.now(),
+    windowMs: number = REPORT_RETENTION_MS,
+  ): Promise<OutageReport[]> {
     const tx = this.db.transaction(REPORTS, "readonly");
     const all = await request<OutageReport[]>(tx.objectStore(REPORTS).getAll());
-    const cutoff = nowMs - REPORT_RETENTION_MS;
+    const cutoff = nowMs - Math.min(windowMs, REPORT_RETENTION_MS);
     return all.filter((report) => report.endMs >= cutoff).sort((a, b) => b.endMs - a.endMs);
+  }
+
+  async readReportHistorySince(nowMs: number = Date.now()): Promise<number> {
+    const tx = this.db.transaction([REPORTS, META], "readwrite");
+    const meta = tx.objectStore(META);
+    const stored = await request<number | undefined>(meta.get(REPORT_HISTORY_SINCE_KEY));
+    if (typeof stored === "number") return stored;
+    const held = await request<number>(tx.objectStore(REPORTS).count());
+    const since = initialReportHistorySinceMs(nowMs, held > 0);
+    meta.put(since, REPORT_HISTORY_SINCE_KEY);
+    await transactionDone(tx);
+    return since;
+  }
+
+  async readDishSilence(): Promise<WatchedSilence | null> {
+    const tx = this.db.transaction(META, "readonly");
+    const stored = await request<WatchedSilence | undefined>(
+      tx.objectStore(META).get(DISH_SILENCE_KEY),
+    );
+    return stored ?? null;
+  }
+
+  async writeDishSilence(silence: WatchedSilence | null): Promise<void> {
+    const tx = this.db.transaction(META, "readwrite");
+    if (silence) tx.objectStore(META).put(silence, DISH_SILENCE_KEY);
+    else tx.objectStore(META).delete(DISH_SILENCE_KEY);
+    await transactionDone(tx);
   }
 }
 
@@ -633,6 +670,8 @@ export class InMemoryHistory implements HistoryStore {
   private readonly clientSamples = new Map<string, ClientSampleRow>();
   private readonly samples = new Map<number, TelemetrySample>();
   private readonly reports = new Map<string, OutageReport>();
+  private reportHistorySince: number | null = null;
+  private dishSilence: WatchedSilence | null = null;
   private totalsSnapshot: TotalsSnapshot | null = null;
   private meterRules: MeterRule[] = [];
   private devicePauses: DevicePause[] = [];
@@ -656,7 +695,7 @@ export class InMemoryHistory implements HistoryStore {
   }
 
   async compactEnergy(nowMs: number = Date.now()): Promise<number> {
-    const cutoffSec = startOfYearSec(new Date(nowMs));
+    const cutoffSec = minuteRetentionStartSec(new Date(nowMs));
     const expired = [...this.minutes.values()].filter((bucket) => bucket.minute < cutoffSec);
     if (expired.length === 0) return 0;
     for (const [month, delta] of foldMinutesToMonths(expired)) {
@@ -811,10 +850,26 @@ export class InMemoryHistory implements HistoryStore {
     for (const [id, stale] of this.reports) if (stale.endMs < cutoff) this.reports.delete(id);
   }
 
-  async readReports(nowMs: number = Date.now()): Promise<OutageReport[]> {
-    const cutoff = nowMs - REPORT_RETENTION_MS;
+  async readReports(
+    nowMs: number = Date.now(),
+    windowMs: number = REPORT_RETENTION_MS,
+  ): Promise<OutageReport[]> {
+    const cutoff = nowMs - Math.min(windowMs, REPORT_RETENTION_MS);
     return [...this.reports.values()]
       .filter((report) => report.endMs >= cutoff)
       .sort((a, b) => b.endMs - a.endMs);
+  }
+
+  async readReportHistorySince(nowMs: number = Date.now()): Promise<number> {
+    this.reportHistorySince ??= initialReportHistorySinceMs(nowMs, this.reports.size > 0);
+    return this.reportHistorySince;
+  }
+
+  async readDishSilence(): Promise<WatchedSilence | null> {
+    return this.dishSilence;
+  }
+
+  async writeDishSilence(silence: WatchedSilence | null): Promise<void> {
+    this.dishSilence = silence;
   }
 }

@@ -67,4 +67,13 @@ describe("summarizeEnergy", () => {
     expect(summary.buckets.length).toBeGreaterThan(0);
     expect(summary.buckets.every((b) => b.kWh === null)).toBe(true);
   });
+
+  it("gives the 365d range one bar per day from a Sunday a year back, today included", () => {
+    const summary = summarizeEnergy([], "365d", NOW);
+    expect(summary.buckets).toHaveLength(365 + NOW.getDay());
+    expect(new Date(summary.buckets[0].t * 1000).getDay()).toBe(0);
+    const last = summary.buckets[summary.buckets.length - 1];
+    expect(last.t).toBeLessThanOrEqual(NOW.getTime() / 1000);
+    expect(last.t + last.expectedSeconds).toBe(NOW.getTime() / 1000);
+  });
 });

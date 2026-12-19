@@ -3,7 +3,7 @@
 // nothing in the UI reads events older than the 6H chart window. These pin the
 // boundary and the dedup key so neither drifts back unnoticed.
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -136,5 +136,18 @@ describe("EventStore band-switch details", () => {
     const startMs = Date.now() - 60_000;
     store.upsert([switched(startMs, true)]);
     expect(store.upsert([switched(startMs, true)])).toBe(0);
+  });
+});
+
+describe("EventStore writes", () => {
+  it("does not count or rewrite an event already past the window", () => {
+    const store = new EventStore(file);
+    store.upsert([event(Date.now() - HOUR_MS)]);
+    const written = readFileSync(file, "utf8");
+    rmSync(file);
+    // The dish goes on listing an old event on every poll.
+    expect(store.upsert([event(Date.now() - 49 * HOUR_MS)])).toBe(0);
+    expect(existsSync(file)).toBe(false);
+    expect(written).not.toBe("");
   });
 });

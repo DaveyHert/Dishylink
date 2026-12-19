@@ -7,6 +7,12 @@ const policies = defineCollection({
   loader: glob({ pattern: "PRIVACY.md", base: ".." }),
 });
 
+// Same for the changelog: /changelog renders the root CHANGELOG.md, so a release
+// note is written once and shows on GitHub and the site alike.
+const changelog = defineCollection({
+  loader: glob({ pattern: "CHANGELOG.md", base: ".." }),
+});
+
 // The policy's other languages, one file per language code (es.md, fr.md, …).
 const privacy = defineCollection({
   loader: glob({ pattern: "*.md", base: "./src/content/privacy" }),
@@ -33,4 +39,4 @@ const blog = defineCollection({
     }),
 });
 
-export const collections = { policies, privacy, blog };
+export const collections = { policies, privacy, changelog, blog };

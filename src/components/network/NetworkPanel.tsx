@@ -41,9 +41,13 @@ import { useOuiRegistry } from "../../hooks/useOuiRegistry";
 import { useClientTotals } from "../../hooks/useClientTotals";
 import { useNow } from "../../hooks/useNow";
 import { usageKey } from "@core/clientUsage";
-import { clientHasCounters } from "@core/dishClient";
+import { clientHasCounters, type WifiClientJson } from "@core/dishClient";
 import { clientEntryKey, displayName, isClientDevice, liveThroughputMbps } from "./networkFormat";
 import type { MemberCandidate } from "./rules/allowanceTerms";
+import { PauseAllButton } from "./PauseAllButton";
+import { ScheduledPauseDialog } from "./ScheduledPauseDialog";
+import { ScheduledPauseOverview } from "./ScheduledPauseOverview";
+import { useDeviceGroups } from "../../hooks/useDeviceGroups";
 
 export function NetworkPanel({
   network,
@@ -94,6 +98,7 @@ function NetworkPanelBody({
 }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<"connected" | "nodes" | "rules">("connected");
+  const [schedulingPause, setSchedulingPause] = useState(false);
   useOuiRegistry();
   // Radio temps come from the historian, not the router directly. Poll only
   // while the panel is mounted (i.e. the Network panel is open).
@@ -114,6 +119,14 @@ function NetworkPanelBody({
   const accountUnavailable = cloudStatus !== "loading" && cloudStatus !== "ready";
   const needsAccount = cloudStatus === "not-connected";
   const needsSelfDevice = selfDeviceHost() !== null && selfResolved && !selfIdentified(self);
+  // The same two conditions a single device's pause control needs: an account
+  // to send the writes, and knowing which row is this device, without which a
+  // pause of "everything else" could take this device too.
+  const bulkPauseAvailable = cloudStatus === "ready" && selfIdentified(self);
+  const isViewer = (device: WifiClientJson) => matchesSelf(device, self);
+  // Schedules already on the recorder: the overview lists them, and the quick
+  // form checks them so it updates one rather than creating a twin.
+  const deviceGroups = useDeviceGroups();
 
   /** The LAN is silent and the account is answering in its place. */
   const viaCloud = network.clientsSource === "cloud";
@@ -291,7 +304,23 @@ function NetworkPanelBody({
           {viaCloud && network.accountRosterError && (
             <div className='mb-2 text-[11.5px] text-destructive'>{network.accountRosterError}</div>
           )}
+          {/* Pauses already scheduled, switchable without leaving the list. */}
+          <ScheduledPauseOverview deviceGroups={deviceGroups} />
           <ListSection
+            actions={
+              bulkPauseAvailable && sortedDevices.length > 0 ? (
+                <>
+                  <PauseAllButton devices={sortedDevices} isViewer={isViewer} />
+                  <ScheduledPauseDialog
+                    devices={sortedDevices}
+                    isViewer={isViewer}
+                    deviceGroups={deviceGroups}
+                    open={schedulingPause}
+                    onOpenChange={setSchedulingPause}
+                  />
+                </>
+              ) : undefined
+            }
             caption={`${t("network.deviceCount", { count: devices.length })} · ${
               viaCloud
                 ? network.accountRosterError
@@ -395,11 +424,25 @@ function TabLabel({ text, count }: { text: string; count?: number }) {
 }
 
 /** Caption line plus the scrolling row list — identical framing on both tabs. */
-function ListSection({ caption, children }: { caption: string; children: React.ReactNode }) {
+function ListSection({
+  caption,
+  actions,
+  children,
+}: {
+  caption: string;
+  /** Small controls at the caption's right, acting on the whole list. */
+  actions?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <>
-      <div className='text-[11.5px] font-medium text-muted-foreground' style={{ marginBottom: 8 }}>
-        {caption}
+      <div
+        className='flex items-center justify-between gap-2 text-[11.5px] font-medium text-muted-foreground'
+        style={{ marginBottom: 8 }}
+      >
+        <span className='min-w-0 truncate'>{caption}</span>
+        {/* Negative margin keeps the caption line its own height with the buttons in it. */}
+        {actions && <span className='-my-1 flex flex-none items-center gap-1.5'>{actions}</span>}
       </div>
       <div className='thin-scroll flex max-h-[660px] flex-col gap-1.5 overflow-y-auto'>
         {children}
