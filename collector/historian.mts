@@ -209,12 +209,13 @@ const ROUTER_PATH = "/SpaceX.API.Device.Device/Handle";
  *  process at a stand-in, and for the probe scripts under scripts/. */
 const ROUTER_URL_OVERRIDE = process.env.ROUTER_URL ?? null;
 
-/** Whether the dish's last reply listed a router that should answer on the LAN. */
-let dishListsRouter = false;
+/** What the dish last said about its router; null while the dish is not answering. */
+let latestRouterPresence: RouterPresence | null = null;
 
-/** The same, for the host that forwards the window's own router calls. */
+/** Whether the dish lists a router that should answer on the LAN. Exported for the
+ *  host that forwards the window's own router calls. */
 export function isRouterListedByDish(): boolean {
-  return dishListsRouter;
+  return latestRouterPresence === "present";
 }
 
 const routerOrigins = createRouterOrigins(
@@ -310,8 +311,6 @@ async function deviceCall(
 }
 
 const routerBackoff = new RouterBackoff();
-/** What the dish last said about its router; null while the dish is not answering. */
-let latestRouterPresence: RouterPresence | null = null;
 
 /**
  * A device call to the router, at whichever of its addresses is listening.
@@ -1305,12 +1304,10 @@ async function pollAlerts(): Promise<{ routerAnswered: boolean }> {
       routerPresence: dishStatus.routerPresence,
       atMs: Date.now(),
     };
-    dishListsRouter = dishStatus.routerPresence === "present";
     const folded = foldDishCheck(dishSilence, true, observation.dish.atMs, DISH_CHECK_MAX_GAP_MS);
     dishSilence = folded.silence;
     silenceWatchedAtReplyMs = folded.endedWatchedMs;
   } catch {
-    dishListsRouter = false;
     // No reply. A null alert set is the engine's "asked and got nothing", which
     // holds the dish's own episodes open — an unreachable dish means no reading,
     // not a cleared alert — and raises the unreachability itself, so it survives
