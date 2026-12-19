@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { memo, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence } from "motion/react";
 import type { TranslationKey } from "../../i18n";
@@ -53,7 +53,13 @@ interface AppToolbarProps {
   onSelect: (id: ToolbarItemId) => void;
 }
 
-export function AppToolbar({ activeId, onSelect }: AppToolbarProps) {
+/**
+ * Held back from the dashboard's once-a-second renders by `memo`, so `onSelect` has
+ * to keep its identity. More than thrift: each render of a dock tile has Motion queue
+ * cleanup for the next drawn frame, and a hidden window draws none, so those piled up
+ * by thousands an hour for as long as the window stayed out of sight.
+ */
+export const AppToolbar = memo(function AppToolbar({ activeId, onSelect }: AppToolbarProps) {
   const { t } = useTranslation();
   const toolbarStyle = useSyncExternalStore(subscribeToToolbarStyle, readToolbarStyle);
   const items: ToolbarItem[] = TOOLBAR_ITEMS.map(({ id, labelKey, Icon }) => ({
@@ -84,4 +90,4 @@ export function AppToolbar({ activeId, onSelect }: AppToolbarProps) {
       )}
     </AnimatePresence>
   );
-}
+});
