@@ -28,7 +28,7 @@ import { grpcWebUnaryCall } from "../core/grpcWeb.ts";
 import { routerPresence, type RouterPresence } from "../core/routerPresence.ts";
 import type { DishStatusJson } from "../core/dishClient.ts";
 import { dialRouter } from "../core/routerDial.ts";
-import { createRouterOrigins } from "../core/routerEndpoint.ts";
+import { createRouterOrigins, routerFailureKind } from "../core/routerEndpoint.ts";
 import { dishHandleUrlFrom } from "../core/dishEndpoint.ts";
 import { readDevRouterAddress } from "./devRouterAddress.mts";
 import { readDevDishAddress } from "./devDishAddress.mts";
@@ -328,7 +328,9 @@ async function routerCall(
     routerBackoff.answered();
     return reply;
   } catch (error) {
-    routerBackoff.missed(Date.now());
+    // A gRPC error is still the router talking, not silence.
+    if (routerFailureKind(error) === "answered") routerBackoff.answered();
+    else routerBackoff.missed(Date.now());
     throw error;
   }
 }
