@@ -1,0 +1,46 @@
+---
+import { getEntry, render } from "astro:content";
+import Base from "../layouts/Base.astro";
+import Nav from "../components/Nav.astro";
+import Footer from "../components/Footer.astro";
+import { CHANGELOG } from "../constants";
+import { useLocale } from "../i18n";
+
+const { t } = useLocale(Astro);
+const changelog = await getEntry("changelog", "changelog");
+if (!changelog) {
+  throw new Error("CHANGELOG.md is missing from the repo root");
+}
+const { Content } = await render(changelog);
+---
+
+<Base
+  title={t.changelog.title}
+  description={t.changelog.description}
+  path={CHANGELOG}
+  translated={false}
+  fill
+>
+  <Nav languages={false} />
+
+  <main class="mx-auto w-full max-w-3xl flex-1 px-5 pt-20 pb-28 sm:pt-28">
+    <header class="border-b border-rule pb-10">
+      <p class="font-mono text-[11px] tracking-[0.35em] text-ink-3 uppercase">
+        {t.changelog.eyebrow}
+      </p>
+      <h1 class="mt-5 text-section font-semibold text-balance">{t.changelog.heading}</h1>
+      <p class="mt-5 max-w-2xl text-lg leading-relaxed text-ink-2">{t.changelog.intro}</p>
+    </header>
+
+    {/* The release notes as written in CHANGELOG.md: version headings become the
+        section titles, their subheadings the change categories. The file's own
+        leading h1 is hidden because the header above already says it. */}
+    <article
+      class="mt-4 [&_a]:font-semibold [&_a]:text-ink [&_a]:underline [&_a]:decoration-rule-2 [&_a]:underline-offset-4 hover:[&_a]:decoration-ink [&_code]:rounded [&_code]:bg-surface [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.9em] [&_h1:first-child]:hidden [&_h2]:mt-16 [&_h2]:border-b [&_h2]:border-rule [&_h2]:pb-3 [&_h2]:font-mono [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:tracking-tight [&_h3]:mt-8 [&_h3]:font-mono [&_h3]:text-[11px] [&_h3]:tracking-[0.2em] [&_h3]:text-ink-3 [&_h3]:uppercase [&_li]:mt-2 [&_li]:pl-1 [&_p]:mt-4 [&_p]:leading-relaxed [&_p]:text-ink-2 [&_strong]:font-semibold [&_strong]:text-ink [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:text-ink-2 [&_ul]:leading-relaxed [&_ul]:marker:text-ink-3"
+    >
+      <Content />
+    </article>
+  </main>
+
+  <Footer />
+</Base>

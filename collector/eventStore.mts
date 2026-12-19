@@ -64,10 +64,15 @@ export class EventStore {
   /**
    * Fold in what the dish currently reports. Returns how many entries were new
    * or changed, so a quiet poll costs no disk write.
+   *
+   * One already past the window is not new: the dish goes on listing it, and flush
+   * would drop it again, so admitting it rewrote the file on every poll.
    */
   upsert(incoming: StoredEvent[]): number {
+    const cutoffMs = Date.now() - RETENTION_MS;
     let changed = 0;
     for (const event of incoming) {
+      if (event.startMs < cutoffMs) continue;
       const existing = this.events.get(keyOf(event));
       // A known outage whose duration has grown is the same outage, still running.
       // An entry missing its band-switch details takes them from a later sighting.

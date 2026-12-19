@@ -5,7 +5,7 @@ import Icon from "./Icon.astro";
 import SponsorMenu from "./SponsorMenu.astro";
 import JobmateBanner from "./JobmateBanner.astro";
 import LanguageMenu from "./LanguageMenu.astro";
-import { BLOG, GITHUB, X, PRIVACY, STARLINK_REFERRAL } from "../constants";
+import { BLOG, CHANGELOG, GITHUB, X, PRIVACY, STARLINK_REFERRAL } from "../constants";
 import { localizePath, useLocale } from "../i18n";
 
 interface NavLink {
@@ -31,6 +31,8 @@ const links: (NavLink | { label: string; children: NavLink[] })[] = [
     label: t.nav.more,
     children: [
       { label: t.nav.privacy, href: local(PRIVACY) },
+      // English only for now, so no language prefix: /es/changelog/ would 404.
+      { label: t.nav.changelog, href: CHANGELOG },
       { label: t.nav.contribute, href: GITHUB },
     ],
   },

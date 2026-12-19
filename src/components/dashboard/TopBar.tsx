@@ -34,11 +34,13 @@ const CONNECTION_LABEL: Record<DishConnectionState, TranslationKey> = {
 };
 
 // The status dot: a 7px disc that pulses while the link is live or being found,
-// and sits still once the dish is unreachable.
+// and sits still once the dish is unreachable. The halo moves in steps of under a
+// pixel because it never stops: eased, it repainted the window on every display
+// frame, about a quarter of a CPU core for seven pixels.
 const statusDot = "size-[7px] flex-none rounded-full";
 const CONNECTION_DOT: Record<DishConnectionState, string> = {
-  connecting: "bg-ink-muted animate-[status-pulse_1s_ease-in-out_infinite]",
-  online: "bg-status-good animate-[status-pulse_2.2s_ease-in-out_infinite]",
+  connecting: "bg-ink-muted animate-[status-pulse_1s_steps(6)_infinite]",
+  online: "bg-status-good animate-[status-pulse_2.2s_steps(6)_infinite]",
   unreachable: "bg-status-critical",
 };
 

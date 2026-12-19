@@ -115,9 +115,9 @@ describe("recordOutageReports", () => {
     expect(reports[0].generatedAtMs).toBe(NOW);
   });
 
-  it("drops reports older than thirty days on the next write", async () => {
+  it("drops reports older than the uptime calendar reaches on the next write", async () => {
     const store = new InMemoryHistory();
-    const old = NOW - 31 * 24 * 3_600_000;
+    const old = NOW - 372 * 24 * 3_600_000;
     await store.applyAlertTransitions([transition("fired", "dishUnreachable", old - 60_000)], old);
     const open = await store.readAlerts(old);
     const clearedOld = [transition("cleared", "dishUnreachable", old)];
@@ -129,5 +129,34 @@ describe("recordOutageReports", () => {
     const openNow = await store.readAlerts(NOW);
     await recordOutageReports(store, openNow, [transition("cleared", "dishUnreachable", NOW)], NOW);
     expect((await store.readReports(NOW)).map((report) => report.startMs)).toEqual([START]);
+  });
+
+  it("records how much of a silence was watched, from the reply that ended it", async () => {
+    const store = new InMemoryHistory();
+    await store.applyAlertTransitions([transition("fired", "dishUnreachable", START)], START);
+    const open = await store.readAlerts(NOW);
+    const cleared = [transition("cleared", "dishUnreachable", NOW)];
+    await store.applyAlertTransitions(cleared, NOW);
+    await recordOutageReports(store, open, cleared, NOW, 90_000);
+
+    expect(await store.readReports(NOW)).toMatchObject([
+      { source: "dishUnreachable", watchedMs: 90_000 },
+    ]);
+  });
+
+  it("answers only the last thirty days unless a longer window is asked for", async () => {
+    const store = new InMemoryHistory();
+    const fortyDaysAgo = NOW - 40 * 24 * 3_600_000;
+    await store.applyAlertTransitions(
+      [transition("fired", "dishUnreachable", fortyDaysAgo - 60_000)],
+      fortyDaysAgo,
+    );
+    const open = await store.readAlerts(fortyDaysAgo);
+    const cleared = [transition("cleared", "dishUnreachable", fortyDaysAgo)];
+    await store.applyAlertTransitions(cleared, fortyDaysAgo);
+    await recordOutageReports(store, open, cleared, fortyDaysAgo);
+
+    expect(await store.readReports(NOW, 30 * 24 * 3_600_000)).toHaveLength(0);
+    expect(await store.readReports(NOW)).toHaveLength(1);
   });
 });

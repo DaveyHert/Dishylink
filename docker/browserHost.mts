@@ -18,6 +18,7 @@ import {
 } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import { networkInterfaces } from "node:os";
+import { dialRouter } from "../core/routerDial.ts";
 import { createRouterOrigins } from "../core/routerEndpoint.ts";
 import { DISH_LAN_ADDRESS, ROUTER_LAN_ADDRESS } from "../core/dishClient.ts";
 import { dishOriginFrom } from "../core/dishEndpoint.ts";
@@ -189,6 +190,7 @@ const routerOrigins = createRouterOrigins(
       .map((entry) => entry!.address),
   ],
   () => readRouterAddress(),
+  dialRouter,
 );
 
 const cookieFile = resolve(
@@ -456,16 +458,18 @@ export async function handleBrowserRequest(
           await proxyTo(origin + path, request, response, body, 10_000, chargeLanBytes);
           return;
         }
-        const upstream = await routerOrigins.run((origin) =>
-          fetch(origin + path, {
-            method: request.method,
-            headers: forwardableHeaders(request),
-            body:
-              request.method === "GET" || request.method === "HEAD"
-                ? undefined
-                : (body as BodyInit),
-            signal: AbortSignal.timeout(10_000),
-          }),
+        const upstream = await routerOrigins.run(
+          (origin, timeoutMs) =>
+            fetch(origin + path, {
+              method: request.method,
+              headers: forwardableHeaders(request),
+              body:
+                request.method === "GET" || request.method === "HEAD"
+                  ? undefined
+                  : (body as BodyInit),
+              signal: AbortSignal.timeout(timeoutMs),
+            }),
+          10_000,
         );
         upstream.headers.forEach((value, name) => {
           if (!SKIP_RESPONSE_HEADERS.has(name)) response.setHeader(name, value);

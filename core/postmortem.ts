@@ -41,6 +41,30 @@ export function isOutageSourceKey(key: string): key is OutageSourceKey {
   return key === "starlinkOutage" || key === "dishUnreachable";
 }
 
+/** Reports are kept as long as the uptime calendar reaches back: a year, plus
+ *  up to six days to start its first week on a Sunday, plus today. */
+export const REPORT_RETENTION_DAYS = 371;
+const DAY_MS = 24 * 3_600_000;
+export const REPORT_RETENTION_MS = REPORT_RETENTION_DAYS * DAY_MS;
+
+/**
+ * From when a store's report history is complete, decided once on first run.
+ * Reports were kept for 30 days before the year: a store that already holds
+ * some was keeping them, so its last 30 days are complete. An empty one has
+ * nothing to vouch for before today.
+ */
+export function initialReportHistorySinceMs(nowMs: number, hasReports: boolean): number {
+  return hasReports ? nowMs - 30 * DAY_MS : nowMs;
+}
+
+/** The window `/api/outages/reports` answers with. Unasked, 30 days: the
+ *  dashboard polls this list, and a year of reports on every poll is waste. */
+export function reportWindowMs(daysParam: string | null): number {
+  const days = Number(daysParam);
+  if (!daysParam || !Number.isFinite(days) || days <= 0) return 30 * DAY_MS;
+  return Math.min(days, REPORT_RETENTION_DAYS) * DAY_MS;
+}
+
 export interface BeforeDropStats {
   /** The five minutes before the link dropped, [start, drop). */
   windowStartMs: number;
@@ -87,6 +111,36 @@ export interface OutageReport {
   /** Thermal episodes touching [start − 5 min, end]. */
   thermal: ReportAlertEpisode[];
   generatedAtMs: number;
+  /** dishUnreachable only: how much of the silence this host was awake and
+   *  failing to reach the dish. Absent on reports written before it was
+   *  tracked, or when the recorder restarted mid-silence. */
+  watchedMs?: number;
+}
+
+/** A dish silence still going, as far as this host has watched it. */
+export interface WatchedSilence {
+  /** The latest check that got no reply. */
+  lastFailedMs: number;
+  watchedMs: number;
+}
+
+/**
+ * Fold one dish check into the silence it belongs to. The time between two
+ * checks counts only up to `maxGapMs`: a longer gap means this host was asleep
+ * or stopped, and nothing is known about the dish through it.
+ */
+export function foldDishCheck(
+  silence: WatchedSilence | null,
+  answered: boolean,
+  atMs: number,
+  maxGapMs: number,
+): { silence: WatchedSilence | null; endedWatchedMs: number | null } {
+  const watchedMs =
+    silence === null
+      ? 0
+      : silence.watchedMs + Math.min(Math.max(0, atMs - silence.lastFailedMs), maxGapMs);
+  if (answered) return { silence: null, endedWatchedMs: silence === null ? null : watchedMs };
+  return { silence: { lastFailedMs: atMs, watchedMs }, endedWatchedMs: null };
 }
 
 export interface OutageReportInput {
@@ -103,6 +157,8 @@ export interface OutageReportInput {
   /** The dish's alert episodes within the alert log's window. */
   dishAlerts: ReportAlertEpisode[];
   generatedAtMs: number;
+  /** How much of a dishUnreachable silence this host watched, from foldDishCheck. */
+  watchedMs?: number | null;
 }
 
 /** Below this much sample coverage the window has mostly aged out of the
@@ -139,15 +195,20 @@ export function outageStartMs(
   return startMs;
 }
 
+/** The outage event nearest the drop. Only outage-kind events: the router logs
+ *  band switches and address changes into the same list, and naming one of those
+ *  would hide a cause such as a boot that decides whether the drop counts. */
 function causeOf(dishEvents: OutageEvent[], startMs: number, endMs: number): string | null {
-  const matching = dishEvents.filter((event) =>
-    overlaps(
-      event.startMs,
-      event.startMs + Math.max(event.durationMs, 0),
-      startMs,
-      endMs,
-      MATCH_TOLERANCE_MS,
-    ),
+  const matching = dishEvents.filter(
+    (event) =>
+      outageEventKind(event.cause) === "outage" &&
+      overlaps(
+        event.startMs,
+        event.startMs + Math.max(event.durationMs, 0),
+        startMs,
+        endMs,
+        MATCH_TOLERANCE_MS,
+      ),
   );
   if (matching.length === 0) return null;
   matching.sort((a, b) => Math.abs(a.startMs - startMs) - Math.abs(b.startMs - startMs));
@@ -249,6 +310,9 @@ export function buildOutageReport(input: OutageReportInput): OutageReport {
         endMs: episodeEndMs,
       })),
     generatedAtMs,
+    ...(source === "dishUnreachable" && input.watchedMs != null
+      ? { watchedMs: Math.min(input.watchedMs, endMs - input.startMs) }
+      : {}),
   };
 }
 
