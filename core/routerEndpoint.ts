@@ -103,7 +103,10 @@ export function presetRouterAddress(ownCidr: string): string | null {
  * Every origin worth trying, IPv4 first.
  *
  * A host inside another of Starlink's subnets starts with the router's address
- * there, because on such a network nothing answers at the default one.
+ * there, because on such a network nothing answers at the default one. A host
+ * that is also inside the default subnet starts with the default all the same:
+ * its other match is more likely a VPN's range that happens to look like one of
+ * Starlink's, and the first address dialled should not be somebody else's.
  *
  * The order is the guarantee against regression: on a setup where the router's
  * IPv4 address is its own, the first entry accepts and every request goes there.
@@ -123,6 +126,7 @@ export function routerOriginsFrom(
   const presets = ownIps.map(presetRouterAddress).filter((address) => address !== null);
   return [
     ...new Set([
+      ...(presets.includes(ROUTER_LAN_ADDRESS) ? [ROUTER_IPV4_ORIGIN] : []),
       ...presets.map((address) => originFor(address, ROUTER_PORT)),
       ROUTER_IPV4_ORIGIN,
       ...routerAddressesFrom(ownIps).map((address) => `http://[${address}]:${ROUTER_PORT}`),

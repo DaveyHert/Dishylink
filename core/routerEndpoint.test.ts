@@ -581,6 +581,28 @@ describe("createRouterOrigins", () => {
       expect(dialled).toEqual([MINI_ORIGIN]);
     });
 
+    it.each([
+      ["before", ["192.168.1.53/24", "10.0.5.9/16"]],
+      ["after", ["10.0.5.9/16", "192.168.1.53/24"]],
+    ])(
+      "starts at the default when the host is also inside it, listed %s a VPN's",
+      async (_order, ips) => {
+        const VPN_ORIGIN = "http://10.0.0.1:9001";
+        const { dial, dialled } = network({
+          [ROUTER_IPV4_ORIGIN]: "accepts",
+          [VPN_ORIGIN]: "accepts",
+        });
+        const origins = createRouterOrigins(
+          () => ips,
+          () => null,
+          dial,
+          () => true,
+        );
+        expect(await settle(origins.run(request(1, []), 4_000))).toBe(ROUTER_IPV4_ORIGIN);
+        expect(dialled).toEqual([ROUTER_IPV4_ORIGIN]);
+      },
+    );
+
     it("neither dials nor asks that address when the dish lists no router", async () => {
       const { dial, dialled } = network({ [MINI_ORIGIN]: "accepts" });
       const asked: [string, number][] = [];
