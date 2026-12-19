@@ -56,6 +56,10 @@ body:
     id: safety
     attributes:
       label: Hardware note
+      description: |
+        The Starlink router has rebooted under extra requests, so anything that
+        asks the dish or router more often gets a closer look first. Tick this
+        if you think yours would.
       options:
         - label: This would need Dishylink to poll the dish or router for something new
           required: false

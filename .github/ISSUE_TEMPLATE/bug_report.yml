@@ -69,7 +69,7 @@ body:
     id: dish-firmware
     attributes:
       label: Dish firmware version
-      description: Settings › Starlink, or the terminal panel's firmware line.
+      description: The Firmware line on the dashboard's dish card.
       placeholder: "2026.xx.x"
     validations:
       required: false
@@ -96,11 +96,11 @@ body:
     attributes:
       label: Debug data
       description: |
-        Settings › Starlink › **Copy debug data** bundles diagnostics, status
-        and config as JSON. Paste it here (it can be long).
+        Settings › Starlink › Debug data › **Copy** bundles the dish's
+        diagnostics, status and config as JSON. Paste it here (it can be long).
 
-        It can contain your WiFi network names and router settings, so read it
-        over before pasting and redact anything you don't want public.
+        It includes your dish's ID and, when location access is on, its exact
+        latitude and longitude. Remove both before pasting: this issue is public.
       render: json
     validations:
       required: false
