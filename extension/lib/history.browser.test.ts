@@ -69,6 +69,17 @@ describe("IndexedDbHistory across a simulated teardown", () => {
     expect(await totalWattSeconds(name)).toBe(600);
   });
 
+  it("a fresh instance resumes the dish silence the last one was watching, and clears it", async () => {
+    const name = await freshStoreName();
+    await (
+      await IndexedDbHistory.open(name)
+    ).writeDishSilence({ lastFailedMs: 5_000, watchedMs: 5_000 });
+    const next = await IndexedDbHistory.open(name);
+    expect(await next.readDishSilence()).toEqual({ lastFailedMs: 5_000, watchedMs: 5_000 });
+    await next.writeDishSilence(null);
+    expect(await (await IndexedDbHistory.open(name)).readDishSilence()).toBeNull();
+  });
+
   it("a fresh instance reads the persisted cursor and does not re-count", async () => {
     const name = await freshStoreName();
     // First worker: drain and commit, then vanish.

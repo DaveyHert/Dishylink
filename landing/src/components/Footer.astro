@@ -1,7 +1,7 @@
 ---
 import Logo from "./Logo.astro";
 import SectionRule from "./SectionRule.astro";
-import { GITHUB, ISSUES, PRIVACY } from "../constants";
+import { CHANGELOG, GITHUB, ISSUES, PRIVACY } from "../constants";
 import { localizePath, useLocale } from "../i18n";
 
 const { locale, t } = useLocale(Astro);
@@ -11,6 +11,8 @@ const links = [
   { label: t.footer.features, href: local("/#features") },
   { label: t.footer.reviews, href: local("/#reviews") },
   { label: t.footer.privacy, href: local(PRIVACY) },
+  // English only for now, so no language prefix: /es/changelog/ would 404.
+  { label: t.footer.changelog, href: CHANGELOG },
   { label: t.footer.faq, href: local("/#faq") },
   { label: t.footer.github, href: GITHUB },
   { label: t.footer.bug, href: ISSUES },

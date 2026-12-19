@@ -17,6 +17,7 @@ import {
   formatDate,
   formatDateTime,
   formatEventDuration,
+  widestClockTime,
 } from "../../lib/format";
 import { EmptyState } from "../ui/empty-state";
 import { InfoDot } from "../shared/InfoDot";
@@ -38,17 +39,6 @@ const LIST_MAX_HEIGHT_PX = 240;
 
 function rowKey(row: Row): string {
   return `${row.event.startMs}-${canonicalCause(row.event.cause)}`;
-}
-
-/** Characters in this locale's widest clock time. With only some rows drawn,
- *  the time column would otherwise resize as wider times scroll into view. */
-function widestClockTime(locale: string): number {
-  let widest = 0;
-  for (let hour = 0; hour < 24; hour++) {
-    const sample = formatClockTimeShort(new Date(2024, 0, 1, hour, 59).getTime(), locale);
-    widest = Math.max(widest, sample.length);
-  }
-  return widest;
 }
 
 const EventRow = memo(function EventRow({

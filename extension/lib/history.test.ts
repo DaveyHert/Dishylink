@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { decodeHistoryWindow, type TelemetrySample } from "@core/telemetry";
 import type { DishWindow } from "@core/drain";
+import { uptimeCalendarStartSec } from "@core/energyBuckets";
 import type { DishHistoryJson } from "@core/dishClient";
 import { applyDrain, InMemoryHistory } from "./history";
 
@@ -167,6 +168,36 @@ describe("compactEnergy", () => {
     expect(archived).toBe(0);
     expect(await store.readMinutes(CURRENT_YEAR_MINUTE, CURRENT_YEAR_MINUTE)).toHaveLength(1);
     expect(await store.readMonths()).toEqual([]);
+  });
+
+  it("keeps a minute from 11 months ago, whatever year it fell in", async () => {
+    const store = new InMemoryHistory();
+    const elevenMonthsAgo = new Date(NOW_MS);
+    elevenMonthsAgo.setMonth(elevenMonthsAgo.getMonth() - 11);
+    const minute = Math.floor(elevenMonthsAgo.getTime() / 60_000) * 60;
+    await store.commit(
+      [{ minute, wattSeconds: 50, samples: 60, downlinkBits: 0, uplinkBits: 0 }],
+      EMPTY_CURSOR,
+    );
+
+    expect(await store.compactEnergy(NOW_MS)).toBe(0);
+    expect(await store.readMinutes(minute, minute)).toHaveLength(1);
+  });
+
+  it("keeps the uptime calendar's first day, a Sunday a year back, on the 1st of a month", async () => {
+    // On the 1st, a year back is the 1st too, and the calendar's Sunday falls in
+    // the month before it.
+    const firstOfMonth = new Date(2027, 0, 1, 12).getTime();
+    const calendarStartSec = uptimeCalendarStartSec(new Date(firstOfMonth));
+    expect(new Date(calendarStartSec * 1000).getDay()).toBe(0);
+    const store = new InMemoryHistory();
+    await store.commit(
+      [{ minute: calendarStartSec, wattSeconds: 50, samples: 60, downlinkBits: 0, uplinkBits: 0 }],
+      EMPTY_CURSOR,
+    );
+
+    expect(await store.compactEnergy(firstOfMonth)).toBe(0);
+    expect(await store.readMinutes(calendarStartSec, calendarStartSec)).toHaveLength(1);
   });
 
   it("running it again after everything is already archived is a no-op", async () => {

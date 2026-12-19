@@ -10,6 +10,10 @@ import {
   BEFORE_WINDOW_MS,
   buildOutageReport,
   assignReports,
+  foldDishCheck,
+  initialReportHistorySinceMs,
+  REPORT_RETENTION_DAYS,
+  reportWindowMs,
   type OutageReport,
   type OutageReportInput,
 } from "./postmortem";
@@ -248,6 +252,18 @@ describe("the cause", () => {
     );
     expect(report.cause).toBe("NO_PINGS");
   });
+
+  it("never blames a router event, even one nearer the drop than the dish's", () => {
+    const report = buildOutageReport(
+      input({
+        dishEvents: [
+          event(START - 20_000, 52_000, "EVENT_REASON_OUTAGE_BOOTING"),
+          event(START, 0, "EVENT_REASON_CLIENT_SWITCHING_BAND"),
+        ],
+      }),
+    );
+    expect(report.cause).toBe("BOOTING");
+  });
 });
 
 describe("thermal state touching the outage", () => {
@@ -321,5 +337,92 @@ describe("which event row owns a report", () => {
     const { byEvent, unclaimed } = assignReports([report], [bandSwitch]);
     expect(byEvent.size).toBe(0);
     expect(unclaimed).toEqual([report]);
+  });
+});
+
+describe("how much of a silence was watched", () => {
+  const GAP = 30_000;
+  const fold = (checks: [answered: boolean, atMs: number][]) => {
+    let silence = null;
+    let ended: number | null = null;
+    for (const [answered, atMs] of checks) {
+      ({ silence, endedWatchedMs: ended } = foldDishCheck(silence, answered, atMs, GAP));
+    }
+    return { silence, ended };
+  };
+
+  it("counts every second between checks while this host kept checking", () => {
+    expect(
+      fold([
+        [false, 0],
+        [false, 5_000],
+        [false, 10_000],
+        [true, 15_000],
+      ]).ended,
+    ).toBe(15_000);
+  });
+
+  it("leaves out a gap this host slept through", () => {
+    // Failed at 23:48, slept, woke at 07:00 still failing every 5 s, and the
+    // dish answered at 07:52.
+    const wokeAt = 7 * 3_600_000 + 12 * 60_000;
+    const awakeChecks = Array.from(
+      { length: (52 * 60_000) / 5_000 },
+      (_, index): [boolean, number] => [false, wokeAt + index * 5_000],
+    );
+    const ended = fold([[false, 0], ...awakeChecks, [true, wokeAt + 52 * 60_000]]).ended;
+    expect(ended).toBe(GAP + 52 * 60_000);
+  });
+
+  it("ends nothing on a reply when no check had failed", () => {
+    expect(
+      fold([
+        [true, 0],
+        [true, 5_000],
+      ]),
+    ).toEqual({ silence: null, ended: null });
+  });
+
+  it("keeps the silence open between failed checks", () => {
+    expect(
+      fold([
+        [false, 0],
+        [false, 5_000],
+      ]),
+    ).toEqual({
+      silence: { lastFailedMs: 5_000, watchedMs: 5_000 },
+      ended: null,
+    });
+  });
+
+  it("puts it on a dish silence's report, never past the silence itself", () => {
+    const report = buildOutageReport(
+      input({ source: "dishUnreachable", watchedMs: 60_000, samples: [] }),
+    );
+    expect(report.watchedMs).toBe(60_000);
+    expect(
+      buildOutageReport(input({ source: "dishUnreachable", watchedMs: 3_600_000, samples: [] }))
+        .watchedMs,
+    ).toBe(report.durationMs);
+    expect(buildOutageReport(input({ watchedMs: 60_000 }))).not.toHaveProperty("watchedMs");
+    expect(buildOutageReport(input({ source: "dishUnreachable", samples: [] }))).not.toHaveProperty(
+      "watchedMs",
+    );
+  });
+});
+
+describe("the report history window", () => {
+  const DAY = 24 * 3_600_000;
+
+  it("vouches for the last 30 days of a store that already held reports", () => {
+    expect(initialReportHistorySinceMs(START, true)).toBe(START - 30 * DAY);
+    expect(initialReportHistorySinceMs(START, false)).toBe(START);
+  });
+
+  it("answers 30 days unasked and never more than retention", () => {
+    expect(reportWindowMs(null)).toBe(30 * DAY);
+    expect(reportWindowMs("abc")).toBe(30 * DAY);
+    expect(reportWindowMs("90")).toBe(90 * DAY);
+    expect(reportWindowMs("5000")).toBe(REPORT_RETENTION_DAYS * DAY);
   });
 });

@@ -77,6 +77,24 @@ export function startOfYearSec(now: Date): number {
   return Math.floor(date.getTime() / 1000);
 }
 
+/** The uptime calendar's first day, epoch seconds: the Sunday of the week a year
+ *  back, so its first week column is full rather than one stray day. */
+export function uptimeCalendarStartSec(now: Date): number {
+  const date = new Date(now);
+  date.setHours(0, 0, 0, 0);
+  date.setDate(date.getDate() - 364 - date.getDay());
+  return Math.floor(date.getTime() / 1000);
+}
+
+/** The oldest minute the stores keep at full detail: the start of the month the
+ *  uptime calendar begins in, so every day it draws is held day by day. Anything
+ *  older is folded into monthly rows. */
+export function minuteRetentionStartSec(now: Date): number {
+  const date = new Date(uptimeCalendarStartSec(now) * 1000);
+  date.setDate(1);
+  return Math.floor(date.getTime() / 1000);
+}
+
 /** Local start of the calendar month a minute falls in, epoch seconds. */
 export function monthKeyOf(minuteSec: number): number {
   const date = new Date(minuteSec * 1000);

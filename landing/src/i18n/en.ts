@@ -29,6 +29,7 @@ export const en = {
     faq: "FAQ",
     more: "More",
     privacy: "Privacy",
+    changelog: "Changelog",
     contribute: "Contribute",
     orderStarlink: "Order Starlink",
     github: "Dishylink on GitHub",
@@ -55,6 +56,7 @@ export const en = {
     features: "Features",
     reviews: "Reviews",
     privacy: "Privacy",
+    changelog: "Changelog",
     faq: "FAQ",
     github: "GitHub",
     bug: "Report a bug",
@@ -421,6 +423,14 @@ export const en = {
     title: "Privacy policy — Dishylink",
     description:
       "What the Dishylink app does with your data: everything it measures stays on your machine, and connecting a Starlink account is optional.",
+  },
+
+  changelog: {
+    title: "Changelog — Dishylink",
+    description: "Every Dishylink release and what changed in it.",
+    eyebrow: "Changelog",
+    heading: "What's new in Dishylink",
+    intro: "Every release, newest first, with what changed in each one.",
   },
 
   review: {
