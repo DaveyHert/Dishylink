@@ -148,7 +148,11 @@ export function CloudDataUsage({ active }: { active: boolean }) {
         />
       )}
 
-      <CycleBars cycle={cycle} />
+      {cycle.dailyData?.length ? (
+        <CycleBars cycle={cycle} />
+      ) : (
+        <EmptyState className='py-14'>{t("cloudUsage.noDailyUsage")}</EmptyState>
+      )}
       <div className='mt-1 text-[12px] font-medium'>
         {t("cloudUsage.cycleRange", {
           start: cycleDate(cycle.startDate),

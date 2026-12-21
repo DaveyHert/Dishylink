@@ -49,6 +49,7 @@
     "unreachable": "Não foi possível acessar o serviço de uso da Starlink. Verifique sua internet e tente novamente.",
     "loading": "Carregando dados de faturamento da Starlink…",
     "noCycle": "A Starlink ainda não informou um ciclo de faturamento para esta linha de serviço.",
+    "noDailyUsage": "Nenhum dado usado neste ciclo de faturamento.",
     "data": "Dados",
     "usageLimit": "Limite de uso:",
     "includedUnlimited": "{{allowance}} incluídos (ilimitado)",

@@ -108,4 +108,30 @@ describe("CloudDataUsage", () => {
     expect(text()).not.toContain("463");
     expect(text()).toContain("unlimited");
   });
+
+  test("keeps 0 GB and says no data was used when a cycle has no daily figures", async () => {
+    stubUsage({
+      content: {
+        servicePlan: { usageLimitGB: 100_000 },
+        dataBuckets: [{ name: "Residential Data" }],
+        billingCyclesAnnotated: [
+          {
+            startDate: "2026-06-06T00:00:00+00:00",
+            endDate: "2026-07-06T00:00:00+00:00",
+            totalAmountGB: 0,
+            dailyData: [],
+          },
+        ],
+      },
+    });
+    render(<CloudDataUsage active />);
+
+    await waitFor(
+      () => document.querySelector("[data-slot='empty-state']"),
+      "no-usage empty state",
+    );
+    expect(text()).toContain("0 GB");
+    expect(text()).toContain("No data used this billing cycle.");
+    expect(text()).toContain("· billing cycle");
+  });
 });

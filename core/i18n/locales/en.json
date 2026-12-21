@@ -49,6 +49,7 @@
     "unreachable": "Couldn’t reach Starlink’s usage service. Check your internet and try again.",
     "loading": "Loading Starlink billing data…",
     "noCycle": "Starlink hasn’t reported a billing cycle for this service line yet.",
+    "noDailyUsage": "No data used this billing cycle.",
     "data": "Data",
     "usageLimit": "Usage Limit:",
     "includedUnlimited": "{{allowance}} included (unlimited)",

@@ -49,6 +49,7 @@
     "unreachable": "Der Nutzungsdienst von Starlink ist nicht erreichbar. Prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.",
     "loading": "Starlink-Abrechnungsdaten werden geladen…",
     "noCycle": "Starlink hat für diese Serviceleitung noch keinen Abrechnungszeitraum gemeldet.",
+    "noDailyUsage": "In diesem Abrechnungszeitraum wurden keine Daten verbraucht.",
     "data": "Daten",
     "usageLimit": "Nutzungslimit:",
     "includedUnlimited": "{{allowance}} inklusive (unbegrenzt)",
