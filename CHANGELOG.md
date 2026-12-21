@@ -50,6 +50,8 @@ All notable changes to Dishylink are documented here.
 
 - The Windows ARM64 installer no longer leaves out Dishylink.exe and its
   files. (#87)
+- A billing cycle with no data used shows "No data used this billing cycle"
+  instead of a blank chart.
 
 ## [1.3.1] - 2026-11-02
 
