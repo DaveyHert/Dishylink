@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { PlayIcon, SparklesIcon } from "lucide-react";
-import { MediaDialog } from "./MediaDialog";
+import { SparklesIcon } from "lucide-react";
 import type { TranslationKey } from "@core/i18n/resources";
 import { Button } from "../ui/button";
 import { PromptDialog } from "./PromptDialog";
@@ -11,7 +10,6 @@ import { HandHeartIcon } from "../../assets/icons/HandHeartIcon";
 import { StarIcon } from "../../assets/icons/StarIcon";
 import { CoffeeIcon } from "../../assets/icons/CoffeeIcon";
 import { PatreonIcon } from "../../assets/icons/PatreonIcon";
-import { JobmateBanner } from "./JobmateBanner";
 import { promptDue, retirePrompt, snoozePrompt, type PromptId } from "@/lib/promptSchedule";
 import { reviewStore, reviewUrl } from "@/lib/storeReview";
 import {
@@ -55,51 +53,8 @@ const FUNDING: {
   { href: SUPPORT_LINKS.patreon, icon: PatreonIcon, label: "support.patreon" },
 ];
 
-const WALKTHROUGH_EMBED = "https://www.youtube-nocookie.com/embed/BxpOIzJBlg8?autoplay=1&rel=0";
-
-function JobmateCard() {
-  const { t } = useTranslation();
-  return (
-    <button
-      type='button'
-      onClick={() => open(SUPPORT_LINKS.jobmateFromReleaseNotes)}
-      className='group block w-full cursor-pointer overflow-hidden rounded-2xl border-[1.5px] border-[#1a1a1a] bg-card p-0 text-left transition-transform hover:-translate-y-0.5'
-    >
-      <JobmateBanner badge={t("support.new")} tagline={t("support.jobmateTagline")} />
-      <span className='flex items-center gap-3 border-t-[1.5px] border-[#1a1a1a] px-5 py-3.5'>
-        <span className='flex-1 text-[15px] leading-snug font-semibold text-ink'>
-          {t("support.jobmate")}
-        </span>
-        <span
-          aria-hidden
-          className='text-[18px] text-ink-secondary transition-transform group-hover:translate-x-1'
-        >
-          →
-        </span>
-      </span>
-    </button>
-  );
-}
-
 function WhatsNew({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation();
-  const [watching, setWatching] = useState(false);
-
-  if (watching) {
-    return (
-      <MediaDialog title={t("whatsNew.watch")} onDismiss={onDone} onBack={() => setWatching(false)}>
-        <JobmateCard />
-        <iframe
-          src={WALKTHROUGH_EMBED}
-          title={t("whatsNew.watch")}
-          allow='autoplay; encrypted-media; picture-in-picture; fullscreen'
-          allowFullScreen
-          referrerPolicy='strict-origin-when-cross-origin'
-          className='mt-5 block aspect-video w-full rounded-xl border-0 bg-black'
-        />
-      </MediaDialog>
-    );
-  }
 
   return (
     <PromptDialog
@@ -125,20 +80,10 @@ function WhatsNew({ onDone }: { onDone: () => void }) {
       </button>
 
       <div className='mt-7 flex flex-col items-center'>
-        <JobmateCard />
-        <Button
-          variant='outline'
-          size='lg'
-          className='mt-3 w-full cursor-pointer'
-          onClick={() => setWatching(true)}
-        >
-          <PlayIcon />
-          {t("whatsNew.watch")}
-        </Button>
         <button
           type='button'
           onClick={onDone}
-          className='mt-5 cursor-pointer border-0 bg-transparent text-[13px] text-ink-secondary/80 transition-colors hover:text-ink'
+          className='cursor-pointer border-0 bg-transparent text-[13px] text-ink-secondary/80 transition-colors hover:text-ink'
         >
           {t("whatsNew.gotIt")}
         </button>

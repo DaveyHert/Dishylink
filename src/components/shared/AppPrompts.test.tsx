@@ -45,24 +45,13 @@ describe("what's new after an update", () => {
     render(<AppPrompts />);
     await waitForText("Novedades de Dishylink 1.3");
     expect(text()).toContain("Soporte multilingüe.");
-    expect(text()).toContain("Acabamos de lanzar Jobmate");
     button("Entendido");
   });
 
-  test("opens the walkthrough on its own, with Jobmate above and no changelog", async () => {
+  test("carries no Jobmate promotion", async () => {
     render(<AppPrompts />);
-    await waitForText("See Jobmate in action");
-    button("See Jobmate in action").click();
-    await settle();
-
-    expect(document.querySelector("iframe")?.src).toContain(
-      "youtube-nocookie.com/embed/BxpOIzJBlg8",
-    );
-    expect(text()).toContain("We just launched Jobmate");
-    expect(text()).not.toContain("Multi-language support");
-
-    (document.querySelector("button[aria-label='Back']") as HTMLButtonElement).click();
     await waitForText("Multi-language support");
+    expect(text()).not.toContain("Jobmate");
     expect(document.querySelector("iframe")).toBeNull();
   });
 

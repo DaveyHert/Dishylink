@@ -23,7 +23,6 @@ export const SUPPORT_LINKS = {
   linkedin: "http://linkedin.com/in/daveyhert/",
   privacyPolicy: `${REPO}/blob/master/PRIVACY.md`,
   disclaimer: `${REPO}/blob/master/DISCLAIMER.md`,
-  jobmateFromReleaseNotes: `${JOBMATE}&utm_content=release_notes`,
   jobmateFromSupportMenu: `${JOBMATE}&utm_content=support_menu`,
   jobmateVideo: "https://youtu.be/BxpOIzJBlg8",
 };
