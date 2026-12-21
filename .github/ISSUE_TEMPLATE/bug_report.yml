@@ -61,7 +61,7 @@ body:
     attributes:
       label: Dishylink version
       description: Shown in the app, or on the release you downloaded.
-      placeholder: "1.3.1"
+      placeholder: "1.4.0"
     validations:
       required: true
 

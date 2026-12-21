@@ -2,6 +2,55 @@
 
 All notable changes to Dishylink are documented here.
 
+## [1.4.0] - 2026-12-21
+
+### WiFi networks
+
+- Router settings can now manage your WiFi networks, with the same options as
+  the official Starlink app: name, password, Split 2.4 / 5 GHz, hidden
+  network, network mode (Default, Guest or Auto) and subnet. Networks can be
+  added, and any network except the main one can be deleted. After saving,
+  Dishylink counts down the WiFi reload and confirms whether the router shows
+  the change. (#110)
+
+### Uptime
+
+- A new Uptime & SLA panel shows your uptime, outage count, mean time between
+  outages and mean time to recover, with a 12-month calendar of daily
+  connection quality. Uptime is measured from Starlink outages against the
+  time the history recorder was running. (#94)
+- The history recorder now keeps a rolling 12 months of per-minute recording.
+
+### Pausing devices
+
+- "Pause all" pauses every device on the network at once, and lets you choose
+  which devices it covers. (#106)
+- Scheduled pause blocks chosen devices overnight or on the days you pick, and
+  shows up as a rule you can edit or delete in Rules. (#106)
+- Neither ever pauses the computer Dishylink is running on.
+- Deleting a rule always asks first.
+
+### Finding the dish and router
+
+- The dish's address can be changed in Settings, for a Starlink Mini wired in
+  behind another router. Both address settings have a Reset button.
+- When the Starlink app moves the router off 192.168.1.1, Dishylink finds it
+  on Starlink's other subnets without being told the new address. (#120)
+- In Docker, `HOST_LAN_IP` can carry a prefix length so a moved router is
+  found too. (#120)
+
+### Faster and lighter
+
+- The desktop app uses much less CPU and memory while idle. (#114)
+- When the router stops answering, Dishylink asks it less often instead of
+  queueing requests, and returns to the normal rate as soon as it answers.
+  Requests to the dish and router give up after 10 seconds. (#114, #116, #125)
+
+### Fixed
+
+- The Windows ARM64 installer no longer leaves out Dishylink.exe and its
+  files. (#87)
+
 ## [1.3.1] - 2026-11-02
 
 ### Fixed
