@@ -23,6 +23,7 @@ let handleRequest: NodeHandler | null = null;
 let subscribeToAlerts: ((listener: AlertListener) => () => void) | null = null;
 let subscribeToThroughput: ((listener: ThroughputListener) => () => void) | null = null;
 let enableLiveThroughput: ((enabled: boolean) => void) | null = null;
+let saveRecorder: (() => void) | null = null;
 let chargeLanBytes: ((bytes: { receivedBytes: number; sentBytes: number }) => void) | null = null;
 let routerListedByDish: (() => boolean) | null = null;
 
@@ -57,6 +58,7 @@ export async function startCollector(rendererRoot: string): Promise<void> {
   historian.setAccountSessionReader(() => accountSignedIn());
   historian.setHostIdentityReader(() => hostIdentity());
   chargeLanBytes = historian.recordSelfTraffic;
+  saveRecorder = historian.saveBeforeExit;
   handleRequest = historian.handleRequest;
   subscribeToAlerts = historian.onAlertTransitions;
   subscribeToThroughput = historian.onThroughput;
@@ -65,6 +67,11 @@ export async function startCollector(rendererRoot: string): Promise<void> {
   // Last: the first poll can reach a rule that owes a pause, and the pauser above
   // is what sends it.
   historian.start();
+}
+
+/** Save what the recorder holds only in memory, as the app quits. */
+export function saveCollector(): void {
+  saveRecorder?.();
 }
 
 /**
