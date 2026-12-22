@@ -139,7 +139,7 @@ export function TelemetryChart({
 }: TelemetryChartProps) {
   const timeLocale = useTimeLocale();
   const [containerRef, containerWidth] = useElementWidth();
-  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const [pointerX, setPointerX] = useState<number | null>(null);
   const washGradientId = useId();
 
   const plotWidth = Math.max(containerWidth - PLOT_MARGIN.left - PLOT_MARGIN.right, 50);
@@ -263,20 +263,22 @@ export function TelemetryChart({
   // measurement for a moment nothing was measured.
   const maxSnapPx = Math.max((bucketSpanMs / (windowEndMs - windowStartMs)) * plotWidth * 1.5, 8);
 
-  const handlePointerMove = (moveEvent: React.PointerEvent<SVGSVGElement>) => {
-    if (buckets.length === 0) return;
-    const svgRect = moveEvent.currentTarget.getBoundingClientRect();
-    const pointerX = moveEvent.clientX - svgRect.left;
-    let nearestIndex = 0;
-    let nearestDistance = Infinity;
-    buckets.forEach((bucket, bucketIndex) => {
+  // Looked up on every render from where the pointer is, never remembered as a
+  // position in `buckets`: the buckets change under a still pointer, as the window
+  // slides or the range is switched, and a remembered position can fall off the end.
+  let hoveredBucket: BucketPoint | null = null;
+  if (pointerX !== null) {
+    let nearestDistance = maxSnapPx;
+    for (const bucket of buckets) {
       const distance = Math.abs(xForTime(bucket.timestampMs) - pointerX);
-      if (distance < nearestDistance) {
-        nearestDistance = distance;
-        nearestIndex = bucketIndex;
-      }
-    });
-    setHoverIndex(nearestDistance > maxSnapPx ? null : nearestIndex);
+      if (distance >= nearestDistance) continue;
+      nearestDistance = distance;
+      hoveredBucket = bucket;
+    }
+  }
+
+  const handlePointerMove = (moveEvent: React.PointerEvent<SVGSVGElement>) => {
+    setPointerX(moveEvent.clientX - moveEvent.currentTarget.getBoundingClientRect().left);
   };
 
   const plotFrame: PlotFrame = {
@@ -285,7 +287,6 @@ export function TelemetryChart({
     width: plotWidth,
     height: plotHeight,
   };
-  const hoveredBucket = hoverIndex !== null ? buckets[hoverIndex] : null;
   const tooltipOnLeft =
     hoveredBucket !== null && xForTime(hoveredBucket.timestampMs) > containerWidth * 0.62;
 
@@ -295,7 +296,7 @@ export function TelemetryChart({
         width={containerWidth}
         height={height}
         onPointerMove={handlePointerMove}
-        onPointerLeave={() => setHoverIndex(null)}
+        onPointerLeave={() => setPointerX(null)}
       >
         {/* Starlink-style wash: series color fading to transparent below the line */}
         <defs>
