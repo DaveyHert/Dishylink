@@ -42,6 +42,14 @@ only to Starlink.
 Not sure which to pick? On Windows, take Universal. On macOS, take `arm64` for
 Apple silicon (M1 and later) or `x64` for Intel.
 
+On a Mac with [Homebrew](https://brew.sh), you can install it from the terminal
+instead. It picks the right build, skips the first-launch step below, and
+`brew upgrade` keeps it current:
+
+```sh
+brew install --cask daveyhert/tap/dishylink
+```
+
 > **macOS: first launch**
 >
 > The Mac build isn't signed with an Apple Developer ID yet, so macOS blocks it
