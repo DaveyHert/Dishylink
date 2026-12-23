@@ -17,7 +17,7 @@ const STAGED = [
 
 STAGED.forEach((key) => localStorage.removeItem(key));
 localStorage.setItem("dishylink-theme", "dark");
-localStorage.setItem("dishylink-whats-new-seen", "1.3");
+localStorage.setItem("dishylink-whats-new-seen", "1.3.1");
 localStorage.setItem("dishylink-installed-at", String(Date.now() - 2 * DAY_MS));
 // Every build can rate now, and the rating ask outranks the donation one.
 localStorage.setItem("dishylink-prompt-rating", "retired");
@@ -44,10 +44,10 @@ afterAll(() => STAGED.forEach((key) => localStorage.removeItem(key)));
 test("the donation ask follows the release notes later in the same run", async () => {
   render(<AppPrompts />);
   await settle();
-  expect(text()).toContain("What’s new in Dishylink 1.3.1");
-  // Someone on 1.3 sees only what 1.3.1 added.
-  expect(text()).toContain("Faster on busy networks.");
-  expect(text()).not.toContain("Multi-language support.");
+  expect(text()).toContain("What’s new in Dishylink 1.4.0");
+  // Someone on 1.3.1 sees only what 1.4.0 added.
+  expect(text()).toContain("WiFi network management support.");
+  expect(text()).not.toContain("Faster on busy networks.");
 
   button("Got it").click();
   await settle();

@@ -16,7 +16,6 @@ describe("support menu links", () => {
       buyMeACoffee: "https://buymeacoffee.com/daveyhert",
       patreon: "https://www.patreon.com/DaveyHert",
       downloadPage: "https://dishylink.com/#get",
-      releaseNotes: "https://github.com/DaveyHert/dishylink/blob/master/CHANGELOG.md",
       reportIssue: "https://github.com/DaveyHert/dishylink/issues/new?labels=bug",
       requestFeature: "https://buymeacoffee.com/daveyhert/e/591024",
       contact: "mailto:hello@dishylink.com",

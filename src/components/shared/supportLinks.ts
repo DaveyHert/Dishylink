@@ -15,7 +15,6 @@ export const SUPPORT_LINKS = {
   buyMeACoffee: "https://buymeacoffee.com/daveyhert",
   patreon: "https://www.patreon.com/DaveyHert",
   downloadPage: "https://dishylink.com/#get",
-  releaseNotes: `${REPO}/blob/master/CHANGELOG.md`,
   reportIssue: `${REPO}/issues/new?labels=bug`,
   requestFeature: "https://buymeacoffee.com/daveyhert/e/591024",
   contact: "mailto:hello@dishylink.com",

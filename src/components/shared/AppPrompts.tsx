@@ -5,6 +5,8 @@ import type { TranslationKey } from "@core/i18n/resources";
 import { Button } from "../ui/button";
 import { PromptDialog } from "./PromptDialog";
 import { SUPPORT_LINKS } from "./supportLinks";
+import { readLocale } from "@/lib/locale";
+import { releaseNotesSince } from "@/lib/releaseNotes";
 import { HeartIcon } from "../../assets/icons/HeartIcon";
 import { HandHeartIcon } from "../../assets/icons/HandHeartIcon";
 import { StarIcon } from "../../assets/icons/StarIcon";
@@ -53,8 +55,72 @@ const FUNDING: {
   { href: SUPPORT_LINKS.patreon, icon: PatreonIcon, label: "support.patreon" },
 ];
 
+const INLINE_MARKUP = /(\*\*[^*]+\*\*|`[^`]+`)/;
+
+/** The changelog's inline Markdown: **bold** and `code`. */
+function NoteText({ text }: { text: string }) {
+  return text.split(INLINE_MARKUP).map((part, i) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={i} className='font-semibold text-ink'>
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return (
+        <code key={i} className='rounded bg-surface px-1 py-0.5 font-mono text-[0.9em]'>
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return part;
+  });
+}
+
+function FullReleaseNotes() {
+  const releases = releaseNotesSince(whatsNewLastSeen(), readLocale());
+
+  return (
+    <div className='mt-7 text-left'>
+      {releases.map((release) => (
+        <section key={release.version} className='mt-8 first:mt-0'>
+          {releases.length > 1 && (
+            <h3 className='border-b border-hairline pb-2 font-mono text-[15px] font-semibold text-ink'>
+              {release.version}
+            </h3>
+          )}
+          {release.sections.map((section, sectionIndex) => (
+            <div key={sectionIndex} className='mt-5 first:mt-0'>
+              {section.title && (
+                <h4 className='font-mono text-[11px] tracking-[0.2em] text-ink-muted uppercase'>
+                  {section.title}
+                </h4>
+              )}
+              <ul className='mt-2 list-disc space-y-2 pl-5 text-[14px] leading-relaxed text-ink-secondary marker:text-ink-muted'>
+                {section.items.map((item, itemIndex) =>
+                  item.bullet ? (
+                    <li key={itemIndex}>
+                      <NoteText text={item.text} />
+                    </li>
+                  ) : (
+                    <p key={itemIndex} className='-ml-5'>
+                      <NoteText text={item.text} />
+                    </p>
+                  ),
+                )}
+              </ul>
+            </div>
+          ))}
+        </section>
+      ))}
+    </div>
+  );
+}
+
 function WhatsNew({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation();
+  const [showingFullNotes, setShowingFullNotes] = useState(false);
 
   return (
     <PromptDialog
@@ -62,28 +128,41 @@ function WhatsNew({ onDone }: { onDone: () => void }) {
       title={t("whatsNew.title", { version: WHATS_NEW_RELEASE })}
       onDismiss={onDone}
     >
-      <ul className='mt-7 list-disc space-y-2.5 pl-5 text-left text-[14px] leading-relaxed text-ink-secondary marker:text-ink-muted'>
-        {highlightsSince(whatsNewLastSeen()).map(({ title, body }) => (
-          <li key={body}>
-            {title && <strong className='font-semibold text-ink'>{t(title)} </strong>}
-            {t(body)}
-          </li>
-        ))}
-      </ul>
+      {showingFullNotes ? (
+        <FullReleaseNotes />
+      ) : (
+        <ul className='mt-7 list-disc space-y-2.5 pl-5 text-left text-[14px] leading-relaxed text-ink-secondary marker:text-ink-muted'>
+          {highlightsSince(whatsNewLastSeen()).map(({ title, body }) => (
+            <li key={body}>
+              {title && <strong className='font-semibold text-ink'>{t(title)} </strong>}
+              {t(body)}
+            </li>
+          ))}
+        </ul>
+      )}
 
       <button
         type='button'
-        onClick={() => open(SUPPORT_LINKS.releaseNotes)}
+        onClick={() => setShowingFullNotes((showing) => !showing)}
         className='mt-5 cursor-pointer border-0 bg-transparent text-[13px] text-ink-secondary transition-colors hover:text-ink'
       >
-        {t("whatsNew.releaseNotes")} →
+        {showingFullNotes ? `← ${t("common.back")}` : `${t("whatsNew.releaseNotes")} →`}
       </button>
 
       <div className='mt-7 flex flex-col items-center'>
+        <Button
+          variant='outline'
+          size='lg'
+          className='w-full max-w-[320px] cursor-pointer'
+          onClick={() => open(SUPPORT_LINKS.buyMeACoffee)}
+        >
+          <CoffeeIcon />
+          {t("support.buyMeACoffee")}
+        </Button>
         <button
           type='button'
           onClick={onDone}
-          className='cursor-pointer border-0 bg-transparent text-[13px] text-ink-secondary/80 transition-colors hover:text-ink'
+          className='mt-4 cursor-pointer border-0 bg-transparent text-[13px] text-ink-secondary/80 transition-colors hover:text-ink'
         >
           {t("whatsNew.gotIt")}
         </button>
