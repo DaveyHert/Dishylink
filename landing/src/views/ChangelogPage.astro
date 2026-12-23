@@ -6,22 +6,23 @@ import Footer from "../components/Footer.astro";
 import { CHANGELOG } from "../constants";
 import { useLocale } from "../i18n";
 
-const { t } = useLocale(Astro);
-const changelog = await getEntry("changelog", "changelog");
+const { locale, t } = useLocale(Astro);
+const changelog =
+  locale === "en"
+    ? await getEntry("changelog", "changelog")
+    : await getEntry("changelogTranslations", locale);
 if (!changelog) {
-  throw new Error("CHANGELOG.md is missing from the repo root");
+  throw new Error(
+    locale === "en"
+      ? "CHANGELOG.md is missing from the repo root"
+      : `src/content/changelog/${locale}.md is missing`,
+  );
 }
 const { Content } = await render(changelog);
 ---
 
-<Base
-  title={t.changelog.title}
-  description={t.changelog.description}
-  path={CHANGELOG}
-  translated={false}
-  fill
->
-  <Nav languages={false} />
+<Base title={t.changelog.title} description={t.changelog.description} path={CHANGELOG} fill>
+  <Nav />
 
   <main class="mx-auto w-full max-w-3xl flex-1 px-5 pt-20 pb-28 sm:pt-28">
     <header class="border-b border-rule pb-10">

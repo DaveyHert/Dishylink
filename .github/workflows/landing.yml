@@ -3,7 +3,8 @@ name: Deploy landing
 on:
   push:
     branches: [master]
-    paths: ["landing/**", ".github/workflows/landing.yml"]
+    # The changelog and privacy pages render these root files.
+    paths: ["landing/**", "CHANGELOG.md", "PRIVACY.md", ".github/workflows/landing.yml"]
   # Publishing a release changes what the site advertises: the download buttons
   # resolve their URLs from the newest published release at build time, so the
   # site has to rebuild once that release exists.

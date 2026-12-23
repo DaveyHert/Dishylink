@@ -13,6 +13,11 @@ const changelog = defineCollection({
   loader: glob({ pattern: "CHANGELOG.md", base: ".." }),
 });
 
+// The changelog's other languages, one file per language code (es.md, fr.md, …).
+const changelogTranslations = defineCollection({
+  loader: glob({ pattern: "*.md", base: "./src/content/changelog" }),
+});
+
 // The policy's other languages, one file per language code (es.md, fr.md, …).
 const privacy = defineCollection({
   loader: glob({ pattern: "*.md", base: "./src/content/privacy" }),
@@ -39,4 +44,4 @@ const blog = defineCollection({
     }),
 });
 
-export const collections = { policies, privacy, changelog, blog };
+export const collections = { policies, privacy, changelog, changelogTranslations, blog };

@@ -31,8 +31,7 @@ const links: (NavLink | { label: string; children: NavLink[] })[] = [
     label: t.nav.more,
     children: [
       { label: t.nav.privacy, href: local(PRIVACY) },
-      // English only for now, so no language prefix: /es/changelog/ would 404.
-      { label: t.nav.changelog, href: CHANGELOG },
+      { label: t.nav.changelog, href: local(CHANGELOG) },
       { label: t.nav.contribute, href: GITHUB },
     ],
   },
