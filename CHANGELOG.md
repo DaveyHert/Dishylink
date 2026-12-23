@@ -2,7 +2,7 @@
 
 All notable changes to Dishylink are documented here.
 
-## [1.4.0] - 2026-12-21
+## [1.4.0] - 2026-12-23
 
 ### WiFi networks
 
@@ -45,6 +45,10 @@ All notable changes to Dishylink are documented here.
 - When the router stops answering, Dishylink asks it less often instead of
   queueing requests, and returns to the normal rate as soon as it answers.
   Requests to the dish and router give up after 10 seconds. (#114, #116, #125)
+- The window no longer grows in memory while it stays hidden. (#118)
+- Closing the Network or Settings panel frees its device history and stops
+  its router requests, even when closed before they finish. (#119, #121)
+- The history recorder writes about a tenth as much to disk. (#115)
 
 ### Fixed
 
@@ -52,6 +56,8 @@ All notable changes to Dishylink are documented here.
   files. (#87)
 - A billing cycle with no data used shows "No data used this billing cycle"
   instead of a blank chart.
+- Resting the pointer on a chart while its readings change no longer crashes
+  the dashboard. (#117)
 
 ## [1.3.1] - 2026-11-02
 
