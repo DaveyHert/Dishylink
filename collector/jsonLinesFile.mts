@@ -28,6 +28,7 @@ import {
   readFileSync,
   readSync,
   renameSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { dirname } from "node:path";
@@ -188,17 +189,26 @@ export function appendJsonLines<Row>(filePath: string, rows: readonly Row[]): vo
 
 /**
  * The same atomic replace for stores holding one JSON document rather than a
- * row-per-line log — the telemetry snapshot and the two client odometers. They
- * need the crash safety for the same reason and should not carry their own copy
- * of the dance.
+ * row-per-line log: the device totals, the device groups and the metering rules.
  */
 export function writeJsonAtomically(filePath: string, value: unknown): void {
   replaceFileAtomically(filePath, JSON.stringify(value));
 }
 
-/** Write to a sibling temp file, then rename it over the target. */
+/** Write to a sibling temp file, then rename it over the target. A failure takes the
+ *  temp file with it: on a full disk, a partial one would hold the space that every
+ *  other store needs for its next append. */
 function replaceFileAtomically(filePath: string, contents: string): void {
   const temporaryPath = `${filePath}.tmp`;
-  writeFileSync(temporaryPath, contents);
-  renameSync(temporaryPath, filePath);
+  try {
+    writeFileSync(temporaryPath, contents);
+    renameSync(temporaryPath, filePath);
+  } catch (error) {
+    try {
+      rmSync(temporaryPath, { force: true });
+    } catch {
+      // the failure worth reporting is the one that led here
+    }
+    throw error;
+  }
 }

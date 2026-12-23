@@ -500,6 +500,8 @@ export class TelemetryAccumulator {
    * ring, so one reading lands on the handful of samples it spans — a step-wise
    * series, which is what a point-in-time value honestly is. A field left null
    * stays null on those samples rather than repeating the last known value.
+   *
+   * Returns the whole series, and which of its samples this poll added.
    */
   ingest(
     history: DishHistoryJson,
@@ -508,9 +510,9 @@ export class TelemetryAccumulator {
     /** Skips the decode below when a caller already has it (avoids re-unrolling
      *  the same ring buffer twice in one poll cycle). */
     precomputedWindow?: ReturnType<typeof decodeHistoryWindow>,
-  ): TelemetrySample[] {
+  ): { samples: TelemetrySample[]; fresh: TelemetrySample[] } {
     const window = precomputedWindow ?? decodeHistoryWindow(history, nowMs);
-    if (window.samples.length === 0) return this.samples;
+    if (window.samples.length === 0) return { samples: this.samples, fresh: [] };
 
     // Which samples are new is decided by the shared, pure selectFreshSamples: by
     // counter normally, by timestamp when a reboot has run the counter backwards
@@ -530,6 +532,6 @@ export class TelemetryAccumulator {
     this.newestCounter = window.newestCounter;
 
     this.trim();
-    return this.samples;
+    return { samples: this.samples, fresh: freshSamples };
   }
 }

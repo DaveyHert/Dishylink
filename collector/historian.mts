@@ -12,7 +12,7 @@
 //
 // Run: npm run historian   (foreground; see collector/README for always-on setup)
 
-import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { networkInterfaces } from "node:os";
 import {
@@ -63,7 +63,8 @@ import {
 import { THERMAL_ALERT_KEYS } from "../core/alertDefinitions.ts";
 import { ClientStore, type ClientReading } from "./clientStore.mts";
 import { RouterBackoff } from "./routerBackoff.mts";
-import { ClientWindow } from "./clientWindow.mts";
+import { ClientWindow, type ClientSample } from "./clientWindow.mts";
+import { migrateJsonArray, WindowLog } from "./windowLog.mts";
 import { resolveRows, foldMinuteCollisions } from "../core/clientHistory.ts";
 import { ClientTotalsStore } from "./clientTotals.mts";
 import { MeterStore } from "./meterStore.mts";
@@ -135,13 +136,15 @@ const DATA_DIR = process.env.HISTORIAN_DATA_DIR ?? resolve("collector/data");
 const PROTOSET_PATH = process.env.HISTORIAN_PROTOSET ?? resolve("public/dish.protoset");
 const DATA_FILE = join(DATA_DIR, "energy.ndjson");
 const LATENCY_FILE = join(DATA_DIR, "latency.ndjson");
-const SAMPLES_SNAPSHOT_FILE = join(DATA_DIR, "samples.json");
+const SAMPLES_FILE = join(DATA_DIR, "samples.ndjson");
+/** The heartbeat of releases up to 1.3.1, which rewrote it every minute. */
+const LEGACY_SAMPLES_FILE = join(DATA_DIR, "samples.json");
 /** Touched every minute, so its age says how long the recorder has been off. */
 const HEARTBEAT_FILE = join(DATA_DIR, "last-alive");
 const THERMAL_FILE = join(DATA_DIR, "thermal.ndjson");
 const EVENTS_FILE = join(DATA_DIR, "events.ndjson");
 const CLIENTS_FILE = join(DATA_DIR, "clients.ndjson");
-const CLIENT_SAMPLES_FILE = join(DATA_DIR, "client-samples.json");
+const CLIENT_SAMPLES_FILE = join(DATA_DIR, "client-samples.ndjson");
 const CLIENT_TOTALS_FILE = join(DATA_DIR, "client-totals.json");
 const METERS_FILE = join(DATA_DIR, "meters.json");
 const DEVICE_GROUPS_FILE = join(DATA_DIR, "device-groups.json");
@@ -234,14 +237,7 @@ const routerOrigins = createRouterOrigins(
  * and they only exist while they are set. Nobody records them but us.
  */
 const SAMPLE_WINDOW_MS = 6 * 3_600_000;
-const SNAPSHOT_EVERY_MS = 60_000;
-/**
- * How often the full-resolution chart windows are saved. Each save rewrites the
- * whole window — megabytes of which only the newest seconds are new — so once a
- * minute came to several gigabytes a day. Under the 15 minutes of history the dish
- * keeps itself, so after a crash its next reply fills the hole in the dish's charts.
- */
-const CHART_SNAPSHOT_EVERY_MS = 10 * 60_000;
+const SAVE_EVERY_MS = 60_000;
 /** A debugging aid, not a store — nothing should ever need more than the most
  *  recent megabyte of it. */
 const LOG_MAX_BYTES = 1_048_576;
@@ -982,6 +978,11 @@ const thermalStore = new ThermalStore(THERMAL_FILE);
 const eventStore = new EventStore(EVENTS_FILE);
 const obstructionStore = new ObstructionStore(OBSTRUCTION_FILE);
 const clientStore = new ClientStore(CLIENTS_FILE);
+migrateJsonArray<ClientSample>(
+  join(DATA_DIR, "client-samples.json"),
+  CLIENT_SAMPLES_FILE,
+  (sample) => sample.atMs,
+);
 const clientWindow = new ClientWindow(CLIENT_SAMPLES_FILE);
 const alertStore = new AlertStore(ALERTS_FILE);
 const postmortemStore = new PostmortemStore(POSTMORTEM_FILE);
@@ -1159,19 +1160,17 @@ const openMinuteBuckets = new Map<number, MinuteBucket>();
 const openLatencyBuckets = new Map<number, LatencyMinuteBucket>();
 
 // Rolling full-resolution window served to the frontend so page reloads (and
-// historian restarts, via the snapshot file) never reset the charts.
+// historian restarts, via the samples file) never reset the charts.
 const sampleWindow = new TelemetryAccumulator(SAMPLE_WINDOW_MS);
 
-function loadSampleSnapshot(): void {
-  if (!existsSync(SAMPLES_SNAPSHOT_FILE)) return;
-  try {
-    const persisted = JSON.parse(readFileSync(SAMPLES_SNAPSHOT_FILE, "utf8")) as TelemetrySample[];
-    const cutoffMs = Date.now() - SAMPLE_WINDOW_MS;
-    latestSamples = sampleWindow.seed(persisted.filter((sample) => sample.timestampMs >= cutoffMs));
-    console.log(`[historian] restored ${latestSamples.length} samples from snapshot`);
-  } catch (error) {
-    console.warn(`[historian] snapshot unreadable, starting fresh: ${(error as Error).message}`);
-  }
+const sampleLog = new WindowLog<TelemetrySample>(SAMPLES_FILE, () =>
+  latestSamples.map(compactSample),
+);
+
+function restoreSamples(): void {
+  const cutoffMs = Date.now() - SAMPLE_WINDOW_MS;
+  latestSamples = sampleWindow.seed(sampleLog.open((sample) => sample.timestampMs >= cutoffMs));
+  console.log(`[historian] restored ${latestSamples.length} samples`);
 }
 
 /**
@@ -1181,11 +1180,11 @@ function loadSampleSnapshot(): void {
  * in the History tab reads "not recorded" rather than implying "nothing
  * happened".
  *
- * The sample snapshot counts too: it was the heartbeat before this file existed,
+ * The older samples file counts too: it was the heartbeat before this one existed,
  * so the first boot after an update has only that to go by.
  */
 function recordRecorderGap(): void {
-  const written = [HEARTBEAT_FILE, SAMPLES_SNAPSHOT_FILE].filter((file) => existsSync(file));
+  const written = [HEARTBEAT_FILE, LEGACY_SAMPLES_FILE].filter((file) => existsSync(file));
   if (written.length === 0) return;
   const lastAliveMs = Math.max(...written.map((file) => statSync(file).mtimeMs));
   const nowMs = Date.now();
@@ -1205,7 +1204,7 @@ function touchHeartbeat(): void {
   }
 }
 
-/** Round for the snapshot/API payload — chart precision, not lab precision. */
+/** Round for the samples file/API payload — chart precision, not lab precision. */
 function compactSample(sample: TelemetrySample): TelemetrySample {
   return {
     timestampMs: sample.timestampMs,
@@ -1214,7 +1213,7 @@ function compactSample(sample: TelemetrySample): TelemetrySample {
     downlinkBps: Math.round(sample.downlinkBps),
     uplinkBps: Math.round(sample.uplinkBps),
     powerW: Math.round(sample.powerW * 10) / 10,
-    // Finite-checked rather than null-checked: a snapshot written before this
+    // Finite-checked rather than null-checked: a file written before this
     // field existed restores it as undefined, which must not become NaN here.
     routerLatencyMs: Number.isFinite(sample.routerLatencyMs)
       ? Math.round(sample.routerLatencyMs! * 10) / 10
@@ -1226,18 +1225,6 @@ function compactSample(sample: TelemetrySample): TelemetrySample {
 }
 
 let latestSamples: TelemetrySample[] = [];
-
-function writeSampleSnapshot(): void {
-  if (latestSamples.length === 0) return;
-  try {
-    // temp + rename so a crash mid-write never tears the snapshot
-    const tempPath = `${SAMPLES_SNAPSHOT_FILE}.tmp`;
-    writeFileSync(tempPath, JSON.stringify(latestSamples.map(compactSample)));
-    renameSync(tempPath, SAMPLES_SNAPSHOT_FILE);
-  } catch (error) {
-    console.warn(`[historian] snapshot write failed: ${(error as Error).message}`);
-  }
-}
 
 /**
  * Caps launchd's redirected stdout/stderr logs, which otherwise grow forever.
@@ -1633,10 +1620,10 @@ async function poll(): Promise<void> {
 
   // Stamped onto the samples this poll appends, from the status pollAlerts read
   // at the top of this same cycle — so the router series persists in the
-  // snapshot alongside the dish's and answers the same 15M/1H/6H filter.
+  // samples file alongside the dish's and answers the same 15M/1H/6H filter.
   const now = Date.now();
   const window = decodeHistoryWindow(history, now);
-  latestSamples = sampleWindow.ingest(
+  const { samples, fresh } = sampleWindow.ingest(
     history,
     now,
     {
@@ -1645,6 +1632,8 @@ async function poll(): Promise<void> {
     },
     window,
   );
+  latestSamples = samples;
+  sampleLog.add(fresh.map(compactSample));
   const perMinute = foldSamplesToMinutes(window.samples);
   // Fold the same window's latency into per-minute histogram buckets so day/week
   // quality can be summarised without the 6h raw-sample window.
@@ -2114,8 +2103,14 @@ if (process.env.HISTORIAN_EMBED !== "1") {
   });
 }
 
-loadSampleSnapshot();
+// Reads the age of the older samples file, which the migration then deletes.
 recordRecorderGap();
+migrateJsonArray<TelemetrySample>(
+  LEGACY_SAMPLES_FILE,
+  SAMPLES_FILE,
+  (sample) => sample.timestampMs,
+);
+restoreSamples();
 // Seed device totals from history already on disk before the first poll, so a
 // fresh install opens with real figures instead of zero. No-op after a restart,
 // which reloads the accumulated totals from their own snapshot instead.
@@ -2136,12 +2131,11 @@ const pollObstructionCycle = nonOverlapping(pollObstruction);
 export function start(): void {
   void pollCycle();
   setInterval(() => void pollCycle(), POLL_MS);
-  setInterval(touchHeartbeat, SNAPSHOT_EVERY_MS);
-  setInterval(writeSampleSnapshot, CHART_SNAPSHOT_EVERY_MS);
+  setInterval(save, SAVE_EVERY_MS);
   setInterval(() => {
     rotateLogIfLarge(OUT_LOG_FILE);
     rotateLogIfLarge(ERR_LOG_FILE);
-  }, SNAPSHOT_EVERY_MS);
+  }, SAVE_EVERY_MS);
   // Clients run on their own timers: the router keeps no history, so nothing is
   // recoverable after the fact. Polling is fast enough to catch each counter step
   // as it happens; recording runs at 1 Hz and is what sets chart resolution. One
@@ -2152,8 +2146,6 @@ export function start(): void {
   void pollObstructionCycle();
   setInterval(() => void pollObstructionCycle(), 300_000);
   setInterval(recordClients, CLIENTS_RECORD_MS);
-  setInterval(() => clientWindow.snapshot(), CHART_SNAPSHOT_EVERY_MS);
-  setInterval(() => clientTotals.snapshot(), SNAPSHOT_EVERY_MS);
   setInterval(() => {
     const folded = store.compact();
     if (folded > 0)
@@ -2184,16 +2176,17 @@ export function start(): void {
 // itself, once its pauser and account reader are in place.
 if (process.env.HISTORIAN_EMBED !== "1") start();
 
-/** Save everything held only in memory. For a host to call as it quits. */
-export function saveBeforeExit(): void {
+/** Save everything held only in memory. Runs every minute, and for a host to call as
+ *  it quits. */
+export function save(): void {
   touchHeartbeat();
-  writeSampleSnapshot();
-  clientWindow.snapshot();
+  sampleLog.save();
+  clientWindow.save();
   clientTotals.snapshot();
 }
 
 function saveAndExit(): void {
-  saveBeforeExit();
+  save();
   process.exit(0);
 }
 process.on("SIGTERM", saveAndExit);

@@ -4,8 +4,9 @@
 // Membership lives here rather than being read back off the projected rules, so a
 // pooled allowance is always divided across the devices the user named.
 
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { writeJsonAtomically } from "./jsonLinesFile.mts";
 import {
   newGroupId,
   resolveGroupMembers,
@@ -42,12 +43,10 @@ export class DeviceGroupStore {
 
   private persist(): void {
     try {
-      const tempPath = `${this.filePath}.tmp`;
-      writeFileSync(
-        tempPath,
-        JSON.stringify({ version: VERSION, groups: this.groups } as Snapshot),
-      );
-      renameSync(tempPath, this.filePath);
+      writeJsonAtomically(this.filePath, {
+        version: VERSION,
+        groups: this.groups,
+      } satisfies Snapshot);
     } catch {
       // a failed write costs the group change on a restart, not the recorder
     }

@@ -1,7 +1,7 @@
 // The raw window is what makes the per-device chart dense from the moment it
 // opens, so the cases that matter are the ones that quietly empty it: samples
 // ageing out, a device that goes away and stops being written to, and a restart
-// reading back a snapshot that has since gone stale.
+// reading back a file that has since gone stale.
 
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,7 +16,7 @@ let file: string;
 beforeEach(() => {
   dir = join(tmpdir(), `clientwindow-${Date.now()}-${Math.random().toString(36).slice(2)}`);
   mkdirSync(dir, { recursive: true });
-  file = join(dir, "client-samples.json");
+  file = join(dir, "client-samples.ndjson");
 });
 
 afterEach(() => {
@@ -90,7 +90,7 @@ describe("ClientWindow.ingest", () => {
     expect(window.samples().map((s) => s.downMbps)).not.toContain(18);
   });
 
-  // Samples restored from a snapshot written before keying carry no `key`. The
+  // Samples restored from a file written before keying carry no `key`. The
   // window keeps them under their MAC and hands them back unfiltered; deciding
   // which device may claim them needs `sharedMacs`, which lives in the odometer,
   // so it happens in the /api/clients handler and not here.
@@ -98,7 +98,7 @@ describe("ClientWindow.ingest", () => {
     const now = Date.now();
     writeFileSync(
       file,
-      JSON.stringify([{ macAddress: MAC, atMs: now - 2_000, downMbps: 7, upMbps: 1 }]),
+      JSON.stringify({ macAddress: MAC, atMs: now - 2_000, downMbps: 7, upMbps: 1 }) + "\n",
     );
     const window = new ClientWindow(file);
     window.ingest([reading(9, MAC, "101")], now);
@@ -151,37 +151,40 @@ describe("ClientWindow.samples since", () => {
   });
 });
 
-describe("ClientWindow snapshot", () => {
+describe("ClientWindow file", () => {
   it("restores the window across a restart", () => {
     const first = new ClientWindow(file);
     first.ingest([reading(2)], Date.now() - 1_000);
     first.ingest([reading(3)], Date.now());
-    first.snapshot();
+    first.save();
 
     const reopened = new ClientWindow(file);
     expect(reopened.samples(MAC).map((sample) => sample.downMbps)).toEqual([2, 3]);
   });
 
-  it("discards a snapshot whose samples have aged out while the historian was down", () => {
-    const stale: ClientSample[] = [
-      { macAddress: MAC, atMs: Date.now() - 45 * MINUTE_MS, downMbps: 8, upMbps: 1 },
-    ];
-    writeFileSync(file, JSON.stringify(stale));
+  it("discards a file whose samples have aged out while the historian was down", () => {
+    const stale: ClientSample = {
+      macAddress: MAC,
+      atMs: Date.now() - 45 * MINUTE_MS,
+      downMbps: 8,
+      upMbps: 1,
+    };
+    writeFileSync(file, JSON.stringify(stale) + "\n");
 
     expect(new ClientWindow(file).samples(MAC)).toEqual([]);
   });
 
-  it("starts empty rather than refusing to boot on a corrupt snapshot", () => {
+  it("starts empty rather than refusing to boot on a corrupt file", () => {
     writeFileSync(file, "{ this is not json");
     expect(new ClientWindow(file).samples()).toEqual([]);
   });
 
-  it("rounds to three decimals so the snapshot stays small", () => {
+  it("rounds to three decimals so the file stays small", () => {
     const window = new ClientWindow(file);
     window.ingest([reading(1.23456789)], Date.now());
-    window.snapshot();
+    window.save();
 
-    const persisted = JSON.parse(readFileSync(file, "utf8")) as ClientSample[];
-    expect(persisted[0].downMbps).toBe(1.235);
+    const persisted = JSON.parse(readFileSync(file, "utf8")) as ClientSample;
+    expect(persisted.downMbps).toBe(1.235);
   });
 });
