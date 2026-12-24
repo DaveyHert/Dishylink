@@ -1,7 +1,14 @@
 // The end-first reads stand in for reading a whole log, so what they must never do
 // is answer differently from one.
 
-import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -11,6 +18,8 @@ import {
   readJsonLines,
   readJsonLinesNewestFirst,
   readMinuteRange,
+  writeJsonAtomically,
+  writeJsonLinesAtomically,
 } from "./jsonLinesFile.mts";
 
 let dir: string;
@@ -86,5 +95,15 @@ describe("minute logs", () => {
     writeLog(5_000);
     expect(oldestMinute(file)).toBe(0);
     expect(newestMinute(file)).toBe(4_999 * 60);
+  });
+});
+
+describe("atomic replaces", () => {
+  it("leave no temp file behind when they fail", () => {
+    // A directory in the target's place refuses the rename, once the temp file is written.
+    mkdirSync(file);
+    expect(() => writeJsonLinesAtomically(file, [{ minute: 0 }])).toThrow();
+    expect(() => writeJsonAtomically(file, {})).toThrow();
+    expect(readdirSync(dir)).toEqual(["log.ndjson"]);
   });
 });

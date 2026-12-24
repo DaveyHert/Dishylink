@@ -160,7 +160,8 @@ export function useDishTelemetry(): DishTelemetry {
       try {
         const history = await client.getHistory(AbortSignal.timeout(4_000));
         if (disposed) return;
-        setSamples([...accumulatorRef.current.ingest(history, Date.now(), routerReadings)]);
+        const { samples } = accumulatorRef.current.ingest(history, Date.now(), routerReadings);
+        setSamples([...samples]);
         const events = decodeOutageEvents(history);
         setOutageEvents((previous) => (sameOutageEvents(previous, events) ? previous : events));
       } catch {

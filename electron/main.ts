@@ -808,7 +808,7 @@ void app.whenReady().then(async () => {
 // via the tray's Quit. Hence no quit on window-all-closed.
 app.on("window-all-closed", () => {});
 
-// The recorder saves its large files only every ten minutes.
+// The recorder saves once a minute; this saves what came after the last one.
 app.on("will-quit", saveCollector);
 
 app.on("activate", showWindow);

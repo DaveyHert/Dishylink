@@ -58,7 +58,7 @@ export async function startCollector(rendererRoot: string): Promise<void> {
   historian.setAccountSessionReader(() => accountSignedIn());
   historian.setHostIdentityReader(() => hostIdentity());
   chargeLanBytes = historian.recordSelfTraffic;
-  saveRecorder = historian.saveBeforeExit;
+  saveRecorder = historian.save;
   handleRequest = historian.handleRequest;
   subscribeToAlerts = historian.onAlertTransitions;
   subscribeToThroughput = historian.onThroughput;

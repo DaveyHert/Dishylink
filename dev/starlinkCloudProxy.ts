@@ -210,6 +210,14 @@ export async function dispatchCloudRequest(
   sendJson(res, status, body);
 }
 
+/** Save as the dev server stops. Ahead of the other exit listeners, because one of them
+ *  releases the lock on the files being saved. */
+export function saveWhenStopped(save: () => void, host: NodeJS.Process = process): void {
+  host.prependOnceListener("exit", save);
+  // Ctrl-C ends the process without an exit event unless something handles it.
+  host.once("SIGINT", () => host.exit(130));
+}
+
 /** Vite plugin: serves /cloud/* from the user's own starlink.com session, held in
  *  a local .starlink-cookie file. */
 export function starlinkCloudProxy(): Plugin {
@@ -247,6 +255,7 @@ export function starlinkCloudProxy(): Plugin {
           // Last: the first poll can reach a rule that owes a pause, and the
           // pauser above is what sends it.
           historian.start();
+          saveWhenStopped(historian.save);
         } catch (error) {
           // A second dev server would serve a window that records nothing, so the
           // one collector already running is worth stopping this one over. The

@@ -1,5 +1,7 @@
+import { EventEmitter } from "node:events";
 import { describe, it, expect } from "vitest";
 import { createCloudHandler, deviceTelemetryFrom } from "../cloud/starlinkCloudHandler.ts";
+import { saveWhenStopped } from "./starlinkCloudProxy.ts";
 
 // A minimal Response stand-in for the injected fetch.
 function jsonResponse(status: number, body: unknown, setCookie?: string) {
@@ -172,5 +174,17 @@ describe("deviceTelemetryFrom", () => {
     });
     expect(out.ut1.obstructionPct).toBeUndefined();
     expect(Number.isNaN(out.ut1.obstructionPct as number)).toBe(false);
+  });
+});
+
+describe("saveWhenStopped", () => {
+  it("saves once on Ctrl-C, before the data directory's lock is released", () => {
+    const order: string[] = [];
+    const host = new EventEmitter();
+    Object.assign(host, { exit: () => host.emit("exit") });
+    host.once("exit", () => order.push("release"));
+    saveWhenStopped(() => order.push("save"), host as unknown as NodeJS.Process);
+    host.emit("SIGINT");
+    expect(order).toEqual(["save", "release"]);
   });
 });

@@ -11,8 +11,9 @@
 // read together on every poll and a device held by a rule that did not survive
 // the same write is exactly the state neither of them should ever be in.
 
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { writeJsonAtomically } from "./jsonLinesFile.mts";
 import {
   announcementSubject,
   chargedBytes,
@@ -112,16 +113,11 @@ export class MeterStore {
 
   private persist(): void {
     try {
-      const tempPath = `${this.filePath}.tmp`;
-      writeFileSync(
-        tempPath,
-        JSON.stringify({
-          version: VERSION,
-          rules: this.rules,
-          pauses: [...this.blocks.values()],
-        } satisfies Snapshot),
-      );
-      renameSync(tempPath, this.filePath);
+      writeJsonAtomically(this.filePath, {
+        version: VERSION,
+        rules: this.rules,
+        pauses: [...this.blocks.values()],
+      } satisfies Snapshot);
     } catch {
       // a failed write costs the rule change on a restart, not the recorder
     }

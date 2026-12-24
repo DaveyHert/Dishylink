@@ -40,7 +40,7 @@ const RETENTION_MS = 6 * 3_600_000;
 describe("TelemetryAccumulator router latency stamping", () => {
   it("stamps the reading on every sample the poll appends", () => {
     const accumulator = new TelemetryAccumulator(RETENTION_MS);
-    const samples = accumulator.ingest(ring(3), Date.now(), { latencyMs: 18.6 });
+    const { samples } = accumulator.ingest(ring(3), Date.now(), { latencyMs: 18.6 });
     expect(samples.map((sample) => sample.routerLatencyMs)).toEqual([18.6, 18.6, 18.6]);
   });
 
@@ -49,9 +49,10 @@ describe("TelemetryAccumulator router latency stamping", () => {
     const nowMs = Date.now();
     accumulator.ingest(ring(2), nowMs, { latencyMs: 18.6 });
     // Next poll: two further samples, router unreachable.
-    const samples = accumulator.ingest(ring(4), nowMs + 2000, {});
+    const { samples, fresh } = accumulator.ingest(ring(4), nowMs + 2000, {});
 
     expect(samples).toHaveLength(4);
+    expect(fresh).toEqual(samples.slice(2));
     expect(samples.slice(0, 2).map((sample) => sample.routerLatencyMs)).toEqual([18.6, 18.6]);
     expect(samples.slice(2).map((sample) => sample.routerLatencyMs)).toEqual([null, null]);
   });
@@ -60,7 +61,7 @@ describe("TelemetryAccumulator router latency stamping", () => {
     const accumulator = new TelemetryAccumulator(RETENTION_MS);
     const nowMs = Date.now();
     accumulator.ingest(ring(2), nowMs, {});
-    const samples = accumulator.ingest(ring(3), nowMs + 1000, { latencyMs: 21.4 });
+    const { samples } = accumulator.ingest(ring(3), nowMs + 1000, { latencyMs: 21.4 });
 
     // The first two predate the reading and must stay empty.
     expect(samples.slice(0, 2).map((sample) => sample.routerLatencyMs)).toEqual([null, null]);
@@ -72,7 +73,7 @@ describe("TelemetryAccumulator router latency stamping", () => {
     const nowMs = Date.now();
     accumulator.ingest(ring(2), nowMs, { latencyMs: 18.6, pingSuccessPercent: 98.11 });
     // Next poll: latency answered, ping success did not.
-    const samples = accumulator.ingest(ring(4), nowMs + 2000, { latencyMs: 19.1 });
+    const { samples } = accumulator.ingest(ring(4), nowMs + 2000, { latencyMs: 19.1 });
 
     expect(samples.slice(0, 2).map((sample) => sample.routerPingSuccessPercent)).toEqual([
       98.11, 98.11,

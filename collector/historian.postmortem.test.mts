@@ -15,6 +15,7 @@ import { join } from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { SYSTEM_ALERTS } from "../core/alertDefinitions.ts";
 import type { TelemetrySample } from "../core/telemetry.ts";
+import { writeJsonLinesAtomically } from "./jsonLinesFile.mts";
 
 const DATA_DIR = mkdtempSync(join(tmpdir(), "historian-postmortem-"));
 const POSTMORTEMS_FILE = join(DATA_DIR, "postmortems.ndjson");
@@ -70,7 +71,7 @@ function sample(timestampMs: number): TelemetrySample {
 const samples: TelemetrySample[] = Array.from({ length: 300 }, (_, second) =>
   sample(WINDOW_START + second * 1000),
 );
-writeFileSync(join(DATA_DIR, "samples.json"), JSON.stringify(samples));
+writeJsonLinesAtomically(join(DATA_DIR, "samples.ndjson"), samples);
 
 process.env.HISTORIAN_DATA_DIR = DATA_DIR;
 process.env.HISTORIAN_EMBED = "1";

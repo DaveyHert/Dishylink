@@ -6,8 +6,9 @@
 // restore the snapshot at startup, write it back on snapshot(). The default
 // MAX_GAP window (a ~1 Hz recorder's ceiling) is right for the historian's poll.
 
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { writeJsonAtomically } from "./jsonLinesFile.mts";
 import { ClientTotalsCore, migrateSnapshot, type ClientTotal } from "../core/clientTotals.ts";
 
 export type { ClientTotal };
@@ -35,9 +36,7 @@ export class ClientTotalsStore extends ClientTotalsCore {
   /** Persist so a restart resumes the running totals rather than seeding anew. */
   snapshot(): void {
     try {
-      const tempPath = `${this.filePath}.tmp`;
-      writeFileSync(tempPath, JSON.stringify(this.toSnapshot()));
-      renameSync(tempPath, this.filePath);
+      writeJsonAtomically(this.filePath, this.toSnapshot());
     } catch {
       // a failed snapshot costs at most the interval's accumulation on a restart
     }
