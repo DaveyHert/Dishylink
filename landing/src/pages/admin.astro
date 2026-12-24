@@ -58,7 +58,13 @@ import Footer from "../components/Footer.astro";
     body.className = "min-w-0 flex-1";
     const meta = document.createElement("p");
     meta.className = "text-sm text-ink-3";
-    meta.textContent = `${"★".repeat(review.stars)}${"☆".repeat(5 - review.stars)} · ${review.name ?? "Anonymous"} · ${review.platform} · ${review.created_at} · ${review.status}`;
+    const stars = document.createElement("span");
+    stars.className = "text-gold";
+    stars.textContent = `${"★".repeat(review.stars)}${"☆".repeat(5 - review.stars)}`;
+    meta.append(
+      stars,
+      ` · ${review.name ?? "Anonymous"} · ${review.platform} · ${review.created_at} · ${review.status}`,
+    );
     const text = document.createElement("p");
     text.className = "mt-1.5 text-ink";
     text.textContent = review.text;
