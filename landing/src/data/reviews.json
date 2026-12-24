@@ -1,9 +1,9 @@
 {
-  "fetchedAt": "2026-12-19",
+  "fetchedAt": "2026-12-24",
   "ratings": {
     "chrome": {
       "average": 5,
-      "count": 56
+      "count": 60
     },
     "firefox": {
       "average": 5,
@@ -14,27 +14,27 @@
       "count": 1
     }
   },
-  "supporters": 83,
+  "supporters": 93,
   "reviews": [
     {
-      "id": "chrome:d68b34e8-e2db-44ce-9696-68a92342cb15",
+      "id": "chrome:8e2d3d46-35a4-486c-ad00-b16aa6d6cc78",
       "source": "chrome",
-      "name": "Justin B.",
+      "name": "George T.",
       "stars": 5,
-      "text": "Tip-top little application that is a useful tool to visualise what your Starlink device is doing without having to sift through an app on your phone. Much easier to see what's going on.",
-      "date": "2026-12-14",
+      "text": "Very useful",
+      "date": "2026-12-22",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-d68b34e8-e2db-44ce-9696-68a92342cb15.webp"
+      "avatar": "/avatars/chrome-8e2d3d46-35a4-486c-ad00-b16aa6d6cc78.webp"
     },
     {
-      "id": "firefox:2775233",
+      "id": "firefox:2805711",
       "source": "firefox",
-      "name": "landry",
+      "name": "vasil",
       "stars": 5,
-      "text": "Very cool app. Highly recommend if You wish to have a complete dashboard with all relevant information about your starlink",
-      "date": "2026-10-22",
-      "url": "https://addons.mozilla.org/addon/dishylink/reviews/2775233/",
-      "avatar": "/avatars/firefox-2775233.webp"
+      "text": "So far, so good on Ubuntu 26.04.1 LTS",
+      "date": "2026-12-13",
+      "url": "https://addons.mozilla.org/addon/dishylink/reviews/2805711/",
+      "avatar": "/avatars/firefox-2805711.webp"
     },
     {
       "id": "edge:7845ce22-b866-0228-4f40-d9a631ec8f80",
@@ -48,14 +48,14 @@
       "avatar": "/avatars/edge-7845ce22-b866-0228-4f40-d9a631ec8f80.webp"
     },
     {
-      "id": "supporter:16627346",
+      "id": "supporter:16688869",
       "source": "supporter",
-      "name": "36x86",
+      "name": "Tim S.",
       "stars": null,
-      "text": "I love the functionality that DishyLink provides, it's a fantastic tool for an already great service. Great work!",
-      "date": "2026-12-18",
+      "text": "Awesome and super useful app. Thanks for developing it and releasing it to the world.",
+      "date": "2026-12-24",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-16627346.webp"
+      "avatar": "/avatars/supporter-16688869.webp"
     },
     {
       "id": "producthunt:confidence-onumabor",
@@ -68,14 +68,14 @@
       "avatar": "/avatars/producthunt-confidence-onumabor.webp"
     },
     {
-      "id": "reddit:MegaDeKay",
+      "id": "reddit:Primary_Ad_7837",
       "source": "reddit",
-      "name": "MegaDeKay",
+      "name": "Primary_Ad_7837",
       "stars": null,
-      "text": "I just installed the Firefox extension and it is FANTASTIC. Thank you so much! I almost never have my phone on so having this available in a browser on my Linux PC is wonderful. You rock!",
-      "date": "2026-10-27",
-      "url": "https://www.reddit.com/r/Starlink/comments/1xfu3jg/",
-      "avatar": "/avatars/reddit-MegaDeKay.webp"
+      "text": "Tremendous update. One of my favorite apps of all time. It runs 24/7 on a windows mini pc in my office output to a small 24\" monitor next to my desk. 10/10 recommend!",
+      "date": "2026-12-23",
+      "url": "https://www.reddit.com/user/DaveyHert/submitted/",
+      "avatar": "/avatars/reddit-Primary-Ad-7837.webp"
     },
     {
       "id": "youtube:UgxD_z4qCTegEKV5H1l4AaABAg",
@@ -83,39 +83,39 @@
       "name": "lawoffices9616",
       "stars": null,
       "text": "I really like the top bar. Nice large, easy to read at a glance numbers. I also like the graphs when I want more detail.",
-      "date": "2026-11-19",
+      "date": "2026-11-24",
       "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=UgxD_z4qCTegEKV5H1l4AaABAg",
       "avatar": "/avatars/youtube-UgxD-z4qCTegEKV5H1l4AaABAg.webp"
     },
     {
-      "id": "chrome:a37cebb2-116f-4957-b46c-8b1a27edf7bd",
+      "id": "chrome:fb8564e9-4dbc-481c-922c-983876d27195",
       "source": "chrome",
-      "name": "Coltin F.",
+      "name": "Mojo J.",
       "stars": 5,
-      "text": "Absolutely amazing. Used it after we got our brand new router from Starlink for free. Works wonders, even in Canada.",
-      "date": "2026-12-08",
+      "text": "very handy app",
+      "date": "2026-12-21",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-a37cebb2-116f-4957-b46c-8b1a27edf7bd.webp"
+      "avatar": "/avatars/chrome-fb8564e9-4dbc-481c-922c-983876d27195.webp"
     },
     {
-      "id": "firefox:2765583",
+      "id": "firefox:2775233",
       "source": "firefox",
-      "name": "Firefox user",
+      "name": "landry",
       "stars": 5,
-      "text": "Impressive, wish it for Linux tho ;)",
-      "date": "2026-10-10",
-      "url": "https://addons.mozilla.org/addon/dishylink/reviews/2765583/",
-      "avatar": "/avatars/firefox-2765583.webp"
+      "text": "Very cool app. Highly recommend if You wish to have a complete dashboard with all relevant information about your starlink",
+      "date": "2026-10-22",
+      "url": "https://addons.mozilla.org/addon/dishylink/reviews/2775233/",
+      "avatar": "/avatars/firefox-2775233.webp"
     },
     {
-      "id": "supporter:16609554",
+      "id": "supporter:16682667",
       "source": "supporter",
-      "name": "Martin",
+      "name": "Marcelo O.",
       "stars": null,
-      "text": "Thanks David, I absolutely love DishyLink particularly as I have ditched the Starlink router and plugged the dish straight into my DrayTek router so now I have more functionality than the Starlink Router provided. I love the alignment screen and using this have aligned my dish to less that one degree. Thanks again. Martin",
-      "date": "2026-12-17",
+      "text": "Thank you very much. It’s excellent.",
+      "date": "2026-12-23",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-16609554.webp"
+      "avatar": "/avatars/supporter-16682667.webp"
     },
     {
       "id": "producthunt:brittany-joiner",
@@ -128,14 +128,14 @@
       "avatar": "/avatars/producthunt-brittany-joiner.webp"
     },
     {
-      "id": "reddit:aceweboe",
+      "id": "reddit:southerndoc911",
       "source": "reddit",
-      "name": "aceweboe",
+      "name": "southerndoc911",
       "stars": null,
-      "text": "This is becoming quite the useful Starlink monitoring tool!",
-      "date": "2026-10-04",
-      "url": "https://www.reddit.com/user/aceweboe/submitted/",
-      "avatar": "/avatars/reddit-aceweboe.webp"
+      "text": "Love this app! Thank you for developing it! …",
+      "date": "2026-12-23",
+      "url": "https://www.reddit.com/user/DaveyHert/submitted/",
+      "avatar": "/avatars/reddit-southerndoc911.webp"
     },
     {
       "id": "youtube:UgxUB5Jebkq2-efz8PB4AaABAg",
@@ -143,39 +143,39 @@
       "name": "mattpobursky850",
       "stars": null,
       "text": "This is awesome! I've been wanting a desktop App for a long time. I hope they do a native Linux version but the browser extension will work for now.",
-      "date": "2026-10-20",
+      "date": "2026-10-25",
       "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=UgxUB5Jebkq2-efz8PB4AaABAg",
       "avatar": "/avatars/youtube-UgxUB5Jebkq2-efz8PB4AaABAg.webp"
     },
     {
-      "id": "chrome:967a44ac-5032-4d81-9538-ae005f6a54fd",
+      "id": "chrome:7bae89f3-43cf-4a44-beff-041b0fec093c",
       "source": "chrome",
-      "name": "Rob R.",
+      "name": "Doug S.",
       "stars": 5,
-      "text": "Outstanding! These folks are Fine Americans!",
-      "date": "2026-12-02",
+      "text": "Great application for starlink if you want more information on your connection",
+      "date": "2026-12-20",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-967a44ac-5032-4d81-9538-ae005f6a54fd.webp"
+      "avatar": "/avatars/chrome-7bae89f3-43cf-4a44-beff-041b0fec093c.webp"
     },
     {
-      "id": "firefox:2753128",
+      "id": "firefox:2765583",
       "source": "firefox",
-      "name": "SkidKid276",
+      "name": "Firefox user",
       "stars": 5,
-      "text": "Very cool browser extension. Gives the details that the nerds want!",
-      "date": "2026-09-29",
-      "url": "https://addons.mozilla.org/addon/dishylink/reviews/2753128/",
-      "avatar": "/avatars/firefox-2753128.webp"
+      "text": "Impressive, wish it for Linux tho ;)",
+      "date": "2026-10-10",
+      "url": "https://addons.mozilla.org/addon/dishylink/reviews/2765583/",
+      "avatar": "/avatars/firefox-2765583.webp"
     },
     {
-      "id": "supporter:16584710",
+      "id": "supporter:16680880",
       "source": "supporter",
-      "name": "Dave R.",
+      "name": "Michael B.",
       "stars": null,
-      "text": "Love dishylink",
-      "date": "2026-12-14",
+      "text": "excellent job",
+      "date": "2026-12-23",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-16584710.webp"
+      "avatar": "/avatars/supporter-16680880.webp"
     },
     {
       "id": "producthunt:alexander-kaiser",
@@ -188,54 +188,54 @@
       "avatar": "/avatars/producthunt-alexander-kaiser.webp"
     },
     {
-      "id": "reddit:zerbey",
+      "id": "reddit:GeekCohenAU",
       "source": "reddit",
-      "name": "zerbey",
+      "name": "GeekCohenAU",
       "stars": null,
-      "text": "This has become an essential tool, I use it almost every day.",
-      "date": "2026-10-04",
-      "url": "https://www.reddit.com/user/aceweboe/submitted/",
-      "avatar": "/avatars/reddit-zerbey.webp"
+      "text": "I love this app. …",
+      "date": "2026-12-23",
+      "url": "https://www.reddit.com/user/DaveyHert/submitted/",
+      "avatar": "/avatars/reddit-GeekCohenAU.webp"
     },
     {
-      "id": "youtube:UgwkmJ0cft5GR5z9bdd4AaABAg",
+      "id": "youtube:UgziHvLFinXKczr6Xr94AaABAg",
       "source": "youtube",
-      "name": "RetiredOldManEric",
+      "name": "DeathBlade94",
       "stars": null,
-      "text": "Installed the windowz version and Firefox extension. This program/extension kicks butt! I think SpaceX/Starlink needs to hook up with the creator, pay them some serious coin to purchase it, hire them to continue updating/improving it, and provide this to owners/users.",
-      "date": "2026-10-20",
-      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=UgwkmJ0cft5GR5z9bdd4AaABAg",
-      "avatar": "/avatars/youtube-UgwkmJ0cft5GR5z9bdd4AaABAg.webp"
+      "text": "Been using this for over a month now and it’s nice.",
+      "date": "2026-10-25",
+      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=UgziHvLFinXKczr6Xr94AaABAg",
+      "avatar": "/avatars/youtube-UgziHvLFinXKczr6Xr94AaABAg.webp"
     },
     {
-      "id": "chrome:4e908df2-77aa-42b6-aa95-dd6a8510fb45",
+      "id": "chrome:d68b34e8-e2db-44ce-9696-68a92342cb15",
       "source": "chrome",
-      "name": "Davis P.",
+      "name": "Justin B.",
       "stars": 5,
-      "text": "Nice job. Great app to run in Chrome. Thank you for all the hard work and sharing your creation with all of us. Greatly appreciated!",
-      "date": "2026-11-12",
+      "text": "Tip-top little application that is a useful tool to visualise what your Starlink device is doing without having to sift through an app on your phone. Much easier to see what's going on.",
+      "date": "2026-12-14",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-4e908df2-77aa-42b6-aa95-dd6a8510fb45.webp"
+      "avatar": "/avatars/chrome-d68b34e8-e2db-44ce-9696-68a92342cb15.webp"
     },
     {
-      "id": "firefox:2751087",
+      "id": "firefox:2753128",
       "source": "firefox",
-      "name": "tom",
+      "name": "SkidKid276",
       "stars": 5,
-      "text": "What Elon should have given us",
-      "date": "2026-09-24",
-      "url": "https://addons.mozilla.org/addon/dishylink/reviews/2751087/",
-      "avatar": "/avatars/firefox-2751087.webp"
+      "text": "Very cool browser extension. Gives the details that the nerds want!",
+      "date": "2026-09-29",
+      "url": "https://addons.mozilla.org/addon/dishylink/reviews/2753128/",
+      "avatar": "/avatars/firefox-2753128.webp"
     },
     {
-      "id": "supporter:16564099",
+      "id": "supporter:16662929",
       "source": "supporter",
-      "name": "Ronnie M.",
+      "name": "Anonymous",
       "stars": null,
-      "text": "Thank you for Dishylink!",
-      "date": "2026-12-12",
+      "text": "great app!!",
+      "date": "2026-12-21",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-16564099.webp"
+      "avatar": "/avatars/supporter-16662929.webp"
     },
     {
       "id": "bandaancha:natanael",
@@ -249,14 +249,66 @@
       "avatar": "/avatars/bandaancha-natanael.webp"
     },
     {
-      "id": "reddit:breannazoey",
+      "id": "reddit:EnvironmentalBit3792",
       "source": "reddit",
-      "name": "breannazoey",
+      "name": "EnvironmentalBit3792",
       "stars": null,
-      "text": "I wasn't aware this utility existed, this is so neat. Thanks for the post!",
-      "date": "2026-10-04",
-      "url": "https://www.reddit.com/user/aceweboe/submitted/",
-      "avatar": "/avatars/reddit-breannazoey.webp"
+      "text": "Excellent work, I was looking for a similar app and came across this one",
+      "date": "2026-12-23",
+      "url": "https://www.reddit.com/user/DaveyHert/submitted/",
+      "avatar": "/avatars/reddit-EnvironmentalBit3792.webp"
+    },
+    {
+      "id": "youtube:UgyVW2VptHXloF2cERZ4AaABAg",
+      "source": "youtube",
+      "name": "edginvestor",
+      "stars": null,
+      "text": "I'm sort of an old school laptop/desktop type of user much more than my using phone. This is really a great app! Covers what has always been missing from the phone app. Great work by the developer of this!",
+      "date": "2026-10-25",
+      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=UgyVW2VptHXloF2cERZ4AaABAg",
+      "avatar": "/avatars/youtube-UgyVW2VptHXloF2cERZ4AaABAg.webp"
+    },
+    {
+      "id": "chrome:a37cebb2-116f-4957-b46c-8b1a27edf7bd",
+      "source": "chrome",
+      "name": "Coltin F.",
+      "stars": 5,
+      "text": "Absolutely amazing. Used it after we got our brand new router from Starlink for free. Works wonders, even in Canada.",
+      "date": "2026-12-08",
+      "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
+      "avatar": "/avatars/chrome-a37cebb2-116f-4957-b46c-8b1a27edf7bd.webp"
+    },
+    {
+      "id": "firefox:2751087",
+      "source": "firefox",
+      "name": "tom",
+      "stars": 5,
+      "text": "What Elon should have given us",
+      "date": "2026-09-24",
+      "url": "https://addons.mozilla.org/addon/dishylink/reviews/2751087/",
+      "avatar": "/avatars/firefox-2751087.webp"
+    },
+    {
+      "id": "supporter:16660920",
+      "source": "supporter",
+      "name": "Martial",
+      "stars": null,
+      "text": "Super practical and very complete app. All it's missing is an Android or Apple app and everything would be perfect!! Well done again on your work!!",
+      "translatedFrom": "French",
+      "original": "Application super pratique et très complète. Manque juste une application Android ou Apple et tout serait parfait !! Encore bravo pour votre travail !!",
+      "date": "2026-12-21",
+      "url": "https://buymeacoffee.com/daveyhert",
+      "avatar": "/avatars/supporter-16660920.webp"
+    },
+    {
+      "id": "reddit:geo38",
+      "source": "reddit",
+      "name": "geo38",
+      "stars": null,
+      "text": "Thanks for supplying a Docker build. Works great now.",
+      "date": "2026-12-23",
+      "url": "https://www.reddit.com/user/DaveyHert/submitted/",
+      "avatar": "/avatars/reddit-geo38.webp"
     },
     {
       "id": "youtube:Ugxuvr1VpFXSchRv5VB4AaABAg",
@@ -264,9 +316,109 @@
       "name": "ellabelle1277",
       "stars": null,
       "text": "How cool is this! I live in a very rural location in north Idaho that has always had horrid Smartphone service, I never bothered to buy one and just use a simple Kyocera Flip Phone. I had to actually buy a darn smartphone just to be able to install my Starlink Dish! I still have been having to pay for smartphone service to be able to monitor or adjust my Starlink Dish. So this app for a computer is totally awesome and if it works good for me in my location, I can get rid of the annoying smartphone.",
-      "date": "2026-10-20",
+      "date": "2026-10-25",
       "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=Ugxuvr1VpFXSchRv5VB4AaABAg",
       "avatar": "/avatars/youtube-Ugxuvr1VpFXSchRv5VB4AaABAg.webp"
+    },
+    {
+      "id": "chrome:967a44ac-5032-4d81-9538-ae005f6a54fd",
+      "source": "chrome",
+      "name": "Rob R.",
+      "stars": 5,
+      "text": "Outstanding! These folks are Fine Americans!",
+      "date": "2026-12-02",
+      "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
+      "avatar": "/avatars/chrome-967a44ac-5032-4d81-9538-ae005f6a54fd.webp"
+    },
+    {
+      "id": "firefox:2749636",
+      "source": "firefox",
+      "name": "Simple S.",
+      "stars": 5,
+      "text": "This is what I would've written if I had the author's level of expertise in Dishy data.",
+      "date": "2026-09-21",
+      "url": "https://addons.mozilla.org/addon/dishylink/reviews/2749636/",
+      "avatar": "/avatars/firefox-2749636.webp"
+    },
+    {
+      "id": "supporter:16657243",
+      "source": "supporter",
+      "name": "Dan",
+      "stars": null,
+      "text": "Excellent app for Starlink...I hope Musk comes calling with an offer.",
+      "date": "2026-12-21",
+      "url": "https://buymeacoffee.com/daveyhert",
+      "avatar": "/avatars/supporter-16657243.webp"
+    },
+    {
+      "id": "reddit:caikenboeing727",
+      "source": "reddit",
+      "name": "caikenboeing727",
+      "stars": null,
+      "text": "Great app! Love it too.",
+      "date": "2026-12-23",
+      "url": "https://www.reddit.com/user/DaveyHert/submitted/",
+      "avatar": "/avatars/reddit-caikenboeing727.webp"
+    },
+    {
+      "id": "youtube:UgyKByK_Kw1TGLkH4Up4AaABAg",
+      "source": "youtube",
+      "name": "davestarr7112",
+      "stars": null,
+      "text": "Used the browser version. No need to mess with installing software on my Mac. Works great.",
+      "date": "2026-10-25",
+      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=UgyKByK_Kw1TGLkH4Up4AaABAg",
+      "avatar": "/avatars/youtube-UgyKByK-Kw1TGLkH4Up4AaABAg.webp"
+    },
+    {
+      "id": "chrome:4e908df2-77aa-42b6-aa95-dd6a8510fb45",
+      "source": "chrome",
+      "name": "Davis P.",
+      "stars": 5,
+      "text": "Nice job. Great app to run in Chrome. Thank you for all the hard work and sharing your creation with all of us. Greatly appreciated!",
+      "date": "2026-11-12",
+      "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
+      "avatar": "/avatars/chrome-4e908df2-77aa-42b6-aa95-dd6a8510fb45.webp"
+    },
+    {
+      "id": "firefox:2736943",
+      "source": "firefox",
+      "name": "Technology-Warrior",
+      "stars": 5,
+      "text": "Whether you're new to SL or experienced, you need this extension...everything you ever wanted to know about your SL system is one convenient place. Highly recommended.",
+      "date": "2026-08-15",
+      "url": "https://addons.mozilla.org/addon/dishylink/reviews/2736943/",
+      "avatar": "/avatars/firefox-2736943.webp"
+    },
+    {
+      "id": "supporter:16638661",
+      "source": "supporter",
+      "name": "Aleksandr M.",
+      "stars": null,
+      "text": "TOP",
+      "date": "2026-12-19",
+      "url": "https://buymeacoffee.com/daveyhert",
+      "avatar": "/avatars/supporter-16638661.webp"
+    },
+    {
+      "id": "reddit:CMDR-Hooker",
+      "source": "reddit",
+      "name": "CMDR-Hooker",
+      "stars": null,
+      "text": "I love your app! …",
+      "date": "2026-12-23",
+      "url": "https://www.reddit.com/user/DaveyHert/submitted/",
+      "avatar": "/avatars/reddit-CMDR-Hooker.webp"
+    },
+    {
+      "id": "youtube:UgwkmJ0cft5GR5z9bdd4AaABAg",
+      "source": "youtube",
+      "name": "RetiredOldManEric",
+      "stars": null,
+      "text": "Installed the windowz version and Firefox extension. This program/extension kicks butt! I think SpaceX/Starlink needs to hook up with the creator, pay them some serious coin to purchase it, hire them to continue updating/improving it, and provide this to owners/users.",
+      "date": "2026-10-25",
+      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=UgwkmJ0cft5GR5z9bdd4AaABAg",
+      "avatar": "/avatars/youtube-UgwkmJ0cft5GR5z9bdd4AaABAg.webp"
     },
     {
       "id": "chrome:f917217f-5216-4aa5-b975-04baa27b22d8",
@@ -279,14 +431,164 @@
       "avatar": "/avatars/chrome-f917217f-5216-4aa5-b975-04baa27b22d8.webp"
     },
     {
-      "id": "firefox:2749636",
-      "source": "firefox",
-      "name": "Simple S.",
+      "id": "supporter:16627346",
+      "source": "supporter",
+      "name": "36x86",
+      "stars": null,
+      "text": "I love the functionality that DishyLink provides, it's a fantastic tool for an already great service. Great work!",
+      "date": "2026-12-18",
+      "url": "https://buymeacoffee.com/daveyhert",
+      "avatar": "/avatars/supporter-16627346.webp"
+    },
+    {
+      "id": "reddit:MegaDeKay",
+      "source": "reddit",
+      "name": "MegaDeKay",
+      "stars": null,
+      "text": "I just installed the Firefox extension and it is FANTASTIC. Thank you so much! I almost never have my phone on so having this available in a browser on my Linux PC is wonderful. You rock!",
+      "date": "2026-10-27",
+      "url": "https://www.reddit.com/r/Starlink/comments/1xfu3jg/",
+      "avatar": "/avatars/reddit-MegaDeKay.webp"
+    },
+    {
+      "id": "youtube:Ugy5C-N_9DyHJiJAxlp4AaABAg",
+      "source": "youtube",
+      "name": "airizonneed1403",
+      "stars": null,
+      "text": "One more thing that I didn't know I needed until I needed it.",
+      "date": "2026-10-25",
+      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=Ugy5C-N_9DyHJiJAxlp4AaABAg",
+      "avatar": "/avatars/youtube-Ugy5C-N-9DyHJiJAxlp4AaABAg.webp"
+    },
+    {
+      "id": "chrome:e7b88692-d090-4069-b3f0-c02bdec156aa",
+      "source": "chrome",
+      "name": "Jay B.",
       "stars": 5,
-      "text": "This is what I would've written if I had the author's level of expertise in Dishy data.",
-      "date": "2026-09-21",
-      "url": "https://addons.mozilla.org/addon/dishylink/reviews/2749636/",
-      "avatar": "/avatars/firefox-2749636.webp"
+      "text": "10/10 - This app gives me more visibility to my Starlink connection than the native app",
+      "date": "2026-10-30",
+      "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
+      "avatar": "/avatars/chrome-e7b88692-d090-4069-b3f0-c02bdec156aa.webp"
+    },
+    {
+      "id": "supporter:16609554",
+      "source": "supporter",
+      "name": "Martin",
+      "stars": null,
+      "text": "Thanks David, I absolutely love DishyLink particularly as I have ditched the Starlink router and plugged the dish straight into my DrayTek router so now I have more functionality than the Starlink Router provided. I love the alignment screen and using this have aligned my dish to less that one degree. Thanks again. Martin",
+      "date": "2026-12-17",
+      "url": "https://buymeacoffee.com/daveyhert",
+      "avatar": "/avatars/supporter-16609554.webp"
+    },
+    {
+      "id": "reddit:aceweboe",
+      "source": "reddit",
+      "name": "aceweboe",
+      "stars": null,
+      "text": "This is becoming quite the useful Starlink monitoring tool!",
+      "date": "2026-10-04",
+      "url": "https://www.reddit.com/user/aceweboe/submitted/",
+      "avatar": "/avatars/reddit-aceweboe.webp"
+    },
+    {
+      "id": "youtube:UgytjvZ-h13v2jUDBVd4AaABAg",
+      "source": "youtube",
+      "name": "PickMeUpPoetry",
+      "stars": null,
+      "text": "The network and device rules feature is what sold it to me (as someone who was considering a 3rd party router just for this feature). Downloading Dishylink now.",
+      "date": "2026-10-25",
+      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=UgytjvZ-h13v2jUDBVd4AaABAg",
+      "avatar": "/avatars/youtube-UgytjvZ-h13v2jUDBVd4AaABAg.webp"
+    },
+    {
+      "id": "chrome:efc536e8-cbf9-4050-b31b-144cb294dc49",
+      "source": "chrome",
+      "name": "Israel M.",
+      "stars": 5,
+      "text": "Great app with lots of useful info.",
+      "date": "2026-10-30",
+      "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
+      "avatar": "/avatars/chrome-efc536e8-cbf9-4050-b31b-144cb294dc49.webp"
+    },
+    {
+      "id": "supporter:16584710",
+      "source": "supporter",
+      "name": "Dave R.",
+      "stars": null,
+      "text": "Love dishylink",
+      "date": "2026-12-14",
+      "url": "https://buymeacoffee.com/daveyhert",
+      "avatar": "/avatars/supporter-16584710.webp"
+    },
+    {
+      "id": "reddit:zerbey",
+      "source": "reddit",
+      "name": "zerbey",
+      "stars": null,
+      "text": "This has become an essential tool, I use it almost every day.",
+      "date": "2026-10-04",
+      "url": "https://www.reddit.com/user/aceweboe/submitted/",
+      "avatar": "/avatars/reddit-zerbey.webp"
+    },
+    {
+      "id": "youtube:UgwyJMqPhQHocub1_3J4AaABAg",
+      "source": "youtube",
+      "name": "kevinmcelroy8367",
+      "stars": null,
+      "text": "Really like this app. The view of the orbiting satellites is mesmerizing.",
+      "date": "2026-10-25",
+      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=UgwyJMqPhQHocub1_3J4AaABAg",
+      "avatar": "/avatars/youtube-UgwyJMqPhQHocub1-3J4AaABAg.webp"
+    },
+    {
+      "id": "chrome:ba1c019d-3dec-46da-974f-0ddf4d137e58",
+      "source": "chrome",
+      "name": "Stuart G.",
+      "stars": 5,
+      "text": "Great interface, lots of real time info.",
+      "date": "2026-10-23",
+      "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
+      "avatar": "/avatars/chrome-ba1c019d-3dec-46da-974f-0ddf4d137e58.webp"
+    },
+    {
+      "id": "supporter:16564099",
+      "source": "supporter",
+      "name": "Ronnie M.",
+      "stars": null,
+      "text": "Thank you for Dishylink!",
+      "date": "2026-12-12",
+      "url": "https://buymeacoffee.com/daveyhert",
+      "avatar": "/avatars/supporter-16564099.webp"
+    },
+    {
+      "id": "reddit:breannazoey",
+      "source": "reddit",
+      "name": "breannazoey",
+      "stars": null,
+      "text": "I wasn't aware this utility existed, this is so neat. Thanks for the post!",
+      "date": "2026-10-04",
+      "url": "https://www.reddit.com/user/aceweboe/submitted/",
+      "avatar": "/avatars/reddit-breannazoey.webp"
+    },
+    {
+      "id": "youtube:Ugz0dbXsnhdO8KDL-VB4AaABAg",
+      "source": "youtube",
+      "name": "Vicki_Shedd",
+      "stars": null,
+      "text": "No iPhone here so this is a very welcome option. Look forward to using it, thanks Davey.",
+      "date": "2026-10-25",
+      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=Ugz0dbXsnhdO8KDL-VB4AaABAg",
+      "avatar": "/avatars/youtube-Ugz0dbXsnhdO8KDL-VB4AaABAg.webp"
+    },
+    {
+      "id": "chrome:c598a84e-98be-4de9-afab-f5098b2488d1",
+      "source": "chrome",
+      "name": "Wicked O.",
+      "stars": 5,
+      "text": "Good UI Love the real time satellite feed",
+      "date": "2026-10-17",
+      "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
+      "avatar": "/avatars/chrome-c598a84e-98be-4de9-afab-f5098b2488d1.webp"
     },
     {
       "id": "supporter:16537809",
@@ -309,34 +611,24 @@
       "avatar": "/avatars/reddit-GSDer-RIP-Good-Girl.webp"
     },
     {
-      "id": "youtube:UgyVW2VptHXloF2cERZ4AaABAg",
+      "id": "youtube:UgxnIqDR9lLVbFslLnZ4AaABAg",
       "source": "youtube",
-      "name": "edginvestor",
+      "name": "zolalloyd46",
       "stars": null,
-      "text": "I'm sort of an old school laptop/desktop type of user much more than my using phone. This is really a great app! Covers what has always been missing from the phone app. Great work by the developer of this!",
-      "date": "2026-10-20",
-      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=UgyVW2VptHXloF2cERZ4AaABAg",
-      "avatar": "/avatars/youtube-UgyVW2VptHXloF2cERZ4AaABAg.webp"
+      "text": "This is an awesome bit of kit, works great on W11 especially on larger monitors. The smartphone is fine, but fiddly with a small screen. Kudos to the developer",
+      "date": "2026-10-25",
+      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=UgxnIqDR9lLVbFslLnZ4AaABAg",
+      "avatar": "/avatars/youtube-UgxnIqDR9lLVbFslLnZ4AaABAg.webp"
     },
     {
-      "id": "chrome:e7b88692-d090-4069-b3f0-c02bdec156aa",
+      "id": "chrome:9847e5da-db1b-465f-972b-9150b89366a8",
       "source": "chrome",
-      "name": "Jay B.",
+      "name": "Ronald V.",
       "stars": 5,
-      "text": "10/10 - This app gives me more visibility to my Starlink connection than the native app",
-      "date": "2026-10-30",
+      "text": "Amazing interface!",
+      "date": "2026-10-15",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-e7b88692-d090-4069-b3f0-c02bdec156aa.webp"
-    },
-    {
-      "id": "firefox:2736943",
-      "source": "firefox",
-      "name": "Technology-Warrior",
-      "stars": 5,
-      "text": "Whether you're new to SL or experienced, you need this extension...everything you ever wanted to know about your SL system is one convenient place. Highly recommended.",
-      "date": "2026-08-15",
-      "url": "https://addons.mozilla.org/addon/dishylink/reviews/2736943/",
-      "avatar": "/avatars/firefox-2736943.webp"
+      "avatar": "/avatars/chrome-9847e5da-db1b-465f-972b-9150b89366a8.webp"
     },
     {
       "id": "supporter:16461907",
@@ -359,24 +651,24 @@
       "avatar": "/avatars/reddit-rostol.webp"
     },
     {
-      "id": "youtube:UgxnIqDR9lLVbFslLnZ4AaABAg",
+      "id": "youtube:UgxhRhv7a0JneiDN_m14AaABAg",
       "source": "youtube",
-      "name": "zolalloyd46",
+      "name": "MrCanadiandad",
       "stars": null,
-      "text": "This is an awesome bit of kit, works great on W11 especially on larger monitors. The smartphone is fine, but fiddly with a small screen. Kudos to the developer",
-      "date": "2026-10-20",
-      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=UgxnIqDR9lLVbFslLnZ4AaABAg",
-      "avatar": "/avatars/youtube-UgxnIqDR9lLVbFslLnZ4AaABAg.webp"
+      "text": "I like the separate top bar and the graphs. Perfect just the way it is. But I would like to be able to show a split screen with my main Skyline and my Starlink Mini showing live data side-by-side",
+      "date": "2026-10-25",
+      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=UgxhRhv7a0JneiDN_m14AaABAg",
+      "avatar": "/avatars/youtube-UgxhRhv7a0JneiDN-m14AaABAg.webp"
     },
     {
-      "id": "chrome:efc536e8-cbf9-4050-b31b-144cb294dc49",
+      "id": "chrome:46ff12a8-296a-4f13-b7bf-7853f89dbd2c",
       "source": "chrome",
-      "name": "Israel M.",
+      "name": "Bluebeard G.",
       "stars": 5,
-      "text": "Great app with lots of useful info.",
-      "date": "2026-10-30",
+      "text": "Spiffy",
+      "date": "2026-10-10",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-efc536e8-cbf9-4050-b31b-144cb294dc49.webp"
+      "avatar": "/avatars/chrome-46ff12a8-296a-4f13-b7bf-7853f89dbd2c.webp"
     },
     {
       "id": "supporter:16460135",
@@ -404,19 +696,19 @@
       "name": "OurTeslaModelXJourney",
       "stars": null,
       "text": "I had Grok Build install it on my Mac. Works great! It's not just about wanting to avoid the phone; it's about being able to see the data lol.",
-      "date": "2026-10-20",
+      "date": "2026-10-25",
       "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=UgwmbAQ8OiDlUpJ8k854AaABAg",
       "avatar": "/avatars/youtube-UgwmbAQ8OiDlUpJ8k854AaABAg.webp"
     },
     {
-      "id": "chrome:ba1c019d-3dec-46da-974f-0ddf4d137e58",
+      "id": "chrome:a348f5d5-d145-41af-a9bb-35de8afc5141",
       "source": "chrome",
-      "name": "Stuart G.",
+      "name": "Andrew M.",
       "stars": 5,
-      "text": "Great interface, lots of real time info.",
-      "date": "2026-10-23",
+      "text": "works like a charm, well done and very interesting.",
+      "date": "2026-10-09",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-ba1c019d-3dec-46da-974f-0ddf4d137e58.webp"
+      "avatar": "/avatars/chrome-a348f5d5-d145-41af-a9bb-35de8afc5141.webp"
     },
     {
       "id": "supporter:16416449",
@@ -439,24 +731,24 @@
       "avatar": "/avatars/reddit-SampaD22.webp"
     },
     {
-      "id": "youtube:UgziHvLFinXKczr6Xr94AaABAg",
+      "id": "youtube:UgzVknB6dpBigzxROjp4AaABAg",
       "source": "youtube",
-      "name": "DeathBlade94",
+      "name": "joesalyers",
       "stars": null,
-      "text": "Been using this for over a month now and it’s nice.",
-      "date": "2026-10-20",
-      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=UgziHvLFinXKczr6Xr94AaABAg",
-      "avatar": "/avatars/youtube-UgziHvLFinXKczr6Xr94AaABAg.webp"
+      "text": "This is great, the starling iPad app works on the Arm (apple Silicon) Macs but it is a GPU HOG even on a M5 Max chip but this Dishylink App doesn't have the 90% GPU usage that the iPad Starling does on the Mac.",
+      "date": "2026-10-25",
+      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=UgzVknB6dpBigzxROjp4AaABAg",
+      "avatar": "/avatars/youtube-UgzVknB6dpBigzxROjp4AaABAg.webp"
     },
     {
-      "id": "chrome:c598a84e-98be-4de9-afab-f5098b2488d1",
+      "id": "chrome:a2d104bc-9a0b-4d4e-8f2f-524ddd2d7a24",
       "source": "chrome",
-      "name": "Wicked O.",
+      "name": "minoux",
       "stars": 5,
-      "text": "Good UI Love the real time satellite feed",
-      "date": "2026-10-17",
+      "text": "work very well with the apps starlink dish . Elle fonctionne tres bien pour starlink dish",
+      "date": "2026-10-08",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-c598a84e-98be-4de9-afab-f5098b2488d1.webp"
+      "avatar": "/avatars/chrome-a2d104bc-9a0b-4d4e-8f2f-524ddd2d7a24.webp"
     },
     {
       "id": "supporter:16397819",
@@ -479,24 +771,24 @@
       "avatar": "/avatars/reddit-Abe-Frohman.webp"
     },
     {
-      "id": "youtube:UgytjvZ-h13v2jUDBVd4AaABAg",
+      "id": "youtube:UgzwSc2jW_-JZU0X-gV4AaABAg",
       "source": "youtube",
-      "name": "PickMeUpPoetry",
+      "name": "amin08088",
       "stars": null,
-      "text": "The network and device rules feature is what sold it to me (as someone who was considering a 3rd party router just for this feature). Downloading Dishylink now.",
-      "date": "2026-10-20",
-      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=UgytjvZ-h13v2jUDBVd4AaABAg",
-      "avatar": "/avatars/youtube-UgytjvZ-h13v2jUDBVd4AaABAg.webp"
+      "text": "What a wonderful app",
+      "date": "2026-10-25",
+      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=UgzwSc2jW_-JZU0X-gV4AaABAg",
+      "avatar": "/avatars/youtube-UgzwSc2jW-JZU0X-gV4AaABAg.webp"
     },
     {
-      "id": "chrome:9847e5da-db1b-465f-972b-9150b89366a8",
+      "id": "chrome:f3163726-24ad-4aed-9464-1496593ea570",
       "source": "chrome",
-      "name": "Ronald V.",
+      "name": "Justin G.",
       "stars": 5,
-      "text": "Amazing interface!",
-      "date": "2026-10-15",
+      "text": "This is one of the coolest apps I've seen. So much data available in a well organized layout. Well done!",
+      "date": "2026-10-02",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-9847e5da-db1b-465f-972b-9150b89366a8.webp"
+      "avatar": "/avatars/chrome-f3163726-24ad-4aed-9464-1496593ea570.webp"
     },
     {
       "id": "supporter:16362454",
@@ -519,24 +811,24 @@
       "avatar": "/avatars/reddit-DeathBlade94.webp"
     },
     {
-      "id": "youtube:UgxhRhv7a0JneiDN_m14AaABAg",
+      "id": "youtube:Ugxl38EC64xJFIaEUNN4AaABAg",
       "source": "youtube",
-      "name": "MrCanadiandad",
+      "name": "directrix101",
       "stars": null,
-      "text": "I like the separate top bar and the graphs. Perfect just the way it is. But I would like to be able to show a split screen with my main Skyline and my Starlink Mini showing live data side-by-side",
-      "date": "2026-10-20",
-      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=UgxhRhv7a0JneiDN_m14AaABAg",
-      "avatar": "/avatars/youtube-UgxhRhv7a0JneiDN-m14AaABAg.webp"
+      "text": "Nice, I can do more accurate alignhments with this app.",
+      "date": "2026-10-25",
+      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=Ugxl38EC64xJFIaEUNN4AaABAg",
+      "avatar": "/avatars/youtube-Ugxl38EC64xJFIaEUNN4AaABAg.webp"
     },
     {
-      "id": "chrome:46ff12a8-296a-4f13-b7bf-7853f89dbd2c",
+      "id": "chrome:d8dcb9ff-1f48-4f1e-a4b4-6dcde20dfb33",
       "source": "chrome",
-      "name": "Bluebeard G.",
+      "name": "Jerwin E.",
       "stars": 5,
-      "text": "Spiffy",
-      "date": "2026-10-10",
+      "text": "thank you!!",
+      "date": "2026-10-02",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-46ff12a8-296a-4f13-b7bf-7853f89dbd2c.webp"
+      "avatar": "/avatars/chrome-d8dcb9ff-1f48-4f1e-a4b4-6dcde20dfb33.webp"
     },
     {
       "id": "supporter:16337927",
@@ -559,24 +851,26 @@
       "avatar": "/avatars/reddit-KenjiFox.webp"
     },
     {
-      "id": "youtube:UgyKByK_Kw1TGLkH4Up4AaABAg",
+      "id": "youtube:Ugydh7CD7JP6u3Qj1DJ4AaABAg",
       "source": "youtube",
-      "name": "davestarr7112",
+      "name": "WyllCavalcante",
       "stars": null,
-      "text": "Used the browser version. No need to mess with installing software on my Mac. Works great.",
-      "date": "2026-10-20",
-      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=UgyKByK_Kw1TGLkH4Up4AaABAg",
-      "avatar": "/avatars/youtube-UgyKByK-Kw1TGLkH4Up4AaABAg.webp"
+      "text": "This one is way too good!!! My daily Starlink monitoring app! And if you can, folks, donate to the developer! You have no idea how much it helps us and inspires him to improve the app!!!",
+      "translatedFrom": "Portuguese",
+      "original": "Esse é top demais!!! Meu app diário de monitoramento da Starlink! E se possível pessoal doem pro desenvolvedor! Vocês não fazem idéia de como nos ajuda e inspira pra melhorar o app!!!",
+      "date": "2026-09-25",
+      "url": "https://www.youtube.com/watch?v=gfOi7aQ7iUw&lc=Ugydh7CD7JP6u3Qj1DJ4AaABAg",
+      "avatar": "/avatars/youtube-Ugydh7CD7JP6u3Qj1DJ4AaABAg.webp"
     },
     {
-      "id": "chrome:a348f5d5-d145-41af-a9bb-35de8afc5141",
+      "id": "chrome:3e1c7f28-e6dd-47eb-9d6b-9df5f6d12a64",
       "source": "chrome",
-      "name": "Andrew M.",
+      "name": "Skippy U.",
       "stars": 5,
-      "text": "works like a charm, well done and very interesting.",
-      "date": "2026-10-09",
+      "text": "I love all the info at my finger tips. better than iPhone default starlink app",
+      "date": "2026-10-01",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-a348f5d5-d145-41af-a9bb-35de8afc5141.webp"
+      "avatar": "/avatars/chrome-3e1c7f28-e6dd-47eb-9d6b-9df5f6d12a64.webp"
     },
     {
       "id": "supporter:16305043",
@@ -601,24 +895,26 @@
       "avatar": "/avatars/reddit-Chaz28o.webp"
     },
     {
-      "id": "youtube:UgzVknB6dpBigzxROjp4AaABAg",
+      "id": "youtube:UgwkxNMH95vbxjnTvSR4AaABAg",
       "source": "youtube",
-      "name": "joesalyers",
+      "name": "thalesvmr1",
       "stars": null,
-      "text": "This is great, the starling iPad app works on the Arm (apple Silicon) Macs but it is a GPU HOG even on a M5 Max chip but this Dishylink App doesn't have the 90% GPU usage that the iPad Starling does on the Mac.",
-      "date": "2026-10-20",
-      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=UgzVknB6dpBigzxROjp4AaABAg",
-      "avatar": "/avatars/youtube-UgzVknB6dpBigzxROjp4AaABAg.webp"
+      "text": "This program is awesome",
+      "translatedFrom": "Portuguese",
+      "original": "Top d+ esse programa",
+      "date": "2026-09-25",
+      "url": "https://www.youtube.com/watch?v=gfOi7aQ7iUw&lc=UgwkxNMH95vbxjnTvSR4AaABAg",
+      "avatar": "/avatars/youtube-UgwkxNMH95vbxjnTvSR4AaABAg.webp"
     },
     {
-      "id": "chrome:a2d104bc-9a0b-4d4e-8f2f-524ddd2d7a24",
+      "id": "chrome:9d115e01-7b4d-440d-a5bb-f0f8a6b1952b",
       "source": "chrome",
-      "name": "minoux",
+      "name": "Charlles C.",
       "stars": 5,
-      "text": "work very well with the apps starlink dish . Elle fonctionne tres bien pour starlink dish",
-      "date": "2026-10-08",
+      "text": "I take my hats off for the developer! I love this app!",
+      "date": "2026-09-30",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-a2d104bc-9a0b-4d4e-8f2f-524ddd2d7a24.webp"
+      "avatar": "/avatars/chrome-9d115e01-7b4d-440d-a5bb-f0f8a6b1952b.webp"
     },
     {
       "id": "supporter:16300588",
@@ -641,24 +937,26 @@
       "avatar": "/avatars/reddit-Alternative-Shine920.webp"
     },
     {
-      "id": "youtube:UgwyJMqPhQHocub1_3J4AaABAg",
+      "id": "youtube:UgxIVYMMd3io-ifD7-Z4AaABAg",
       "source": "youtube",
-      "name": "kevinmcelroy8367",
+      "name": "joaosarraff1509",
       "stars": null,
-      "text": "Really like this app. The view of the orbiting satellites is mesmerizing.",
-      "date": "2026-10-20",
-      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=UgwyJMqPhQHocub1_3J4AaABAg",
-      "avatar": "/avatars/youtube-UgwyJMqPhQHocub1-3J4AaABAg.webp"
+      "text": "This one is excellent, I haven't seen a better one yet!!",
+      "translatedFrom": "Portuguese",
+      "original": "Esse é excelente, melhor que ele ainda não vi nenhum!!",
+      "date": "2026-09-25",
+      "url": "https://www.youtube.com/watch?v=gfOi7aQ7iUw&lc=UgxIVYMMd3io-ifD7-Z4AaABAg",
+      "avatar": "/avatars/youtube-UgxIVYMMd3io-ifD7-Z4AaABAg.webp"
     },
     {
-      "id": "chrome:f3163726-24ad-4aed-9464-1496593ea570",
+      "id": "chrome:c446abf1-236f-419c-a078-62988c8f44d8",
       "source": "chrome",
-      "name": "Justin G.",
+      "name": "Ton L.",
       "stars": 5,
-      "text": "This is one of the coolest apps I've seen. So much data available in a well organized layout. Well done!",
-      "date": "2026-10-02",
+      "text": "phenomenal app, thanks heaps",
+      "date": "2026-09-30",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-f3163726-24ad-4aed-9464-1496593ea570.webp"
+      "avatar": "/avatars/chrome-c446abf1-236f-419c-a078-62988c8f44d8.webp"
     },
     {
       "id": "supporter:16297776",
@@ -681,24 +979,26 @@
       "avatar": "/avatars/reddit-DestroyYesterday.webp"
     },
     {
-      "id": "youtube:Ugz0dbXsnhdO8KDL-VB4AaABAg",
+      "id": "youtube:UgzKSIhyhusaF_mJ71F4AaABAg",
       "source": "youtube",
-      "name": "Vicki_Shedd",
+      "name": "aldaeciobergaminii",
       "stars": null,
-      "text": "No iPhone here so this is a very welcome option. Look forward to using it, thanks Davey.",
-      "date": "2026-10-20",
-      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=Ugz0dbXsnhdO8KDL-VB4AaABAg",
-      "avatar": "/avatars/youtube-Ugz0dbXsnhdO8KDL-VB4AaABAg.webp"
+      "text": "Loved the app, it's awesome",
+      "translatedFrom": "Portuguese",
+      "original": "Gostei do app top demais",
+      "date": "2026-09-25",
+      "url": "https://www.youtube.com/watch?v=gfOi7aQ7iUw&lc=UgzKSIhyhusaF_mJ71F4AaABAg",
+      "avatar": "/avatars/youtube-UgzKSIhyhusaF-mJ71F4AaABAg.webp"
     },
     {
-      "id": "chrome:d8dcb9ff-1f48-4f1e-a4b4-6dcde20dfb33",
+      "id": "chrome:f78a6846-fa71-4c94-8738-4561a7fe5bc0",
       "source": "chrome",
-      "name": "Jerwin E.",
+      "name": "Ray D.",
       "stars": 5,
-      "text": "thank you!!",
-      "date": "2026-10-02",
+      "text": "Fabulous app! Thanks",
+      "date": "2026-09-29",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-d8dcb9ff-1f48-4f1e-a4b4-6dcde20dfb33.webp"
+      "avatar": "/avatars/chrome-f78a6846-fa71-4c94-8738-4561a7fe5bc0.webp"
     },
     {
       "id": "supporter:16275621",
@@ -721,24 +1021,26 @@
       "avatar": "/avatars/reddit-desertadventurer.webp"
     },
     {
-      "id": "youtube:Ugy5C-N_9DyHJiJAxlp4AaABAg",
+      "id": "youtube:UgyM2fkhIdPavmgwzwd4AaABAg",
       "source": "youtube",
-      "name": "airizonneed1403",
+      "name": "bielneres",
       "stars": null,
-      "text": "One more thing that I didn't know I needed until I needed it.",
-      "date": "2026-10-20",
-      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=Ugy5C-N_9DyHJiJAxlp4AaABAg",
-      "avatar": "/avatars/youtube-Ugy5C-N-9DyHJiJAxlp4AaABAg.webp"
+      "text": "Wow, that's cool! These features are really good",
+      "translatedFrom": "Portuguese",
+      "original": "Eita que massa ! Muito bom essa funcionalidades em",
+      "date": "2026-09-25",
+      "url": "https://www.youtube.com/watch?v=gfOi7aQ7iUw&lc=UgyM2fkhIdPavmgwzwd4AaABAg",
+      "avatar": "/avatars/youtube-UgyM2fkhIdPavmgwzwd4AaABAg.webp"
     },
     {
-      "id": "chrome:3e1c7f28-e6dd-47eb-9d6b-9df5f6d12a64",
+      "id": "chrome:9b49511d-a26c-4c60-ae91-9aff6bb35b7a",
       "source": "chrome",
-      "name": "Skippy U.",
+      "name": "Fonepi L.",
       "stars": 5,
-      "text": "I love all the info at my finger tips. better than iPhone default starlink app",
-      "date": "2026-10-01",
+      "text": "Really amazing. It was annoying to constantly have to check my phone for some basic info",
+      "date": "2026-09-28",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-3e1c7f28-e6dd-47eb-9d6b-9df5f6d12a64.webp"
+      "avatar": "/avatars/chrome-9b49511d-a26c-4c60-ae91-9aff6bb35b7a.webp"
     },
     {
       "id": "supporter:16244386",
@@ -761,24 +1063,14 @@
       "avatar": "/avatars/reddit-usnmustanger.webp"
     },
     {
-      "id": "youtube:UgzwSc2jW_-JZU0X-gV4AaABAg",
-      "source": "youtube",
-      "name": "amin08088",
-      "stars": null,
-      "text": "What a wonderful app",
-      "date": "2026-10-20",
-      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=UgzwSc2jW_-JZU0X-gV4AaABAg",
-      "avatar": "/avatars/youtube-UgzwSc2jW-JZU0X-gV4AaABAg.webp"
-    },
-    {
-      "id": "chrome:9d115e01-7b4d-440d-a5bb-f0f8a6b1952b",
+      "id": "chrome:90a973cb-0d49-439e-adec-066a5b7f0e22",
       "source": "chrome",
-      "name": "Charlles C.",
+      "name": "Lester M.",
       "stars": 5,
-      "text": "I take my hats off for the developer! I love this app!",
-      "date": "2026-09-30",
+      "text": "Works great",
+      "date": "2026-09-28",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-9d115e01-7b4d-440d-a5bb-f0f8a6b1952b.webp"
+      "avatar": "/avatars/chrome-90a973cb-0d49-439e-adec-066a5b7f0e22.webp"
     },
     {
       "id": "supporter:16206254",
@@ -801,24 +1093,14 @@
       "avatar": "/avatars/reddit-Intelligent-Tap-4724.webp"
     },
     {
-      "id": "youtube:Ugxl38EC64xJFIaEUNN4AaABAg",
-      "source": "youtube",
-      "name": "directrix101",
-      "stars": null,
-      "text": "Nice, I can do more accurate alignhments with this app.",
-      "date": "2026-10-20",
-      "url": "https://www.youtube.com/watch?v=eSyFHaO211Q&lc=Ugxl38EC64xJFIaEUNN4AaABAg",
-      "avatar": "/avatars/youtube-Ugxl38EC64xJFIaEUNN4AaABAg.webp"
-    },
-    {
-      "id": "chrome:c446abf1-236f-419c-a078-62988c8f44d8",
+      "id": "chrome:15bc1d39-d69d-47e2-b083-7823a72a947a",
       "source": "chrome",
-      "name": "Ton L.",
+      "name": "Greg M.",
       "stars": 5,
-      "text": "phenomenal app, thanks heaps",
-      "date": "2026-09-30",
+      "text": "VERY GOOD",
+      "date": "2026-09-22",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-c446abf1-236f-419c-a078-62988c8f44d8.webp"
+      "avatar": "/avatars/chrome-15bc1d39-d69d-47e2-b083-7823a72a947a.webp"
     },
     {
       "id": "supporter:16134339",
@@ -841,26 +1123,14 @@
       "avatar": "/avatars/reddit-Metalmilitia777.webp"
     },
     {
-      "id": "youtube:Ugydh7CD7JP6u3Qj1DJ4AaABAg",
-      "source": "youtube",
-      "name": "WyllCavalcante",
-      "stars": null,
-      "text": "This one is way too good!!! My daily Starlink monitoring app! And if you can, folks, donate to the developer! You have no idea how much it helps us and inspires him to improve the app!!!",
-      "translatedFrom": "Portuguese",
-      "original": "Esse é top demais!!! Meu app diário de monitoramento da Starlink! E se possível pessoal doem pro desenvolvedor! Vocês não fazem idéia de como nos ajuda e inspira pra melhorar o app!!!",
-      "date": "2026-09-20",
-      "url": "https://www.youtube.com/watch?v=gfOi7aQ7iUw&lc=Ugydh7CD7JP6u3Qj1DJ4AaABAg",
-      "avatar": "/avatars/youtube-Ugydh7CD7JP6u3Qj1DJ4AaABAg.webp"
-    },
-    {
-      "id": "chrome:f78a6846-fa71-4c94-8738-4561a7fe5bc0",
+      "id": "chrome:6e8f3da9-765e-4b52-9496-c4c2fef87b36",
       "source": "chrome",
-      "name": "Ray D.",
+      "name": "Benjamin D.",
       "stars": 5,
-      "text": "Fabulous app! Thanks",
-      "date": "2026-09-29",
+      "text": "Excellent I love it! Cheers!",
+      "date": "2026-09-22",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-f78a6846-fa71-4c94-8738-4561a7fe5bc0.webp"
+      "avatar": "/avatars/chrome-6e8f3da9-765e-4b52-9496-c4c2fef87b36.webp"
     },
     {
       "id": "supporter:16111446",
@@ -883,26 +1153,14 @@
       "avatar": "/avatars/reddit-Fuzzy-Shift-3516.webp"
     },
     {
-      "id": "youtube:UgwkxNMH95vbxjnTvSR4AaABAg",
-      "source": "youtube",
-      "name": "thalesvmr1",
-      "stars": null,
-      "text": "This program is awesome",
-      "translatedFrom": "Portuguese",
-      "original": "Top d+ esse programa",
-      "date": "2026-09-20",
-      "url": "https://www.youtube.com/watch?v=gfOi7aQ7iUw&lc=UgwkxNMH95vbxjnTvSR4AaABAg",
-      "avatar": "/avatars/youtube-UgwkxNMH95vbxjnTvSR4AaABAg.webp"
-    },
-    {
-      "id": "chrome:9b49511d-a26c-4c60-ae91-9aff6bb35b7a",
+      "id": "chrome:b33a1d72-5d26-40c5-804b-0e8bf8591022",
       "source": "chrome",
-      "name": "Fonepi L.",
+      "name": "Matteo P.",
       "stars": 5,
-      "text": "Really amazing. It was annoying to constantly have to check my phone for some basic info",
-      "date": "2026-09-28",
+      "text": "Super tool!",
+      "date": "2026-09-21",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-9b49511d-a26c-4c60-ae91-9aff6bb35b7a.webp"
+      "avatar": "/avatars/chrome-b33a1d72-5d26-40c5-804b-0e8bf8591022.webp"
     },
     {
       "id": "supporter:16097029",
@@ -925,26 +1183,14 @@
       "avatar": "/avatars/reddit-Straight-Charity9825.webp"
     },
     {
-      "id": "youtube:UgzKSIhyhusaF_mJ71F4AaABAg",
-      "source": "youtube",
-      "name": "aldaeciobergaminii",
-      "stars": null,
-      "text": "Loved the app, it's awesome",
-      "translatedFrom": "Portuguese",
-      "original": "Gostei do app top demais",
-      "date": "2026-09-20",
-      "url": "https://www.youtube.com/watch?v=gfOi7aQ7iUw&lc=UgzKSIhyhusaF_mJ71F4AaABAg",
-      "avatar": "/avatars/youtube-UgzKSIhyhusaF-mJ71F4AaABAg.webp"
-    },
-    {
-      "id": "chrome:90a973cb-0d49-439e-adec-066a5b7f0e22",
+      "id": "chrome:d1933425-00c0-4c2b-9c79-591b38063820",
       "source": "chrome",
-      "name": "Lester M.",
+      "name": "Justinien",
       "stars": 5,
-      "text": "Works great",
-      "date": "2026-09-28",
+      "text": "Super useful",
+      "date": "2026-09-20",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-90a973cb-0d49-439e-adec-066a5b7f0e22.webp"
+      "avatar": "/avatars/chrome-d1933425-00c0-4c2b-9c79-591b38063820.webp"
     },
     {
       "id": "supporter:16084431",
@@ -967,26 +1213,14 @@
       "avatar": "/avatars/reddit-jesshutch81.webp"
     },
     {
-      "id": "youtube:UgxIVYMMd3io-ifD7-Z4AaABAg",
-      "source": "youtube",
-      "name": "joaosarraff1509",
-      "stars": null,
-      "text": "This one is excellent, I haven't seen a better one yet!!",
-      "translatedFrom": "Portuguese",
-      "original": "Esse é excelente, melhor que ele ainda não vi nenhum!!",
-      "date": "2026-09-20",
-      "url": "https://www.youtube.com/watch?v=gfOi7aQ7iUw&lc=UgxIVYMMd3io-ifD7-Z4AaABAg",
-      "avatar": "/avatars/youtube-UgxIVYMMd3io-ifD7-Z4AaABAg.webp"
-    },
-    {
-      "id": "chrome:15bc1d39-d69d-47e2-b083-7823a72a947a",
+      "id": "chrome:4ba94923-096a-45ef-bd03-15d10e3db5ff",
       "source": "chrome",
-      "name": "Greg M.",
+      "name": "Snoww",
       "stars": 5,
-      "text": "VERY GOOD",
-      "date": "2026-09-22",
+      "text": "This is such a great tool for all Starlink users!",
+      "date": "2026-09-15",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-15bc1d39-d69d-47e2-b083-7823a72a947a.webp"
+      "avatar": "/avatars/chrome-4ba94923-096a-45ef-bd03-15d10e3db5ff.webp"
     },
     {
       "id": "supporter:16075940",
@@ -1009,36 +1243,24 @@
       "avatar": "/avatars/reddit-Ok1Count3935.webp"
     },
     {
-      "id": "youtube:UgyM2fkhIdPavmgwzwd4AaABAg",
-      "source": "youtube",
-      "name": "bielneres",
-      "stars": null,
-      "text": "Wow, that's cool! These features are really good",
-      "translatedFrom": "Portuguese",
-      "original": "Eita que massa ! Muito bom essa funcionalidades em",
-      "date": "2026-09-20",
-      "url": "https://www.youtube.com/watch?v=gfOi7aQ7iUw&lc=UgyM2fkhIdPavmgwzwd4AaABAg",
-      "avatar": "/avatars/youtube-UgyM2fkhIdPavmgwzwd4AaABAg.webp"
-    },
-    {
-      "id": "chrome:6e8f3da9-765e-4b52-9496-c4c2fef87b36",
+      "id": "chrome:5464640a-bb7a-4a0e-a84a-d42e752f0517",
       "source": "chrome",
-      "name": "Benjamin D.",
+      "name": "Kris L.",
       "stars": 5,
-      "text": "Excellent I love it! Cheers!",
-      "date": "2026-09-22",
+      "text": "Great and useful plugin.",
+      "date": "2026-08-14",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-6e8f3da9-765e-4b52-9496-c4c2fef87b36.webp"
+      "avatar": "/avatars/chrome-5464640a-bb7a-4a0e-a84a-d42e752f0517.webp"
     },
     {
-      "id": "supporter:16029313",
+      "id": "supporter:16034784",
       "source": "supporter",
-      "name": "Cprendon",
+      "name": "jrjesson",
       "stars": null,
-      "text": "Really appreciate your work on this. I keep it running in the background.",
+      "text": "Wonderful Project!",
       "date": "2026-10-26",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-16029313.webp"
+      "avatar": "/avatars/supporter-16034784.webp"
     },
     {
       "id": "reddit:Bobcat322",
@@ -1051,24 +1273,24 @@
       "avatar": "/avatars/reddit-Bobcat322.webp"
     },
     {
-      "id": "chrome:b33a1d72-5d26-40c5-804b-0e8bf8591022",
+      "id": "chrome:8915329f-7a47-431d-ac68-1491c7e0db75",
       "source": "chrome",
-      "name": "Matteo P.",
+      "name": "Ian S.",
       "stars": 5,
-      "text": "Super tool!",
-      "date": "2026-09-21",
+      "text": "Amazing app. Absolutly amazing.",
+      "date": "2026-08-13",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-b33a1d72-5d26-40c5-804b-0e8bf8591022.webp"
+      "avatar": "/avatars/chrome-8915329f-7a47-431d-ac68-1491c7e0db75.webp"
     },
     {
-      "id": "supporter:16001986",
+      "id": "supporter:16029313",
       "source": "supporter",
-      "name": "ThomasG",
+      "name": "Cprendon",
       "stars": null,
-      "text": "Thanks for the great app.",
-      "date": "2026-10-24",
+      "text": "Really appreciate your work on this. I keep it running in the background.",
+      "date": "2026-10-26",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-16001986.webp"
+      "avatar": "/avatars/supporter-16029313.webp"
     },
     {
       "id": "reddit:stormytimber",
@@ -1081,24 +1303,24 @@
       "avatar": "/avatars/reddit-stormytimber.webp"
     },
     {
-      "id": "chrome:d1933425-00c0-4c2b-9c79-591b38063820",
+      "id": "chrome:d8a028d0-4903-45a2-918e-ebbad27b8f60",
       "source": "chrome",
-      "name": "Justinien",
+      "name": "Victor A.",
       "stars": 5,
-      "text": "Super useful",
-      "date": "2026-09-20",
+      "text": "Cool!",
+      "date": "2026-08-12",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-d1933425-00c0-4c2b-9c79-591b38063820.webp"
+      "avatar": "/avatars/chrome-d8a028d0-4903-45a2-918e-ebbad27b8f60.webp"
     },
     {
-      "id": "supporter:15983231",
+      "id": "supporter:16001986",
       "source": "supporter",
-      "name": "Anonymous",
+      "name": "ThomasG",
       "stars": null,
-      "text": "Great app!! Thanks",
-      "date": "2026-10-22",
+      "text": "Thanks for the great app.",
+      "date": "2026-10-24",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-15983231.webp"
+      "avatar": "/avatars/supporter-16001986.webp"
     },
     {
       "id": "reddit:GoldenEkpendu",
@@ -1111,24 +1333,24 @@
       "avatar": "/avatars/reddit-GoldenEkpendu.webp"
     },
     {
-      "id": "chrome:4ba94923-096a-45ef-bd03-15d10e3db5ff",
+      "id": "chrome:97962f06-6f87-4bfe-8b8e-d2f7ce20d91d",
       "source": "chrome",
-      "name": "Snoww",
+      "name": "Kyle B.",
       "stars": 5,
-      "text": "This is such a great tool for all Starlink users!",
-      "date": "2026-09-15",
+      "text": "Finally - all my Starlink stats in one place! This is exactly what I was looking for. I was tired of flipping between the Starlink app and 192.168.100.1 to check performance. Dishylink puts everything you actually want to know in real-time in one clean, effective dashboard. Super easy to install, works perfectly, and displays way more usefully than the stock options. If you have Starlink, you need this extension. Highly recommended!",
+      "date": "2026-08-10",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-4ba94923-096a-45ef-bd03-15d10e3db5ff.webp"
+      "avatar": "/avatars/chrome-97962f06-6f87-4bfe-8b8e-d2f7ce20d91d.webp"
     },
     {
-      "id": "supporter:15941739",
+      "id": "supporter:15983231",
       "source": "supporter",
-      "name": "rosshasadrone",
+      "name": "Anonymous",
       "stars": null,
-      "text": "thanks so much dude, this is a super dialed app and I used it all the time on my travel gigs when we're out in the wilderness! you rock, treat yoself",
-      "date": "2026-10-18",
+      "text": "Great app!! Thanks",
+      "date": "2026-10-22",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-15941739.webp"
+      "avatar": "/avatars/supporter-15983231.webp"
     },
     {
       "id": "reddit:scjcs",
@@ -1141,24 +1363,24 @@
       "avatar": "/avatars/reddit-scjcs.webp"
     },
     {
-      "id": "chrome:5464640a-bb7a-4a0e-a84a-d42e752f0517",
+      "id": "chrome:61195bc2-93bf-4025-a57e-7dbe02b49da4",
       "source": "chrome",
-      "name": "Kris L.",
+      "name": "Folajomi B.",
       "stars": 5,
-      "text": "Great and useful plugin.",
-      "date": "2026-08-14",
+      "text": "this works amazingly",
+      "date": "2026-08-10",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-5464640a-bb7a-4a0e-a84a-d42e752f0517.webp"
+      "avatar": "/avatars/chrome-61195bc2-93bf-4025-a57e-7dbe02b49da4.webp"
     },
     {
-      "id": "supporter:15926279",
+      "id": "supporter:15941739",
       "source": "supporter",
-      "name": "glawther",
+      "name": "rosshasadrone",
       "stars": null,
-      "text": "Great app! Very appreciated!",
-      "date": "2026-10-17",
+      "text": "thanks so much dude, this is a super dialed app and I used it all the time on my travel gigs when we're out in the wilderness! you rock, treat yoself",
+      "date": "2026-10-18",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-15926279.webp"
+      "avatar": "/avatars/supporter-15941739.webp"
     },
     {
       "id": "reddit:Technology-Warrior",
@@ -1171,24 +1393,24 @@
       "avatar": "/avatars/reddit-Technology-Warrior.webp"
     },
     {
-      "id": "chrome:8915329f-7a47-431d-ac68-1491c7e0db75",
+      "id": "chrome:ed680553-2e12-4028-9dd8-8d2cc2653678",
       "source": "chrome",
-      "name": "Ian S.",
+      "name": "Favourite J.",
       "stars": 5,
-      "text": "Amazing app. Absolutly amazing.",
-      "date": "2026-08-13",
+      "text": "Easy to use Starlink app alternative, especially on my Mac. I get to see my data usage, speed check and other analytics from the app on my Mac, without picking up my phone. Good extension done!",
+      "date": "2026-08-10",
       "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-8915329f-7a47-431d-ac68-1491c7e0db75.webp"
+      "avatar": "/avatars/chrome-ed680553-2e12-4028-9dd8-8d2cc2653678.webp"
     },
     {
-      "id": "supporter:15907534",
+      "id": "supporter:15926279",
       "source": "supporter",
-      "name": "Gerald",
+      "name": "glawther",
       "stars": null,
-      "text": "Lot of good data from the app. Appreciate the effort",
-      "date": "2026-10-15",
+      "text": "Great app! Very appreciated!",
+      "date": "2026-10-17",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-15907534.webp"
+      "avatar": "/avatars/supporter-15926279.webp"
     },
     {
       "id": "reddit:Rasheim2",
@@ -1201,24 +1423,14 @@
       "avatar": "/avatars/reddit-Rasheim2.webp"
     },
     {
-      "id": "chrome:d8a028d0-4903-45a2-918e-ebbad27b8f60",
-      "source": "chrome",
-      "name": "Victor A.",
-      "stars": 5,
-      "text": "Cool!",
-      "date": "2026-08-12",
-      "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-d8a028d0-4903-45a2-918e-ebbad27b8f60.webp"
-    },
-    {
-      "id": "supporter:15897037",
+      "id": "supporter:15907959",
       "source": "supporter",
-      "name": "Steve",
+      "name": "Stan V.",
       "stars": null,
-      "text": "You made a great app. Thank you for sharing it with the Starlink community.",
-      "date": "2026-10-14",
+      "text": "I REALY LIKE YOUR SYSTEM KEEP UP THE GOOD WORK",
+      "date": "2026-10-15",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-15897037.webp"
+      "avatar": "/avatars/supporter-15907959.webp"
     },
     {
       "id": "reddit:Sammy296296",
@@ -1231,24 +1443,14 @@
       "avatar": "/avatars/reddit-Sammy296296.webp"
     },
     {
-      "id": "chrome:97962f06-6f87-4bfe-8b8e-d2f7ce20d91d",
-      "source": "chrome",
-      "name": "Kyle B.",
-      "stars": 5,
-      "text": "Finally - all my Starlink stats in one place! This is exactly what I was looking for. I was tired of flipping between the Starlink app and 192.168.100.1 to check performance. Dishylink puts everything you actually want to know in real-time in one clean, effective dashboard. Super easy to install, works perfectly, and displays way more usefully than the stock options. If you have Starlink, you need this extension. Highly recommended!",
-      "date": "2026-08-10",
-      "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-97962f06-6f87-4bfe-8b8e-d2f7ce20d91d.webp"
-    },
-    {
-      "id": "supporter:15888509",
+      "id": "supporter:15907534",
       "source": "supporter",
-      "name": "John",
+      "name": "Gerald",
       "stars": null,
-      "text": "Cool app, I could watch the satellites for hours",
-      "date": "2026-10-13",
+      "text": "Lot of good data from the app. Appreciate the effort",
+      "date": "2026-10-15",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-15888509.webp"
+      "avatar": "/avatars/supporter-15907534.webp"
     },
     {
       "id": "reddit:Positive-Resort4383",
@@ -1261,24 +1463,14 @@
       "avatar": "/avatars/reddit-Positive-Resort4383.webp"
     },
     {
-      "id": "chrome:61195bc2-93bf-4025-a57e-7dbe02b49da4",
-      "source": "chrome",
-      "name": "Folajomi B.",
-      "stars": 5,
-      "text": "this works amazingly",
-      "date": "2026-08-10",
-      "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-61195bc2-93bf-4025-a57e-7dbe02b49da4.webp"
-    },
-    {
-      "id": "supporter:15863230",
+      "id": "supporter:15897037",
       "source": "supporter",
-      "name": "Mike C.",
+      "name": "Steve",
       "stars": null,
-      "text": "Couldn't be better If StarLink itself had created it.",
-      "date": "2026-10-11",
+      "text": "You made a great app. Thank you for sharing it with the Starlink community.",
+      "date": "2026-10-14",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-15863230.webp"
+      "avatar": "/avatars/supporter-15897037.webp"
     },
     {
       "id": "reddit:Guru_Woodman",
@@ -1291,24 +1483,14 @@
       "avatar": "/avatars/reddit-Guru-Woodman.webp"
     },
     {
-      "id": "chrome:ed680553-2e12-4028-9dd8-8d2cc2653678",
-      "source": "chrome",
-      "name": "Favourite J.",
-      "stars": 5,
-      "text": "Easy to use Starlink app alternative, especially on my Mac. I get to see my data usage, speed check and other analytics from the app on my Mac, without picking up my phone. Good extension done!",
-      "date": "2026-08-10",
-      "url": "https://chromewebstore.google.com/detail/dishylink/pljgamnkfokhbchiiommnblkjffffnna/reviews",
-      "avatar": "/avatars/chrome-ed680553-2e12-4028-9dd8-8d2cc2653678.webp"
-    },
-    {
-      "id": "supporter:15861691",
+      "id": "supporter:15888509",
       "source": "supporter",
-      "name": "Kevin B.",
+      "name": "John",
       "stars": null,
-      "text": "Love this app! Thank you for creating it and for the ongoing effort you put into it.",
-      "date": "2026-10-11",
+      "text": "Cool app, I could watch the satellites for hours",
+      "date": "2026-10-13",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-15861691.webp"
+      "avatar": "/avatars/supporter-15888509.webp"
     },
     {
       "id": "reddit:pslgz_",
@@ -1321,14 +1503,14 @@
       "avatar": "/avatars/reddit-pslgz-.webp"
     },
     {
-      "id": "supporter:15853459",
+      "id": "supporter:15863230",
       "source": "supporter",
-      "name": "Randy",
+      "name": "Mike C.",
       "stars": null,
-      "text": "Great addition",
-      "date": "2026-10-10",
+      "text": "Couldn't be better If StarLink itself had created it.",
+      "date": "2026-10-11",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-15853459.webp"
+      "avatar": "/avatars/supporter-15863230.webp"
     },
     {
       "id": "reddit:Docproc2018",
@@ -1341,14 +1523,14 @@
       "avatar": "/avatars/reddit-Docproc2018.webp"
     },
     {
-      "id": "supporter:15851318",
+      "id": "supporter:15861691",
       "source": "supporter",
-      "name": "Robin B.",
+      "name": "Kevin B.",
       "stars": null,
-      "text": "Great addition",
-      "date": "2026-10-10",
+      "text": "Love this app! Thank you for creating it and for the ongoing effort you put into it.",
+      "date": "2026-10-11",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-15851318.webp"
+      "avatar": "/avatars/supporter-15861691.webp"
     },
     {
       "id": "reddit:LDWme",
@@ -1361,14 +1543,16 @@
       "avatar": "/avatars/reddit-LDWme.webp"
     },
     {
-      "id": "supporter:15811594",
+      "id": "supporter:15859137",
       "source": "supporter",
-      "name": "Garry",
+      "name": "Ralph H.",
       "stars": null,
-      "text": "This works better than the app",
-      "date": "2026-10-07",
+      "text": "Thank you very much for the work. Very interesting.",
+      "translatedFrom": "German",
+      "original": "Vielen Dank für die Arbeit. Sehr interessant.",
+      "date": "2026-10-11",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-15811594.webp"
+      "avatar": "/avatars/supporter-15859137.webp"
     },
     {
       "id": "reddit:DustRaider8",
@@ -1381,14 +1565,14 @@
       "avatar": "/avatars/reddit-DustRaider8.webp"
     },
     {
-      "id": "supporter:15808550",
+      "id": "supporter:15853459",
       "source": "supporter",
-      "name": "Thomas",
+      "name": "Randy",
       "stars": null,
-      "text": "Great app!",
-      "date": "2026-10-06",
+      "text": "Great addition",
+      "date": "2026-10-10",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-15808550.webp"
+      "avatar": "/avatars/supporter-15853459.webp"
     },
     {
       "id": "reddit:sffunfun",
@@ -1401,14 +1585,14 @@
       "avatar": "/avatars/reddit-sffunfun.webp"
     },
     {
-      "id": "supporter:15808394",
+      "id": "supporter:15851318",
       "source": "supporter",
-      "name": "Kirk",
+      "name": "Robin B.",
       "stars": null,
-      "text": "Great app!",
-      "date": "2026-10-06",
+      "text": "Great addition",
+      "date": "2026-10-10",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-15808394.webp"
+      "avatar": "/avatars/supporter-15851318.webp"
     },
     {
       "id": "reddit:New-Ad5610",
@@ -1421,14 +1605,14 @@
       "avatar": "/avatars/reddit-New-Ad5610.webp"
     },
     {
-      "id": "supporter:15772558",
+      "id": "supporter:15811594",
       "source": "supporter",
-      "name": "Shane",
+      "name": "Garry",
       "stars": null,
-      "text": "Thanks for crafting up Diskylink, super helpful app!",
-      "date": "2026-10-03",
+      "text": "This works better than the app",
+      "date": "2026-10-07",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-15772558.webp"
+      "avatar": "/avatars/supporter-15811594.webp"
     },
     {
       "id": "reddit:hematomancer",
@@ -1441,14 +1625,14 @@
       "avatar": "/avatars/reddit-hematomancer.webp"
     },
     {
-      "id": "supporter:15761181",
+      "id": "supporter:15808550",
       "source": "supporter",
-      "name": "Anonymous",
+      "name": "Thomas",
       "stars": null,
-      "text": "Thank you for doing that",
-      "date": "2026-10-02",
+      "text": "Great app!",
+      "date": "2026-10-06",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-15761181.webp"
+      "avatar": "/avatars/supporter-15808550.webp"
     },
     {
       "id": "reddit:SignificantWar6063",
@@ -1461,14 +1645,14 @@
       "avatar": "/avatars/reddit-SignificantWar6063.webp"
     },
     {
-      "id": "supporter:15757855",
+      "id": "supporter:15808394",
       "source": "supporter",
-      "name": "Thomas C.",
+      "name": "Kirk",
       "stars": null,
-      "text": "Great Program",
-      "date": "2026-10-02",
+      "text": "Great app!",
+      "date": "2026-10-06",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-15757855.webp"
+      "avatar": "/avatars/supporter-15808394.webp"
     },
     {
       "id": "reddit:panuvic",
@@ -1481,14 +1665,14 @@
       "avatar": "/avatars/reddit-panuvic.webp"
     },
     {
-      "id": "supporter:15744083",
+      "id": "supporter:15804373",
       "source": "supporter",
-      "name": "mupf",
+      "name": "jdorf40",
       "stars": null,
-      "text": "thank you!",
-      "date": "2026-10-01",
+      "text": "I'm new to Starlink and absolutely love it. This app is sick! Appreciate you!",
+      "date": "2026-10-06",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-15744083.webp"
+      "avatar": "/avatars/supporter-15804373.webp"
     },
     {
       "id": "reddit:juliustip",
@@ -1501,14 +1685,14 @@
       "avatar": "/avatars/reddit-juliustip.webp"
     },
     {
-      "id": "supporter:15727257",
+      "id": "supporter:15772558",
       "source": "supporter",
-      "name": "Guillermo L.",
+      "name": "Shane",
       "stars": null,
-      "text": "Thanks, great browser plugin. I will use it as a screensaver.",
-      "date": "2026-09-30",
+      "text": "Thanks for crafting up Diskylink, super helpful app!",
+      "date": "2026-10-03",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-15727257.webp"
+      "avatar": "/avatars/supporter-15772558.webp"
     },
     {
       "id": "reddit:Uncomplaint",
@@ -1521,14 +1705,14 @@
       "avatar": "/avatars/reddit-Uncomplaint.webp"
     },
     {
-      "id": "supporter:15726800",
+      "id": "supporter:15761181",
       "source": "supporter",
-      "name": "Bill S.",
+      "name": "Anonymous",
       "stars": null,
-      "text": "Thanks for all your work on this!",
-      "date": "2026-09-30",
+      "text": "Thank you for doing that",
+      "date": "2026-10-02",
       "url": "https://buymeacoffee.com/daveyhert",
-      "avatar": "/avatars/supporter-15726800.webp"
+      "avatar": "/avatars/supporter-15761181.webp"
     },
     {
       "id": "reddit:FallenVain",
@@ -1539,6 +1723,56 @@
       "date": "2026-08-10",
       "url": "https://www.reddit.com/r/Starlink/comments/1vjx7qi/i_built_a_free_opensource_desktop_app_to_monitor/",
       "avatar": "/avatars/reddit-FallenVain.webp"
+    },
+    {
+      "id": "supporter:15757855",
+      "source": "supporter",
+      "name": "Thomas C.",
+      "stars": null,
+      "text": "Great Program",
+      "date": "2026-10-02",
+      "url": "https://buymeacoffee.com/daveyhert",
+      "avatar": "/avatars/supporter-15757855.webp"
+    },
+    {
+      "id": "supporter:15744083",
+      "source": "supporter",
+      "name": "mupf",
+      "stars": null,
+      "text": "thank you!",
+      "date": "2026-10-01",
+      "url": "https://buymeacoffee.com/daveyhert",
+      "avatar": "/avatars/supporter-15744083.webp"
+    },
+    {
+      "id": "supporter:15727257",
+      "source": "supporter",
+      "name": "Guillermo L.",
+      "stars": null,
+      "text": "Thanks, great browser plugin. I will use it as a screensaver.",
+      "date": "2026-09-30",
+      "url": "https://buymeacoffee.com/daveyhert",
+      "avatar": "/avatars/supporter-15727257.webp"
+    },
+    {
+      "id": "supporter:15726800",
+      "source": "supporter",
+      "name": "Bill S.",
+      "stars": null,
+      "text": "Thanks for all your work on this!",
+      "date": "2026-09-30",
+      "url": "https://buymeacoffee.com/daveyhert",
+      "avatar": "/avatars/supporter-15726800.webp"
+    },
+    {
+      "id": "supporter:15721337",
+      "source": "supporter",
+      "name": "Lagarius",
+      "stars": null,
+      "text": "Outstanding work and thanks!",
+      "date": "2026-09-29",
+      "url": "https://buymeacoffee.com/daveyhert",
+      "avatar": "/avatars/supporter-15721337.webp"
     },
     {
       "id": "supporter:15604995",
@@ -1644,8 +1878,6 @@
     "/avatars/silent-59.webp",
     "/avatars/silent-60.webp",
     "/avatars/silent-61.webp",
-    "/avatars/silent-62.webp",
-    "/avatars/silent-63.webp",
-    "/avatars/silent-64.webp"
+    "/avatars/silent-62.webp"
   ]
 }
