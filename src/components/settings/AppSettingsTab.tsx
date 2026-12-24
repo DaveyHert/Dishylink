@@ -141,6 +141,33 @@ function useTrayIconStyle(): [TrayIconStyle, (style: TrayIconStyle) => void] | n
   return [style, choose];
 }
 
+/** Seed-then-follow for the macOS hide-dock-icon preference. Null off macOS. */
+function useHideDockIcon(): [boolean, (hidden: boolean) => void] | null {
+  const host = window.dishlink;
+  const bridged = typeof host?.setHideDockIcon === "function" ? host : null;
+  const [hidden, setHidden] = useState(false);
+
+  useEffect(() => {
+    if (!bridged) return;
+    let active = true;
+    void bridged.hideDockIcon?.().then((value) => {
+      if (active) setHidden(value);
+    });
+    const unsubscribe = bridged.onHideDockIcon?.((value) => setHidden(value));
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [bridged]);
+
+  if (!bridged) return null;
+  const toggle = (next: boolean) => {
+    setHidden(next);
+    void bridged.setHideDockIcon?.(next).then(setHidden);
+  };
+  return [hidden, toggle];
+}
+
 const NO_SELF_DEVICE = "none";
 
 /** Language selector row: switches UI locale dynamically. */
@@ -365,6 +392,7 @@ export function AppSettingsTab({ clients }: { clients: WifiClientJson[] }) {
   const menuBar = useMenuBarThroughput();
   const hideTrayIcon = useHideTrayIcon();
   const trayStyle = useTrayIconStyle();
+  const hideDockIcon = useHideDockIcon();
   // The readout lives in the menu bar on macOS and the taskbar on Windows; name
   // whichever this host is. Only reached when the bridge is present, i.e. desktop.
   const surface =
@@ -437,6 +465,12 @@ export function AppSettingsTab({ clients }: { clients: WifiClientJson[] }) {
               </SelectItem>
             </SelectContent>
           </Select>
+        </SettingRow>
+      )}
+
+      {hideDockIcon && (
+        <SettingRow title={t("settings.hideDockIcon")} caption={t("settings.hideDockIconDesc")}>
+          <Switch checked={hideDockIcon[0]} onCheckedChange={hideDockIcon[1]} />
         </SettingRow>
       )}
     </>

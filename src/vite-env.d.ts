@@ -65,6 +65,10 @@ interface Window {
     onTrayIconStyle?: (
       listener: (style: "template" | "outline" | "original") => void,
     ) => () => void;
+    // Keep the app out of the macOS Dock. macOS only, so optional.
+    hideDockIcon?: () => Promise<boolean>;
+    setHideDockIcon?: (hidden: boolean) => Promise<boolean>;
+    onHideDockIcon?: (listener: (hidden: boolean) => void) => () => void;
     // Whether a GitHub release newer than this build has been published.
     updateState: () => Promise<{ available: boolean; version: string | null }>;
     onUpdateState: (
