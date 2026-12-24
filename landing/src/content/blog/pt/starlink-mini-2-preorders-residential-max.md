@@ -2,11 +2,12 @@
 title: "Pré-venda da Starlink Mini 2 é aberta a todos os clientes do Residential Max nos EUA"
 description: "A Starlink Mini 2 não é mais só por convite. Todos os clientes do Residential Max nos EUA já podem fazer a pré-venda por $999, com um ano de Roam Unlimited incluído. Veja como ter acesso e quando ela será enviada."
 publishDate: 2026-12-08T11:00:00Z
+updatedDate: 2026-12-24T10:00:00Z
 cover: ../../../assets/blog/starlink-mini-2-camp.jpg
 coverAlt: "Uma Starlink Mini 2 apoiada no seu suporte dobrável no chão de um acampamento, com uma barraca, duas pessoas e um motorhome atrás."
 coverCredit: Starlink
 tags: [News]
-sourceHash: "c4f945de0983"
+sourceHash: "60046bdf8b27"
 ---
 
 Todos os clientes da Starlink com Residential Max nos Estados Unidos já podem fazer a pré-venda da Starlink Mini 2. A Starlink anunciou isso no X em 3 de dezembro. Até então, a pré-venda era só por convite.
@@ -20,7 +21,7 @@ A Mini 2 é vendida como um pacote de $999, segundo a [PCMag](https://www.pcmag.
 
 Você paga um depósito reembolsável de $100 ao fazer a pré-venda, e o restante quando a antena for enviada. Cada conta pode reservar até cinco kits.
 
-O envio está previsto para janeiro de 2027. Antes, a Starlink esperava enviar as primeiras antenas em meados de dezembro.
+Quando a pré-venda foi aberta, a Starlink deu janeiro de 2027 como data de envio. Os envios começaram antes disso: as pré-vendas começaram a ser enviadas em 11 de dezembro, e a Starlink disse que as primeiras antenas estavam sendo entregues em 18 de dezembro. Desde então, a pré-venda também foi aberta no [Reino Unido, na Europa, na Austrália e na Nova Zelândia](/pt/blog/starlink-mini-2-uk-europe-australia-new-zealand/).
 
 ## Como ter acesso
 

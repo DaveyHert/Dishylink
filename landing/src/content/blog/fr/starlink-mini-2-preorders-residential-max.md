@@ -2,11 +2,12 @@
 title: "Les précommandes de la Starlink Mini 2 s'ouvrent à tous les clients Residential Max aux États-Unis"
 description: "La Starlink Mini 2 n'est plus réservée aux invités. Tous les clients Residential Max aux États-Unis peuvent désormais la précommander pour 999 $ avec un an de Roam Unlimited inclus. Comment y accéder et quand elle sera livrée."
 publishDate: 2026-12-08T11:00:00Z
+updatedDate: 2026-12-24T10:00:00Z
 cover: ../../../assets/blog/starlink-mini-2-camp.jpg
 coverAlt: "Une Starlink Mini 2 posée sur sa béquille au sol dans un camping, avec une tente, deux personnes et un camping-car derrière."
 coverCredit: Starlink
 tags: [News]
-sourceHash: "c4f945de0983"
+sourceHash: "60046bdf8b27"
 ---
 
 Tous les clients Starlink abonnés à Residential Max aux États-Unis peuvent désormais précommander la Starlink Mini 2. Starlink l'a annoncé sur X le 3 décembre. Jusque-là, les précommandes se faisaient uniquement sur invitation.
@@ -20,7 +21,7 @@ La Mini 2 est vendue sous forme de pack à 999 $, selon [PCMag](https://www.pcma
 
 Vous versez un acompte remboursable de 100 $ au moment de la précommande, et le reste à l'expédition de l'antenne. Chaque compte peut précommander jusqu'à cinq kits.
 
-L'expédition est prévue pour janvier 2027. Starlink comptait auparavant envoyer les premières antennes à la mi-décembre.
+À l'ouverture des précommandes, Starlink annonçait une expédition en janvier 2027. Elle a commencé plus tôt : les premières précommandes sont parties le 11 décembre, et Starlink a indiqué que les premières antennes étaient livrées le 18 décembre. Les précommandes sont depuis ouvertes aussi [au Royaume-Uni, en Europe, en Australie et en Nouvelle-Zélande](/fr/blog/starlink-mini-2-uk-europe-australia-new-zealand/).
 
 ## Comment y accéder
 

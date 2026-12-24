@@ -2,30 +2,31 @@
 title: "Starlink Mini 2: preço, especificações, duração da bateria e data de lançamento"
 description: "Tudo o que já sabemos sobre a Starlink Mini 2: quanto custa, quanto dura a bateria, as especificações completas e quando você pode comprar."
 publishDate: 2026-11-13T09:00:00Z
+updatedDate: 2026-12-24T10:00:00Z
 cover: ../../../assets/blog/starlink-mini-2-kit.jpg
 coverAlt: A Starlink Mini 2 virada para baixo ao lado do carregador e do cabo USB-C.
 coverCredit: Starlink
 tags: [News]
-sourceHash: "96a7f415c92b"
+sourceHash: "7c87d9877dea"
 ---
 
 A Starlink deu uma bateria à Mini. A Mini 2, anunciada em 10 de novembro de 2026, funciona por até 4,5 horas sem estar ligada na tomada, justamente a única coisa que a Mini original não conseguia fazer.
 
-Isso a torna uma antena fácil de gostar se você acampa, viaja de van ou mora num lugar onde a energia cai. Mas é também um lançamento confuso. O único preço até agora é um pacote de $999 que inclui um ano de serviço, é preciso um convite para encomendar, e a Starlink não disse quanto vai custar só a antena.
+Isso a torna uma antena fácil de gostar se você acampa, viaja de van ou mora num lugar onde a energia cai. Mas é também um lançamento confuso. O único preço até agora é um pacote de $999 que inclui um ano de serviço, é preciso ter o plano residencial mais completo da Starlink para encomendar, e a Starlink não disse quanto vai custar só a antena.
 
 Analisamos o que a Starlink anunciou e o que foi noticiado desde então. Este guia cobre o preço, a data de lançamento, as especificações e a bateria, além do que ainda não se sabe.
 
 ## Resumo rápido
 
-- Preço: $999 mais impostos, por convite, nos EUA, com 12 meses de Roam Unlimited incluídos. A Starlink não anunciou um preço só para a antena.
-- Data de lançamento: as pré-vendas estão abertas por convite, e as primeiras antenas devem ser enviadas em meados de dezembro de 2026. Não há data para a venda geral.
+- Preço: $999 mais impostos nos EUA, com 12 meses de Roam Unlimited incluídos. A Starlink não anunciou um preço só para a antena, nem preços fora dos EUA.
+- Data de lançamento: as pré-vendas estão abertas a clientes do Residential Max em 25 países, e as primeiras antenas nos EUA foram entregues em dezembro de 2026. Não há data para a venda geral.
 - Bateria: até 4,5 horas, 71 Wh, removível.
 - Wi-Fi: Wi-Fi 6, com cobertura de até 1.800 pés quadrados (167 metros quadrados).
 - Tamanho: 263 × 314 × 23,1 mm e 1,6 kg com a bateria e o suporte.
 
 ## Quanto custa a Starlink Mini 2?
 
-O preço é a parte deste lançamento que precisa de explicação. A Starlink não anunciou um preço oficial só para a Mini 2. O único preço até agora é a oferta de pré-venda enviada a clientes selecionados nos EUA.
+O preço é a parte deste lançamento que precisa de explicação. A Starlink não anunciou um preço oficial só para a Mini 2. O único preço até agora é a oferta de pré-venda nos EUA, enviada primeiro por convite a clientes selecionados e depois aberta a todos os clientes do Residential Max.
 
 O que a oferta de pré-venda inclui, segundo fontes online:
 
@@ -46,11 +47,12 @@ Os dois valores foram encontrados no código do site da Starlink. A Starlink nã
 
 ## Quando você pode comprar a Starlink Mini 2?
 
-Para a maioria das pessoas, ainda não. A Starlink não deu uma data para a venda geral. Isto é o que se sabe:
+Se você tem o Residential Max em um de 25 países, pode fazer a pré-venda agora. Os demais precisam esperar, já que a Starlink não deu uma data para a venda geral. Isto é o que aconteceu até agora:
 
 - 10 de novembro de 2026: a Starlink anunciou a Mini 2 e abriu a pré-venda por convite para clientes selecionados nos EUA.
-- Meados de dezembro de 2026: as primeiras antenas devem ser enviadas.
-- Outros países: a Starlink diz que a Mini 2 "chegará em breve a mais clientes e países", sem data.
+- 3 de dezembro de 2026: a pré-venda foi aberta a todos os [clientes do Residential Max nos EUA](/pt/blog/starlink-mini-2-preorders-residential-max/).
+- 11 de dezembro de 2026: as primeiras pré-vendas nos EUA começaram a ser enviadas, e a Starlink disse que as primeiras antenas estavam sendo entregues em 18 de dezembro.
+- 19 de dezembro de 2026: a pré-venda foi aberta a clientes do Residential Max no [Reino Unido, na Europa, na Austrália e na Nova Zelândia](/pt/blog/starlink-mini-2-uk-europe-australia-new-zealand/), ainda sem preço nem data de envio.
 
 Você pode se cadastrar para receber novidades no [site da Starlink](https://starlink.com/mini-2).
 

@@ -24,6 +24,7 @@ const local = (path: string) => localizePath(locale, path);
 const {
   title,
   description,
+  hideSubtitle,
   publishDate,
   updatedDate,
   cover,
@@ -112,7 +113,7 @@ const prose = [
               )
             }
           </h1>
-          <p class="mx-auto mt-6 max-w-3xl text-xl text-ink-2">{description}</p>
+          {!hideSubtitle && <p class="mx-auto mt-6 max-w-3xl text-xl text-ink-2">{description}</p>}
           <p
             class="mt-8 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 font-mono text-[12px] text-ink-3"
           >

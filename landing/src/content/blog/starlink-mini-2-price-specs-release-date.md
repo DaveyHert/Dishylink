@@ -2,6 +2,7 @@
 title: "Starlink Mini 2: price, specs, battery life and release date"
 description: Everything we know so far about the Starlink Mini 2. What it costs, how long the battery lasts, the full specs, and when you can buy one.
 publishDate: 2026-11-13T09:00:00Z
+updatedDate: 2026-12-24T10:00:00Z
 cover: ../../assets/blog/starlink-mini-2-kit.jpg
 coverAlt: The Starlink Mini 2 lying face down beside its USB-C charger and cable.
 coverCredit: Starlink
@@ -10,21 +11,21 @@ tags: [News]
 
 Starlink has given the Mini a battery. The Mini 2, announced on November 10, 2026, can run for up to 4.5 hours without being plugged in, which is the one thing the original Mini could not do.
 
-That makes it an easy dish to like if you camp, travel in a van or live somewhere the power goes out. It is also a confusing launch. The only price so far is a $999 bundle that includes a year of service, you need an invitation to order one, and Starlink has not said what the dish will cost on its own.
+That makes it an easy dish to like if you camp, travel in a van or live somewhere the power goes out. It is also a confusing launch. The only price so far is a $999 bundle that includes a year of service, you need Starlink's top home plan to order one, and Starlink has not said what the dish will cost on its own.
 
 We have gone through what Starlink has announced and what has been reported since. This guide covers the price, the release date, the specs and the battery, and what is still unknown.
 
 ## Quick summary
 
-- Price: $999 plus tax by invitation in the US, with 12 months of Roam Unlimited included. Starlink has not announced a price for the dish on its own.
-- Release date: preorders are open by invitation, and the first dishes are expected to ship in mid-December 2026. There is no date for general sale.
+- Price: $999 plus tax in the US, with 12 months of Roam Unlimited included. Starlink has not announced a price for the dish on its own, or prices outside the US.
+- Release date: preorders are open to Residential Max customers in 25 countries, and the first US dishes were delivered in December 2026. There is no date for general sale.
 - Battery: up to 4.5 hours, 71 Wh, removable.
 - Wi-Fi: Wi-Fi 6, covering up to 1,800 square feet (167 square metres).
 - Size: 263 × 314 × 23.1 mm, and 1.6 kg with the battery and kickstand.
 
 ## How much does the Starlink Mini 2 cost?
 
-The price is the part of this launch that needs explaining. Starlink has not announced an official price for the Mini 2 on its own. The only price so far is the preorder offer sent to selected US customers.
+The price is the part of this launch that needs explaining. Starlink has not announced an official price for the Mini 2 on its own. The only price so far is the US preorder offer, first sent to selected customers by invitation and since opened to every Residential Max customer.
 
 What the preorder offer includes, according to online sources:
 
@@ -45,11 +46,12 @@ Both figures were found in the code of Starlink's website. Starlink has not conf
 
 ## When can you buy the Starlink Mini 2?
 
-For most people, not yet. Starlink has not given a date for general sale. This is what is known:
+If you are on Residential Max in one of 25 countries, you can preorder now. Everyone else has to wait, as Starlink has not given a date for general sale. This is what has happened so far:
 
 - November 10, 2026: Starlink announced the Mini 2 and opened preorders by invitation to selected US customers.
-- Mid-December 2026: the first dishes are expected to ship.
-- Other countries: Starlink says the Mini 2 is "coming soon to more customers and countries", with no date.
+- December 3, 2026: preorders opened to every [Residential Max customer in the US](/blog/starlink-mini-2-preorders-residential-max/).
+- December 11, 2026: the first US preorders started shipping, and Starlink said the first dishes were being delivered on December 18.
+- December 19, 2026: preorders opened to Residential Max customers in the [UK, Europe, Australia and New Zealand](/blog/starlink-mini-2-uk-europe-australia-new-zealand/), with no price or shipping date yet.
 
 You can sign up for updates on the [Starlink website](https://starlink.com/mini-2).
 

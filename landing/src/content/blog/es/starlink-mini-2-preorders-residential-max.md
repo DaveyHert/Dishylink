@@ -2,11 +2,12 @@
 title: "La reserva de la Starlink Mini 2 se abre a todos los clientes de Residential Max en EE. UU."
 description: "La Starlink Mini 2 ya no es solo por invitación. Todos los clientes de Residential Max en EE. UU. pueden reservarla por $999 con un año de Roam Unlimited incluido. Cómo conseguir acceso y cuándo se envía."
 publishDate: 2026-12-08T11:00:00Z
+updatedDate: 2026-12-24T10:00:00Z
 cover: ../../../assets/blog/starlink-mini-2-camp.jpg
 coverAlt: "Una Starlink Mini 2 apoyada sobre su soporte plegable en el suelo de un campamento, con una tienda de campaña, dos personas y una autocaravana detrás."
 coverCredit: Starlink
 tags: [News]
-sourceHash: "c4f945de0983"
+sourceHash: "60046bdf8b27"
 ---
 
 Todos los clientes de Starlink con Residential Max en Estados Unidos ya pueden reservar la Starlink Mini 2. Starlink lo anunció en X el 3 de diciembre. Hasta entonces, las reservas eran solo por invitación.
@@ -20,7 +21,7 @@ La Mini 2 se vende como un paquete de $999, según [PCMag](https://www.pcmag.com
 
 Al reservar pagas un depósito reembolsable de $100, y el resto cuando se envía la antena. Cada cuenta puede reservar hasta cinco kits.
 
-El envío está previsto para enero de 2027. Antes, Starlink esperaba enviar las primeras antenas a mediados de diciembre.
+Cuando se abrió la reserva, Starlink dio enero de 2027 como fecha de envío. Empezó a enviar antes: los pedidos anticipados empezaron a salir el 11 de diciembre, y Starlink dijo que las primeras antenas se estaban entregando el 18 de diciembre. Desde entonces, la reserva también se ha abierto en [Reino Unido, Europa, Australia y Nueva Zelanda](/es/blog/starlink-mini-2-uk-europe-australia-new-zealand/).
 
 ## Cómo conseguir acceso
 

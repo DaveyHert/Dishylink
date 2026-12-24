@@ -2,11 +2,12 @@
 title: "Starlink Mini 2: Vorbestellung jetzt für alle Residential-Max-Kunden in den USA"
 description: "Die Starlink Mini 2 gibt es nicht mehr nur auf Einladung. Alle Residential-Max-Kunden in den USA können sie jetzt für $999 vorbestellen, ein Jahr Roam Unlimited inklusive. Wie man Zugang bekommt und wann sie ausgeliefert wird."
 publishDate: 2026-12-08T11:00:00Z
+updatedDate: 2026-12-24T10:00:00Z
 cover: ../../../assets/blog/starlink-mini-2-camp.jpg
 coverAlt: "Eine Starlink Mini 2 steht auf ihrem Klappständer auf dem Boden eines Campingplatzes, dahinter ein Zelt, zwei Personen und ein Wohnmobil."
 coverCredit: Starlink
 tags: [News]
-sourceHash: "c4f945de0983"
+sourceHash: "60046bdf8b27"
 ---
 
 Alle Starlink-Kunden mit Residential Max in den USA können die Starlink Mini 2 jetzt vorbestellen. Starlink hat das am 3. Dezember auf X bekanntgegeben. Bis dahin waren Vorbestellungen nur auf Einladung möglich.
@@ -20,7 +21,7 @@ Die Mini 2 wird laut [PCMag](https://www.pcmag.com/news/starlink-opens-mini-2-pr
 
 Bei der Vorbestellung wird eine erstattbare Anzahlung von $100 fällig, der Rest beim Versand der Antenne. Pro Konto lassen sich bis zu fünf Kits vorbestellen.
 
-Der Versand ist für Januar 2027 geplant. Zuvor hatte Starlink damit gerechnet, die ersten Antennen Mitte Dezember auszuliefern.
+Als die Vorbestellungen starteten, nannte Starlink Januar 2027 als Versandtermin. Der Versand begann dann früher: Ab dem 11. Dezember gingen die ersten Vorbestellungen raus, und am 18. Dezember meldete Starlink, dass die ersten Antennen ausgeliefert werden. Inzwischen sind Vorbestellungen auch in [Großbritannien, Europa, Australien und Neuseeland](/de/blog/starlink-mini-2-uk-europe-australia-new-zealand/) möglich.
 
 ## So kommt man an die Vorbestellung
 

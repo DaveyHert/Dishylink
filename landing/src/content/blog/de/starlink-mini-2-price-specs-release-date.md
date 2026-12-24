@@ -2,30 +2,31 @@
 title: "Starlink Mini 2: Preis, technische Daten, Akkulaufzeit und Erscheinungsdatum"
 description: "Alles, was bisher über die Starlink Mini 2 bekannt ist: was sie kostet, wie lange der Akku hält, die vollständigen technischen Daten und wann Sie sie kaufen können."
 publishDate: 2026-11-13T09:00:00Z
+updatedDate: 2026-12-24T10:00:00Z
 cover: ../../../assets/blog/starlink-mini-2-kit.jpg
 coverAlt: "Die Starlink Mini 2 liegt mit der Vorderseite nach unten neben ihrem USB-C-Ladegerät und Kabel."
 coverCredit: Starlink
 tags: [News]
-sourceHash: "96a7f415c92b"
+sourceHash: "7c87d9877dea"
 ---
 
 Starlink hat der Mini einen Akku spendiert. Die Mini 2, angekündigt am 10. November 2026, läuft bis zu 4,5 Stunden ohne Stromanschluss, und genau das konnte die ursprüngliche Mini nicht.
 
-Damit ist sie eine Antenne, die man leicht mögen kann, wenn man zeltet, im Van unterwegs ist oder dort lebt, wo der Strom ausfällt. Gleichzeitig ist es ein verwirrender Marktstart. Der einzige Preis bisher ist ein Paket für $999, das ein Jahr Service enthält, Sie brauchen eine Einladung, um zu bestellen, und Starlink hat nicht gesagt, was die Antenne allein kosten wird.
+Damit ist sie eine Antenne, die man leicht mögen kann, wenn man zeltet, im Van unterwegs ist oder dort lebt, wo der Strom ausfällt. Gleichzeitig ist es ein verwirrender Marktstart. Der einzige Preis bisher ist ein Paket für $999, das ein Jahr Service enthält, Sie brauchen Starlinks höchsten Tarif für zu Hause, um zu bestellen, und Starlink hat nicht gesagt, was die Antenne allein kosten wird.
 
 Wir haben ausgewertet, was Starlink angekündigt hat und was seitdem berichtet wurde. Dieser Ratgeber behandelt Preis, Erscheinungsdatum, technische Daten und Akku sowie das, was noch unbekannt ist.
 
 ## Kurzüberblick
 
-- Preis: $999 zzgl. Steuern auf Einladung in den USA, inklusive 12 Monaten Roam Unlimited. Einen Preis für die Antenne allein hat Starlink nicht genannt.
-- Erscheinungsdatum: Vorbestellungen sind auf Einladung möglich, und die ersten Antennen sollen Mitte Dezember 2026 ausgeliefert werden. Einen Termin für den allgemeinen Verkauf gibt es nicht.
+- Preis: $999 zzgl. Steuern in den USA, inklusive 12 Monaten Roam Unlimited. Einen Preis für die Antenne allein oder Preise außerhalb der USA hat Starlink nicht genannt.
+- Erscheinungsdatum: Vorbestellungen sind für Residential-Max-Kunden in 25 Ländern möglich, und die ersten Antennen in den USA wurden im Dezember 2026 ausgeliefert. Einen Termin für den allgemeinen Verkauf gibt es nicht.
 - Akku: bis zu 4,5 Stunden, 71 Wh, herausnehmbar.
 - WLAN: Wi-Fi 6, deckt bis zu 1.800 Quadratfuß (167 Quadratmeter) ab.
 - Größe: 263 × 314 × 23,1 mm, und 1,6 kg mit Akku und Standfuß.
 
 ## Wie viel kostet die Starlink Mini 2?
 
-Der Preis ist der Teil dieses Marktstarts, der einer Erklärung bedarf. Starlink hat keinen offiziellen Preis für die Mini 2 allein genannt. Der einzige Preis bisher ist das Vorbestellangebot, das an ausgewählte Kunden in den USA ging.
+Der Preis ist der Teil dieses Marktstarts, der einer Erklärung bedarf. Starlink hat keinen offiziellen Preis für die Mini 2 allein genannt. Der einzige Preis bisher ist das Vorbestellangebot in den USA, das zunächst auf Einladung an ausgewählte Kunden ging und inzwischen allen Residential-Max-Kunden offensteht.
 
 Was das Vorbestellangebot laut Online-Quellen umfasst:
 
@@ -46,11 +47,12 @@ Beide Beträge wurden im Code der Starlink-Website gefunden. Starlink hat sie ni
 
 ## Wann können Sie die Starlink Mini 2 kaufen?
 
-Die meisten noch nicht. Starlink hat keinen Termin für den allgemeinen Verkauf genannt. Bekannt ist Folgendes:
+Wenn Sie Residential Max in einem von 25 Ländern haben, können Sie jetzt vorbestellen. Alle anderen müssen warten, denn Starlink hat keinen Termin für den allgemeinen Verkauf genannt. Bisher ist Folgendes passiert:
 
 - 10. November 2026: Starlink kündigte die Mini 2 an und öffnete Vorbestellungen auf Einladung für ausgewählte Kunden in den USA.
-- Mitte Dezember 2026: Die ersten Antennen sollen ausgeliefert werden.
-- Andere Länder: Laut Starlink kommt die Mini 2 „bald für weitere Kunden und Länder“, ohne Termin.
+- 3. Dezember 2026: Vorbestellungen wurden für alle [Residential-Max-Kunden in den USA](/de/blog/starlink-mini-2-preorders-residential-max/) geöffnet.
+- 11. Dezember 2026: Die ersten Vorbestellungen in den USA gingen in den Versand, und am 18. Dezember meldete Starlink, dass die ersten Antennen ausgeliefert werden.
+- 19. Dezember 2026: Vorbestellungen wurden für Residential-Max-Kunden in [Großbritannien, Europa, Australien und Neuseeland](/de/blog/starlink-mini-2-uk-europe-australia-new-zealand/) geöffnet, bisher ohne Preis oder Versandtermin.
 
 Auf der [Starlink-Website](https://starlink.com/mini-2) können Sie sich für Updates anmelden.
 

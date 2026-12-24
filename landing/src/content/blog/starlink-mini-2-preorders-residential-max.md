@@ -2,6 +2,7 @@
 title: "Starlink Mini 2 preorders open to all Residential Max customers in the US"
 description: The Starlink Mini 2 is no longer invitation only. Every Residential Max customer in the US can now preorder it for $999 with a year of Roam Unlimited included. Here is how to get access and when it ships.
 publishDate: 2026-12-08T11:00:00Z
+updatedDate: 2026-12-24T10:00:00Z
 cover: ../../assets/blog/starlink-mini-2-camp.jpg
 coverAlt: A Starlink Mini 2 propped on its kickstand on the ground at a campsite, with a tent, two people and a camper behind it.
 coverCredit: Starlink
@@ -19,7 +20,7 @@ The Mini 2 is sold as a bundle for $999, according to [PCMag](https://www.pcmag.
 
 You pay a $100 refundable deposit when you preorder, and the rest when the dish ships. Each account can preorder up to five kits.
 
-Shipping is slated for January 2027. Starlink had earlier expected the first dishes to go out in mid-December.
+When preorders opened, Starlink gave January 2027 as the shipping date. It started shipping earlier than that: preorders began going out on December 11, and Starlink said the first dishes were being delivered on December 18. Preorders have since opened in the [UK, Europe, Australia and New Zealand](/blog/starlink-mini-2-uk-europe-australia-new-zealand/) too.
 
 ## How to get access
 

@@ -31,6 +31,8 @@ const blog = defineCollection({
     z.object({
       title: z.string(),
       description: z.string(),
+      /** Keeps the description off the post page; listings and search snippets still use it. */
+      hideSubtitle: z.boolean().default(false),
       publishDate: z.coerce.date(),
       updatedDate: z.coerce.date().optional(),
       cover: image().optional(),
