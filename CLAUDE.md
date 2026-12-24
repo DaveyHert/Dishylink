@@ -29,10 +29,14 @@ a green local run is not a guaranteed green CI run.
 
 ## Process facts
 
-- The historian (`collector/historian.mts`) is the always-on recording service, run by launchd as
-  `com.dishylink.historian`. Edits under `collector/` need
-  `launchctl kickstart -k gui/$UID/com.dishylink.historian` to take effect; `tsc` and `vitest`
-  pass without it. Its recordings live in `collector/data`.
+- The historian (`collector/historian.mts`) runs inside whatever hosts it; on this machine it is
+  not a launchd service (`collector/com.dishylink.historian.plist` exists but is not installed).
+  - Packaged app: it keeps recording from the tray after the window closes, starts hidden at
+    login, and stops on Quit. It writes to `~/Library/Application Support/dishylink/data`.
+  - `npm run dev` / `npm run dev:electron`: `dev/starlinkCloudProxy.ts` loads it once when the
+    Vite server starts, and it writes to `collector/data`. Edits under `collector/` or `core/`
+    take effect only after the whole dev command is stopped and started again.
+  - Docker: it runs in the container and writes to the `historian-data` volume.
 - "Historian" is the component's name in code, service, and docs. User-facing copy stays plain
   English — "history recorder" or "recording" — because UI readers aren't assumed to know the
   industrial term.
