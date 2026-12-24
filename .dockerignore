@@ -15,5 +15,6 @@ collector/data
 *.local.md
 .DS_Store
 landing
+!landing/src/content/changelog
 landing/node_modules
 landing/dist
