@@ -26,16 +26,17 @@ const messages = {
 <Base title={t.review.title} description={t.review.description} path="/review/" fill>
   <Nav />
 
-  <main class="mx-auto w-full max-w-xl flex-1 px-5 pt-20 pb-28 sm:pt-28">
-    <div data-review-intro>
+  <main class="w-full flex-1 px-5 pt-20 pb-28 sm:pt-28">
+    {/* As wide as the title; w-0 min-w-full keeps the text from widening it. */}
+    <div data-review-intro class="mx-auto w-fit">
       <h1 class="text-section font-semibold text-balance">{t.review.heading}</h1>
-      <p class="mt-4 text-lg text-ink-2">{t.review.intro}</p>
+      <p class="mt-4 w-0 min-w-full text-lg text-pretty text-ink-2">{t.review.intro}</p>
     </div>
 
     <form
       data-review-form
       data-messages={JSON.stringify(messages)}
-      class="mt-10 space-y-8"
+      class="mx-auto mt-10 max-w-[33.5rem] space-y-8"
       novalidate
     >
       <fieldset>
@@ -109,9 +110,9 @@ const messages = {
       </button>
     </form>
 
-    <div data-review-thanks class="hidden" role="status">
+    <div data-review-thanks class="mx-auto hidden w-fit" role="status">
       <p class="text-section font-semibold text-balance">{t.review.thanksTitle}</p>
-      <p class="mt-4 text-lg text-ink-2">{t.review.thanksBody}</p>
+      <p class="mt-4 w-0 min-w-full text-lg text-pretty text-ink-2">{t.review.thanksBody}</p>
     </div>
   </main>
 
