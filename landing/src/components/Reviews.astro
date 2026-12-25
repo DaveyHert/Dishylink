@@ -555,9 +555,9 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
       platform: string;
     }
     const APPS: Record<string, string> = {
-      mac: "Mac app",
-      windows: "Windows app",
-      linux: "Linux app",
+      mac: "Mac",
+      windows: "Windows",
+      linux: "Linux",
     };
     const blank = root.querySelector<HTMLTemplateElement>("[data-reviews-blank]");
     const faces: string[] = JSON.parse(root.dataset.faces ?? "[]");
