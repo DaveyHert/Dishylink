@@ -248,7 +248,7 @@ export const fr: Dictionary = {
   reviews: {
     badge: "Avis",
     heading: "Adopté par les utilisateurs de Starlink.",
-    rated: "Noté {average} d'après {count} avis.",
+    total: "{count} avis",
     reviewers: "Auteurs des avis",
     reviewBy: "Avis de {name}",
     stars: "{count} étoiles sur 5",

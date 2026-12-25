@@ -1,3 +1,6 @@
+/** Rounded to one decimal, so the stars are filled to the number printed beside them. */
+export const starFill = (average: number) => `${Math.round(average * 10) * 2}%`;
+
 /** Longer quotes are set smaller, so they all fit the space above the tiles. */
 export const quoteSize = (text: string) =>
   text.length <= 170

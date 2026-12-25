@@ -250,7 +250,7 @@ export const en = {
   reviews: {
     badge: "Reviews",
     heading: "Loved by Starlink owners.",
-    rated: "Rated {average} from {count} reviews.",
+    total: "{count} reviews",
     reviewers: "Reviewers",
     reviewBy: "Review by {name}",
     stars: "{count} out of 5 stars",

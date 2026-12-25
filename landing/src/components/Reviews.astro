@@ -9,7 +9,8 @@ import {
   reviewIn,
   reviewLinks,
 } from "../data/reviews";
-import { HTML_LANG, slots, useLocale } from "../i18n";
+import { HTML_LANG, localizePath, slots, useLocale } from "../i18n";
+import { starFill } from "../reviewQuote";
 
 const { locale, t } = useLocale(Astro);
 
@@ -129,10 +130,14 @@ const blankReview = {
   stars: 5,
   via: "-",
 } as const;
+const leaveLinks = [
+  ...reviewLinks,
+  { label: "dishylink.com", href: localizePath(locale, "/review/") },
+];
 const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" })
-  .formatToParts(reviewLinks.map((link) => link.label))
+  .formatToParts(leaveLinks.map((link) => link.label))
   .map((part) =>
-    part.type === "element" ? reviewLinks.find((link) => link.label === part.value)! : part.value,
+    part.type === "element" ? leaveLinks.find((link) => link.label === part.value)! : part.value,
   );
 ---
 
@@ -155,15 +160,36 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
     </template>
     <div class="grid grid-cols-[minmax(0,1fr)]">
     {/* Only the words and caption take the pointer; a long quote's empty box would otherwise cover tiles. */}
-    <div class="pointer-events-none relative z-10 max-w-2xl xl:max-w-xl xl:self-start xl:[grid-area:1/1]">
+    <div class="pointer-events-none relative z-10 max-w-2xl xl:max-w-xl xl:self-start xl:pb-20 xl:[grid-area:1/1]">
     <p class="pointer-events-auto inline-flex rounded-md border border-rule px-2.5 py-1 text-sm text-ink-2">{t.reviews.badge}</p>
 
     <h2 class="pointer-events-auto mt-6 max-w-2xl text-[clamp(1.75rem,1.2rem+1.8vw,2.6rem)] leading-[1.1] font-semibold tracking-[-0.02em] text-balance">
       {t.reviews.heading}
-      <span class="mt-2 block text-[clamp(1.05rem,0.9rem+0.6vw,1.35rem)] font-medium tracking-normal text-ink-3">{slots(t.reviews.rated).map((part) => typeof part === "string" ? part : part.slot === "average" ? <span data-reviews-average class="text-gold">{average}</span> : <span data-reviews-count class="text-ink">{rating.count}</span>)}</span>
     </h2>
 
-    <div class="mt-10">
+    <div class="pointer-events-auto mt-6 flex w-fit items-center gap-5">
+      <p data-reviews-average class="font-display text-[clamp(3.75rem,3rem+2.5vw,5rem)] leading-[0.85] font-medium tracking-[-0.05em] tabular-nums">{average}</p>
+      <div>
+        <div class="relative w-fit" aria-hidden="true">
+          {["text-rule-2", "text-gold"].map((color, index) => (
+            <div
+              data-reviews-star-fill={index === 1 ? "" : undefined}
+              class:list={["flex gap-0.5 overflow-hidden", color, index === 1 && "absolute inset-0"]}
+              style={index === 1 ? `width:${starFill(rating.average)}` : undefined}
+            >
+              {Array.from({ length: 5 }, () => (
+                <svg viewBox="0 0 20 20" class="size-5 flex-none" fill="currentColor">
+                  <path d="m10 1.8 2.5 5.3 5.8.7-4.3 4 1.1 5.7L10 14.7l-5.1 2.8L6 11.8l-4.3-4 5.8-.7L10 1.8Z" />
+                </svg>
+              ))}
+            </div>
+          ))}
+        </div>
+        <p class="mt-2 text-sm text-ink-2">{slots(t.reviews.total).map((part) => typeof part === "string" ? part : <span data-reviews-count class="text-ink">{rating.count}</span>)}</p>
+      </div>
+    </div>
+
+    <div class="mt-10 xl:mt-8">
       <div data-reviews-live data-reviews-hold aria-live="off" class="grid">
         {
           reviews.map((review, index) => (
@@ -266,7 +292,7 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
 </section>
 
 <script>
-  import { quoteSize } from "../reviewQuote";
+  import { quoteSize, starFill } from "../reviewQuote";
 
   const root = document.querySelector<HTMLElement>("[data-reviews]");
 
@@ -630,6 +656,8 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
           maximumFractionDigits: 1,
         }).format(starTotal / starredCount);
       }
+      const fill = root.querySelector<HTMLElement>("[data-reviews-star-fill]");
+      if (fill) fill.style.width = starFill(starTotal / starredCount);
     };
 
     // Shortly before the section scrolls in, so visitors who never reach it cost no request.
