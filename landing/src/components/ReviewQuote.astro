@@ -1,0 +1,70 @@
+---
+import CoffeeIcon from "./CoffeeIcon.astro";
+import { SOURCES, type ReviewSource } from "../data/reviews";
+import { quoteSize } from "../reviewQuote";
+import { fill, useLocale } from "../i18n";
+
+interface Props {
+  review: {
+    id: string;
+    source: ReviewSource;
+    name: string;
+    text: string;
+    url: string;
+    stars: number | null;
+    via?: string | null;
+    translatedFrom?: string;
+  };
+  active?: boolean;
+  index?: number;
+}
+
+const { review, active = false, index } = Astro.props;
+const { t } = useLocale(Astro);
+const source = SOURCES[review.source];
+const sourceLabel = review.source === "supporter" ? t.reviews.supporter : source.label;
+---
+
+<figure
+  data-review-quote={index}
+  data-review-id={review.id}
+  data-stars={review.stars}
+  data-active={active ? "" : undefined}
+  class="invisible translate-y-1.5 opacity-0 transition-[opacity,translate,visibility] duration-500 [grid-area:1/1] data-active:visible data-active:translate-y-0 data-active:opacity-100 motion-reduce:transition-none"
+>
+  <blockquote class:list={["font-serif text-pretty", quoteSize(review.text)]}>
+    <span data-quote-text class="pointer-events-auto">“{review.text}”</span>
+  </blockquote>
+  <figcaption class="pointer-events-auto mt-4 flex w-fit flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-2">
+    <span data-quote-name class="font-semibold text-ink">{review.name}</span>
+    <span class="text-ink-3" aria-hidden="true">·</span>
+    <a
+      href={review.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      class="inline-flex items-center gap-1.5 hover:text-ink"
+    >
+      {source.logo ? (
+        <img src={source.logo} alt="" class="size-3.5" width="14" height="14" />
+      ) : (
+        <CoffeeIcon class="size-3.5" />
+      )}
+      {sourceLabel}
+    </a>
+    {review.via && <span data-quote-via class="text-ink-3">· {review.via}</span>}
+    {review.translatedFrom && (
+      <span class="text-ink-3">
+        · {fill(t.reviews.translatedFrom, { language: review.translatedFrom })}
+      </span>
+    )}
+    {review.stars !== null && (
+      <span data-quote-stars class="flex text-gold" role="img" aria-label={fill(t.reviews.stars, { count: review.stars })}>
+        {Array.from({ length: review.stars }, () => (
+          <svg viewBox="0 0 20 20" class="size-3.5" fill="currentColor" aria-hidden="true">
+            <path d="m10 1.8 2.5 5.3 5.8.7-4.3 4 1.1 5.7L10 14.7l-5.1 2.8L6 11.8l-4.3-4 5.8-.7L10 1.8Z" />
+          </svg>
+        ))}
+      </span>
+    )}
+  </figcaption>
+</figure>

@@ -68,11 +68,21 @@ async function submit(request: Request, env: Env): Promise<Response> {
   return json({ ok: true }, 201);
 }
 
+/** This response is public, so it carries a surname's initial and never an email address. */
+function publicName(name: string | null): string | null {
+  if (!name || name.includes("@")) return null;
+  const words = name.split(" ");
+  if (words.length === 1) return name;
+  return `${words[0].charAt(0).toUpperCase()}${words[0].slice(1)} ${words[words.length - 1].charAt(0).toUpperCase()}.`;
+}
+
 async function approved(env: Env): Promise<Response> {
   const { results } = await env.DB.prepare(
     "SELECT id, created_at, stars, text, name, platform FROM reviews WHERE status = 'approved' ORDER BY created_at DESC",
-  ).all();
-  return json({ reviews: results });
+  ).all<{ name: string | null }>();
+  return json({
+    reviews: results.map((review) => ({ ...review, name: publicName(review.name) })),
+  });
 }
 
 // Cloudflare Access already blocks unauthenticated requests at the edge; the

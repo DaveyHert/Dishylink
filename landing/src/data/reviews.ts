@@ -94,11 +94,15 @@ const storeCount = storeRatings.reduce((sum, r) => sum + r.count, 0);
 // Reviews left on dishylink.com carry stars too, so they count toward the average.
 const siteStars = reviews.filter((r) => r.source === "site" && r.stars !== null);
 
+const starTotal =
+  storeRatings.reduce((sum, r) => sum + r.average * r.count, 0) +
+  siteStars.reduce((sum, r) => sum + (r.stars ?? 0), 0);
+const starredCount = storeCount + siteStars.length;
+
 export const rating = {
   // One per face in the grid: every quote, plus every rating, coffee and comment shown without words.
   count: reviews.length + silentFaces.length,
-  average:
-    (storeRatings.reduce((sum, r) => sum + r.average * r.count, 0) +
-      siteStars.reduce((sum, r) => sum + (r.stars ?? 0), 0)) /
-    (storeCount + siteStars.length),
+  average: starTotal / starredCount,
+  starTotal,
+  starredCount,
 };

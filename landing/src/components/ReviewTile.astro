@@ -1,0 +1,36 @@
+---
+import { fill, useLocale } from "../i18n";
+
+interface Props {
+  name: string;
+  avatar?: string;
+  active?: boolean;
+  index?: number;
+  style?: string;
+}
+
+const { name, avatar, active = false, index, style } = Astro.props;
+const { t } = useLocale(Astro);
+---
+
+<button
+  type="button"
+  data-review-tile={index}
+  data-active={active ? "" : undefined}
+  aria-pressed={active ? "true" : "false"}
+  tabindex={active ? 0 : -1}
+  aria-label={fill(t.reviews.reviewBy, { name })}
+  style={style}
+  class="group aspect-square cursor-pointer self-center overflow-hidden rounded-full bg-ink/[0.19] transition-shadow duration-300 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-warm data-active:shadow-[0_0_10px_2px_color-mix(in_oklab,var(--color-warm)_50%,transparent)]"
+>
+  {/* Dimmed and grey until picked, so the lit reviewer is the one in colour. */}
+  <img
+    src={avatar}
+    alt=""
+    width="96"
+    height="96"
+    loading="lazy"
+    decoding="async"
+    class="block size-full object-cover opacity-35 grayscale transition-[opacity,filter] duration-300 group-hover:opacity-75 group-data-active:opacity-100 group-data-active:grayscale-0"
+  />
+</button>

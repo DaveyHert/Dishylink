@@ -1,15 +1,15 @@
 ---
 import SectionRule from "./SectionRule.astro";
-import CoffeeIcon from "./CoffeeIcon.astro";
+import ReviewQuote from "./ReviewQuote.astro";
+import ReviewTile from "./ReviewTile.astro";
 import {
   reviews as allReviews,
   silentFaces,
   rating,
   reviewIn,
   reviewLinks,
-  SOURCES,
 } from "../data/reviews";
-import { fill, HTML_LANG, slots, useLocale } from "../i18n";
+import { HTML_LANG, slots, useLocale } from "../i18n";
 
 const { locale, t } = useLocale(Astro);
 
@@ -118,8 +118,17 @@ const average = new Intl.NumberFormat(HTML_LANG[locale], {
   minimumFractionDigits: 1,
   maximumFractionDigits: 1,
 }).format(rating.average);
-const sourceLabel = (source: keyof typeof SOURCES) =>
-  source === "supporter" ? t.reviews.supporter : SOURCES[source].label;
+const openSeats = new Set(seats.filter((cell) => cell.reviewer === undefined && !cell.silent));
+// Filled in by the script for each approved review newer than this build.
+const blankReview = {
+  id: "",
+  source: "site",
+  name: "",
+  text: "",
+  url: "https://dishylink.com/review/",
+  stars: 5,
+  via: "-",
+} as const;
 const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" })
   .formatToParts(reviewLinks.map((link) => link.label))
   .map((part) =>
@@ -129,7 +138,21 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
 
 <section id="reviews" class="overflow-hidden">
   <SectionRule />
-  <div data-reviews class="mx-auto max-w-7xl px-5 pt-24 pb-16 lg:pt-32">
+  <div
+    data-reviews
+    data-language={HTML_LANG[locale]}
+    data-star-total={rating.starTotal}
+    data-starred-count={rating.starredCount}
+    data-label-anonymous={t.reviews.anonymous}
+    data-label-review-by={t.reviews.reviewBy}
+    data-label-stars={t.reviews.stars}
+    data-faces={JSON.stringify(silentFaces)}
+    class="mx-auto max-w-7xl px-5 pt-24 pb-16 lg:pt-32"
+  >
+    <template data-reviews-blank>
+      <ReviewQuote review={blankReview} />
+      <ReviewTile name="" />
+    </template>
     <div class="grid grid-cols-[minmax(0,1fr)]">
     {/* Only the words and caption take the pointer; a long quote's empty box would otherwise cover tiles. */}
     <div class="pointer-events-none relative z-10 max-w-2xl xl:max-w-xl xl:self-start xl:[grid-area:1/1]">
@@ -137,67 +160,15 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
 
     <h2 class="pointer-events-auto mt-6 max-w-2xl text-[clamp(1.75rem,1.2rem+1.8vw,2.6rem)] leading-[1.1] font-semibold tracking-[-0.02em] text-balance">
       {t.reviews.heading}
-      <span class="mt-2 block text-[clamp(1.05rem,0.9rem+0.6vw,1.35rem)] font-medium tracking-normal text-ink-3">{slots(t.reviews.rated).map((part) => typeof part === "string" ? part : part.slot === "average" ? <span class="text-gold">{average}</span> : <span class="text-ink">{rating.count}</span>)}</span>
+      <span class="mt-2 block text-[clamp(1.05rem,0.9rem+0.6vw,1.35rem)] font-medium tracking-normal text-ink-3">{slots(t.reviews.rated).map((part) => typeof part === "string" ? part : part.slot === "average" ? <span data-reviews-average class="text-gold">{average}</span> : <span data-reviews-count class="text-ink">{rating.count}</span>)}</span>
     </h2>
 
     <div class="mt-10">
       <div data-reviews-live data-reviews-hold aria-live="off" class="grid">
         {
-          reviews.map((review, index) => {
-            const source = SOURCES[review.source];
-            return (
-              <figure
-                data-review-quote={index}
-                data-active={index === 0 ? "" : undefined}
-                class="invisible translate-y-1.5 opacity-0 transition-[opacity,translate,visibility] duration-500 [grid-area:1/1] data-active:visible data-active:translate-y-0 data-active:opacity-100 motion-reduce:transition-none"
-              >
-                <blockquote
-                  class:list={[
-                    "font-serif text-pretty",
-                    review.text.length <= 170
-                      ? "text-[clamp(1.3rem,1.05rem+0.8vw,1.7rem)] leading-[1.35]"
-                      : review.text.length <= 300
-                        ? "text-[clamp(1.15rem,0.95rem+0.6vw,1.45rem)] leading-[1.4]"
-                        : "text-[clamp(1.05rem,0.9rem+0.4vw,1.25rem)] leading-[1.45]",
-                  ]}
-                >
-                  <span class="pointer-events-auto">“{review.text}”</span>
-                </blockquote>
-                <figcaption class="pointer-events-auto mt-4 flex w-fit flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-2">
-                  <span class="font-semibold text-ink">{review.name}</span>
-                  <span class="text-ink-3" aria-hidden="true">·</span>
-                  <a
-                    href={review.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="inline-flex items-center gap-1.5 hover:text-ink"
-                  >
-                    {source.logo ? (
-                      <img src={source.logo} alt="" class="size-3.5" width="14" height="14" />
-                    ) : (
-                      <CoffeeIcon class="size-3.5" />
-                    )}
-                    {sourceLabel(review.source)}
-                  </a>
-                  {review.via && <span class="text-ink-3">· {review.via}</span>}
-                  {review.translatedFrom && (
-                    <span class="text-ink-3">
-                      · {fill(t.reviews.translatedFrom, { language: review.translatedFrom })}
-                    </span>
-                  )}
-                  {review.stars !== null && (
-                    <span class="flex text-gold" role="img" aria-label={fill(t.reviews.stars, { count: review.stars })}>
-                      {Array.from({ length: review.stars }, () => (
-                        <svg viewBox="0 0 20 20" class="size-3.5" fill="currentColor" aria-hidden="true">
-                          <path d="m10 1.8 2.5 5.3 5.8.7-4.3 4 1.1 5.7L10 14.7l-5.1 2.8L6 11.8l-4.3-4 5.8-.7L10 1.8Z" />
-                        </svg>
-                      ))}
-                    </span>
-                  )}
-                </figcaption>
-              </figure>
-            );
-          })
+          reviews.map((review, index) => (
+            <ReviewQuote review={review} index={index} active={index === 0} />
+          ))
         }
       </div>
     </div>
@@ -219,7 +190,7 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
           const place = `grid-column:${cell.col + 1};grid-row:${ROWS - cell.row}`;
           if (cell.silent) {
             return (
-              <span class="aspect-square self-center overflow-hidden rounded-full bg-ink/[0.19]" style={place}>
+              <span data-silent-seat class="aspect-square self-center overflow-hidden rounded-full bg-ink/[0.19]" style={place}>
                 <img
                   src={cell.silent}
                   alt=""
@@ -233,29 +204,19 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
             );
           }
           return cell.reviewer === undefined ? (
-            <span class:list={["aspect-square self-center rounded-full", cell.tone]} style={place} />
-          ) : (
-            <button
-              type="button"
-              data-review-tile={cell.reviewer}
-              data-active={cell.reviewer === 0 ? "" : undefined}
-              aria-pressed={cell.reviewer === 0 ? "true" : "false"}
-              tabindex={cell.reviewer === 0 ? 0 : -1}
-              aria-label={fill(t.reviews.reviewBy, { name: reviews[cell.reviewer].name })}
+            <span
+              data-open-seat={openSeats.has(cell) ? "" : undefined}
+              class:list={["aspect-square self-center rounded-full", cell.tone]}
               style={place}
-              class="group aspect-square cursor-pointer self-center overflow-hidden rounded-full bg-ink/[0.19] transition-shadow duration-300 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-warm data-active:shadow-[0_0_10px_2px_color-mix(in_oklab,var(--color-warm)_50%,transparent)]"
-            >
-              {/* Dimmed and grey until picked, so the lit reviewer is the one in colour. */}
-              <img
-                src={reviews[cell.reviewer].avatar}
-                alt=""
-                width="96"
-                height="96"
-                loading="lazy"
-                decoding="async"
-                class="block size-full object-cover opacity-35 grayscale transition-[opacity,filter] duration-300 group-hover:opacity-75 group-data-active:opacity-100 group-data-active:grayscale-0"
-              />
-            </button>
+            />
+          ) : (
+            <ReviewTile
+              name={reviews[cell.reviewer].name}
+              avatar={reviews[cell.reviewer].avatar}
+              index={cell.reviewer}
+              active={cell.reviewer === 0}
+              style={place}
+            />
           );
         })
       }
@@ -305,6 +266,8 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
 </section>
 
 <script>
+  import { quoteSize } from "../reviewQuote";
+
   const root = document.querySelector<HTMLElement>("[data-reviews]");
 
   if (root) {
@@ -496,18 +459,20 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
       from.removeAttribute("data-active");
       quotes[active].removeAttribute("data-active");
       quotes[next].setAttribute("data-active", "");
-      const arrive = () => tiles[next].setAttribute("data-active", "");
+      // Held now: a sync can shift the list while the trail is still travelling.
+      const target = tiles[next];
+      const arrive = () => target.setAttribute("data-active", "");
       if (reduced || next === active) {
-        placeRing(centre(tiles[next]), 1, 0);
+        placeRing(centre(target), 1, 0);
         ring.style.opacity = "1";
         arrive();
       } else {
-        travel(from, tiles[next], arrive);
+        travel(from, target, arrive);
       }
-      tiles[active].tabIndex = -1;
-      tiles[active].setAttribute("aria-pressed", "false");
-      tiles[next].tabIndex = 0;
-      tiles[next].setAttribute("aria-pressed", "true");
+      from.tabIndex = -1;
+      from.setAttribute("aria-pressed", "false");
+      target.tabIndex = 0;
+      target.setAttribute("aria-pressed", "true");
       live?.setAttribute("aria-live", announce ? "polite" : "off");
       active = next;
     };
@@ -540,20 +505,144 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
       timer = window.setInterval(() => show(nextRandom()), INTERVAL);
     };
 
-    tiles.forEach((tile, index) => {
+    const listen = (tile: HTMLButtonElement) => {
       tile.addEventListener("click", () => {
-        show(index, true);
+        show(tiles.indexOf(tile), true);
         schedule();
       });
       tile.addEventListener("keydown", (event) => {
         const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
         if (!step) return;
         event.preventDefault();
-        const next = (index + step + tiles.length) % tiles.length;
+        const next = (tiles.indexOf(tile) + step + tiles.length) % tiles.length;
         show(next, true);
         tiles[next].focus();
       });
-    });
+    };
+    tiles.forEach(listen);
+
+    interface SiteReview {
+      id: number;
+      stars: number;
+      text: string;
+      name: string | null;
+      platform: string;
+    }
+    const APPS: Record<string, string> = {
+      mac: "Mac app",
+      windows: "Windows app",
+      linux: "Linux app",
+    };
+    const blank = root.querySelector<HTMLTemplateElement>("[data-reviews-blank]");
+    const faces: string[] = JSON.parse(root.dataset.faces ?? "[]");
+
+    const addReview = (review: SiteReview) => {
+      const open = [...root.querySelectorAll<HTMLElement>("[data-open-seat]")];
+      // With every plain tile taken, words win a seat over a wordless face, which stays counted.
+      const seats = open.length
+        ? open
+        : [...root.querySelectorAll<HTMLElement>("[data-silent-seat]")];
+      const copy = blank?.content.cloneNode(true) as DocumentFragment | undefined;
+      const quote = copy?.querySelector<HTMLElement>("figure");
+      const tile = copy?.querySelector<HTMLButtonElement>("button");
+      if (!seats.length || !quote || !tile) return false;
+
+      const name = review.name ?? root.dataset.labelAnonymous ?? "";
+      quote.dataset.reviewId = `site:${review.id}`;
+      quote.dataset.stars = String(review.stars);
+      quote.querySelector("blockquote")!.className =
+        `font-serif text-pretty ${quoteSize(review.text)}`;
+      quote.querySelector("[data-quote-text]")!.textContent = `“${review.text}”`;
+      quote.querySelector("[data-quote-name]")!.textContent = name;
+      const via = quote.querySelector("[data-quote-via]")!;
+      if (APPS[review.platform]) via.textContent = `· ${APPS[review.platform]}`;
+      else via.remove();
+      const stars = quote.querySelector("[data-quote-stars]")!;
+      [...stars.children].slice(review.stars).forEach((star) => star.remove());
+      stars.setAttribute(
+        "aria-label",
+        (root.dataset.labelStars ?? "").replace("{count}", String(review.stars)),
+      );
+
+      tile.setAttribute(
+        "aria-label",
+        (root.dataset.labelReviewBy ?? "").replace("{name}", () => name),
+      );
+      tile.querySelector("img")!.src = faces[review.id % faces.length];
+      // Golden-ratio steps keep neighbouring ids far apart on the staircase.
+      const seat = seats[Math.floor(((review.id * 0.618034) % 1) * seats.length)];
+      tile.style.cssText = seat.style.cssText;
+      seat.replaceWith(tile);
+      live?.append(quote);
+      tiles.push(tile);
+      quotes.push(quote);
+      listen(tile);
+      return true;
+    };
+
+    const removeReview = (index: number) => {
+      if (index === active) show(index === 0 ? 1 : 0);
+      const [tile] = tiles.splice(index, 1);
+      const [quote] = quotes.splice(index, 1);
+      if (active > index) active--;
+      const seat = document.createElement("span");
+      seat.className = "aspect-square self-center rounded-full bg-ink/[0.1]";
+      seat.style.cssText = tile.style.cssText;
+      tile.replaceWith(seat);
+      quote.remove();
+    };
+
+    // The page is built from a saved copy, so approvals and rejections since then are applied here.
+    const syncSiteReviews = async () => {
+      const response = await fetch("/api/reviews");
+      if (!response.ok) return;
+      const { reviews } = (await response.json()) as { reviews: SiteReview[] };
+      const approved = new Set(reviews.map((review) => `site:${review.id}`));
+      const saved = new Set(quotes.map((quote) => quote.dataset.reviewId));
+      const savedCount = quotes.length;
+      let starTotal = Number(root.dataset.starTotal);
+      let starredCount = Number(root.dataset.starredCount);
+
+      for (let index = quotes.length - 1; index >= 0; index--) {
+        const { reviewId = "", stars } = quotes[index].dataset;
+        if (!reviewId.startsWith("site:") || approved.has(reviewId)) continue;
+        removeReview(index);
+        starTotal -= Number(stars);
+        starredCount--;
+      }
+      for (const review of reviews) {
+        if (saved.has(`site:${review.id}`) || !addReview(review)) continue;
+        starTotal += review.stars;
+        starredCount++;
+      }
+      bag = [];
+
+      const countLabel = root.querySelector("[data-reviews-count]");
+      if (countLabel) {
+        countLabel.textContent = String(
+          Number(countLabel.textContent) + quotes.length - savedCount,
+        );
+      }
+      const averageLabel = root.querySelector("[data-reviews-average]");
+      if (averageLabel) {
+        averageLabel.textContent = new Intl.NumberFormat(root.dataset.language, {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        }).format(starTotal / starredCount);
+      }
+    };
+
+    // Shortly before the section scrolls in, so visitors who never reach it cost no request.
+    const approaching = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        approaching.disconnect();
+        // Offline or blocked, the saved reviews stand on their own.
+        syncSiteReviews().catch(() => {});
+      },
+      { rootMargin: "800px 0px" },
+    );
+    approaching.observe(root);
 
     pause?.addEventListener("click", () => {
       stopped = !stopped;
