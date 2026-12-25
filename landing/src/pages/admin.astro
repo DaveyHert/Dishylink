@@ -201,6 +201,7 @@ const rejectStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.
       <img src="/browsers/chrome.svg" alt="" class="size-3.5" width="14" height="14" data-logo="chrome" />
       <img src="/browsers/edge.svg" alt="" class="size-3.5" width="14" height="14" data-logo="edge" />
       <img src="/browsers/firefox.svg" alt="" class="size-3.5" width="14" height="14" data-logo="firefox" />
+      <img src="/docker.svg" alt="" class="size-3.5" width="14" height="14" data-logo="docker" />
       <img src="/favicon.svg" alt="" class="size-3.5" width="14" height="14" data-logo="site" />
       <span data-platform-name></span>
     </span>
@@ -233,8 +234,10 @@ const rejectStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.
     mac: "Mac app",
     windows: "Windows app",
     linux: "Linux app",
-    // The Docker dashboard and a visitor opening /review both report "web".
-    web: "Docker or website",
+    docker: "Docker",
+    form: "Web",
+    // Saved before the two above were told apart.
+    web: "Docker or web",
     chrome: "Chrome",
     edge: "Edge",
     firefox: "Firefox",

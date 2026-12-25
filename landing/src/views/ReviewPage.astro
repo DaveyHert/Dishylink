@@ -136,8 +136,10 @@ const messages = {
     server: Record<string, string>;
   };
 
-  // The app opens this page with ?from=mac|windows|web|… so a review records where it came from.
-  const platform = new URLSearchParams(location.search).get("from") ?? "web";
+  // The app opens this page with ?from=mac|windows|linux, or web from its Docker dashboard.
+  // Anyone who came without the app has no ?from.
+  const from = new URLSearchParams(location.search).get("from");
+  const platform = from === "web" ? "docker" : (from ?? "form");
 
   textBox?.addEventListener("input", () => {
     if (count) count.textContent = String(textBox.value.length);

@@ -23,7 +23,16 @@ interface Env {
 
 const MAX_TEXT = 500;
 const MAX_NAME = 40;
-const PLATFORMS = new Set(["mac", "windows", "linux", "web", "chrome", "edge", "firefox"]);
+const PLATFORMS = new Set([
+  "mac",
+  "windows",
+  "linux",
+  "docker",
+  "form",
+  "chrome",
+  "edge",
+  "firefox",
+]);
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -44,7 +53,7 @@ async function submit(request: Request, env: Env): Promise<Response> {
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, MAX_NAME) || null;
-  const platform = PLATFORMS.has(String(body.platform)) ? String(body.platform) : "web";
+  const platform = PLATFORMS.has(String(body.platform)) ? String(body.platform) : "form";
   if (!Number.isInteger(stars) || stars < 1 || stars > 5) {
     return json({ error: "Pick a star rating." }, 400);
   }
