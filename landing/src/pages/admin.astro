@@ -2,28 +2,223 @@
 import Base from "../layouts/Base.astro";
 import Nav from "../components/Nav.astro";
 import Footer from "../components/Footer.astro";
+import Icon from "../components/Icon.astro";
+
+const tabs = [
+  { status: "pending", label: "Pending" },
+  { status: "approved", label: "Approved" },
+  { status: "rejected", label: "Rejected" },
+];
+const shortcuts = [
+  { keys: ["J", "K"], label: "Next, previous" },
+  { keys: ["A"], label: "Approve" },
+  { keys: ["R"], label: "Reject" },
+  { keys: ["X"], label: "Select" },
+  { keys: ["Z"], label: "Undo" },
+  { keys: ["/"], label: "Search" },
+  { keys: ["?"], label: "Show shortcuts" },
+];
+const press = "transition-[background-color,border-color,color,scale] duration-150 active:scale-[0.97]";
+const approveStyle = `cursor-pointer rounded-full border border-transparent bg-ink px-4 py-1.5 text-sm font-semibold text-paper hover:bg-ink/85 ${press}`;
+const rejectStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 text-sm font-semibold hover:border-crit hover:text-crit ${press}`;
 ---
 
-<Base title="Review queue" description="Approve reviews submitted on dishylink.com." path="/admin/" translated={false} fill>
+<Base title="Reviews" description="Approve reviews submitted on dishylink.com." path="/admin/" translated={false} fill>
   <Nav languages={false} />
 
-  <main class="mx-auto w-full max-w-3xl flex-1 px-5 pt-20 pb-28 sm:pt-28">
+  <main class="mx-auto w-full max-w-5xl flex-1 px-5 pt-12 pb-32 sm:pt-16">
     <div class="flex items-center justify-between gap-4">
       <h1 class="text-3xl font-semibold">Review queue</h1>
       <a
         href="/cdn-cgi/access/logout"
-        class="rounded-full border border-rule px-3 py-1.5 text-sm text-ink-2 hover:border-ink-3 hover:text-ink"
+        class="rounded-full border border-rule px-3 py-1.5 text-sm text-ink-2 transition-colors hover:border-ink-3 hover:text-ink"
         >Log out</a
       >
     </div>
-    <p data-admin-status class="mt-3 text-ink-2">Loading…</p>
-    <ul data-admin-list class="mt-8 divide-y divide-rule border-y border-rule"></ul>
+
+    <section
+      data-stats
+      aria-label="Ratings"
+      class="mt-10 grid gap-x-12 gap-y-10 opacity-0 transition-opacity duration-200 data-ready:opacity-100 sm:grid-cols-2 lg:grid-cols-[auto_1fr_1fr]"
+    >
+      <div class="sm:col-span-2 lg:col-span-1 lg:pr-6">
+        <p data-average class="font-display text-[5.5rem] leading-[0.85] font-medium tracking-[-0.05em] tabular-nums"></p>
+        <p class="relative mt-5 inline-block text-xl leading-none tracking-[0.12em] text-rule-2" aria-hidden="true">
+          ★★★★★
+          <span data-average-fill class="absolute inset-0 overflow-hidden whitespace-nowrap text-gold">★★★★★</span>
+        </p>
+        <p data-total class="mt-3 text-sm text-ink-2"></p>
+      </div>
+      <div class="hidden sm:block">
+        <h2 class="text-sm font-semibold">Stars</h2>
+        <dl data-star-counts class="mt-3 grid gap-2"></dl>
+      </div>
+      <div class="hidden sm:block">
+        <h2 class="text-sm font-semibold">Sent from</h2>
+        <dl data-platform-counts class="mt-3 grid gap-2"></dl>
+      </div>
+    </section>
+
+    <div class="sticky top-(--nav-height,3.5rem) z-20 -mx-5 mt-12 flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-rule bg-paper/90 px-5 py-3 backdrop-blur-md sm:mx-0 sm:px-0">
+      <div class="flex gap-1" role="group" aria-label="Review status">
+        {
+          tabs.map(({ status, label }) => (
+            <button
+              type="button"
+              data-tab={status}
+              aria-pressed="false"
+              class="flex cursor-pointer items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold text-ink-2 transition-colors hover:text-ink aria-pressed:bg-surface aria-pressed:text-ink sm:px-3.5"
+            >
+              {label}
+              <span data-tab-count class="font-normal tabular-nums text-ink-2" />
+            </button>
+          ))
+        }
+      </div>
+      <label class="relative ml-auto w-full sm:w-60">
+        <span class="sr-only">Search reviews</span>
+        <Icon name="search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" />
+        <input
+          data-search
+          type="search"
+          placeholder="Search name or words"
+          class="w-full rounded-full border border-rule bg-transparent py-1.5 pr-3 pl-9 text-base outline-none placeholder:text-ink-3 focus:border-ink-3 sm:text-sm"
+        />
+      </label>
+    </div>
+
+    <div data-duplicates hidden class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-gold/10 py-3 pr-3 pl-4 text-sm">
+      <p data-duplicates-text class="flex-1 basis-60"></p>
+      <button type="button" data-duplicates-reject class={rejectStyle}></button>
+    </div>
+
+    <p data-note class="mt-5 text-sm text-ink-2" hidden>
+      Approved reviews reach the homepage the next time the site’s reviews are refreshed.
+    </p>
+
+    <div data-list-tools hidden class="mt-5 flex items-center justify-between gap-6 px-3 text-sm text-ink-2">
+      <label class="flex cursor-pointer items-center gap-4 whitespace-nowrap hover:text-ink">
+        <input data-select-all type="checkbox" class="size-4 cursor-pointer accent-gold dark:scheme-dark" />
+        Select all
+      </label>
+      <details data-menu data-shortcuts class="relative hidden pointer-fine:block">
+        <summary
+          aria-label="Keyboard shortcuts"
+          title="Keyboard shortcuts"
+          class="-mr-2 grid size-8 cursor-pointer list-none place-items-center rounded-lg transition-colors hover:bg-surface hover:text-ink [&::-webkit-details-marker]:hidden"
+        >
+          <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+            <rect x="2.5" y="6" width="19" height="12" rx="2.5"></rect>
+            <path d="M6.5 10h.01M10.2 10h.01M13.8 10h.01M17.5 10h.01M8 14h8"></path>
+          </svg>
+        </summary>
+        <dl class="absolute right-0 z-10 mt-2 grid w-52 gap-2.5 rounded-xl border border-rule-2 bg-surface p-4 shadow-[0_12px_40px_rgb(0_0_0/0.3)]">
+          {
+            shortcuts.map(({ keys, label }) => (
+              <div class="flex items-center justify-between">
+                <dt>{label}</dt>
+                <dd class="flex gap-1">
+                  {keys.map((key) => (
+                    <kbd class="grid h-5 min-w-5 place-items-center rounded border border-rule-2 px-1 font-sans text-xs text-ink">{key}</kbd>
+                  ))}
+                </dd>
+              </div>
+            ))
+          }
+        </dl>
+      </details>
+    </div>
+
+    <ul data-list class="mt-2"></ul>
+
+    <div data-empty class="py-24 text-center" role="status">
+      <p data-empty-title class="text-xl font-semibold">Loading reviews…</p>
+      <p data-empty-text class="mt-1.5 text-ink-2"></p>
+    </div>
   </main>
 
   <Footer />
+
+  <div class="pointer-events-none fixed inset-x-0 bottom-5 z-30 grid justify-items-center gap-2 px-4">
+    <div
+      data-toast
+      hidden
+      class="pointer-events-auto flex max-w-full items-center gap-3 rounded-full bg-ink py-2 pr-2 pl-5 text-sm text-paper shadow-[0_12px_40px_rgb(0_0_0/0.3)] transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:translate-y-3 starting:opacity-0 motion-reduce:starting:translate-y-0"
+    >
+      <span data-toast-text role="status" class="py-1"></span>
+      <button
+        type="button"
+        data-toast-undo
+        class={`cursor-pointer rounded-full bg-paper/15 px-3 py-1 font-semibold hover:bg-paper/25 ${press}`}>Undo</button
+      >
+    </div>
+    <div
+      data-bulk
+      hidden
+      class="pointer-events-auto flex items-center gap-2 rounded-full border border-rule-2 bg-surface py-2 pr-2 pl-5 text-sm shadow-[0_12px_40px_rgb(0_0_0/0.3)] transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:translate-y-3 starting:opacity-0 motion-reduce:starting:translate-y-0"
+    >
+      <span data-bulk-count class="mr-2 whitespace-nowrap tabular-nums"></span>
+      <button type="button" data-action="rejected" class={rejectStyle}>Reject</button>
+      <button type="button" data-action="approved" class={approveStyle}>Approve</button>
+      <button
+        type="button"
+        data-bulk-clear
+        aria-label="Clear selection"
+        class="grid size-8 cursor-pointer place-items-center rounded-full text-ink-2 transition-colors hover:text-ink"
+      >
+        <Icon name="close" class="size-4" />
+      </button>
+    </div>
+  </div>
+
+  <template data-row-template>
+    <li
+      class="group grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-4 overflow-hidden border-b border-rule px-3 py-6 outline-none data-current:shadow-[inset_0_0_0_2px_var(--color-gold)] data-selected:bg-surface sm:grid-cols-[auto_minmax(0,1fr)_auto]"
+      tabindex="-1"
+    >
+      <input data-select type="checkbox" class="mt-0.5 size-4 cursor-pointer accent-gold dark:scheme-dark" />
+      <div class="min-w-0">
+        <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2">
+          <span data-stars role="img" class="tracking-[0.08em] text-gold"></span>
+          <span data-name class="font-semibold text-ink"></span>
+          <span data-platform></span>
+          <time data-time></time>
+          <span data-copy hidden class="rounded-md bg-gold/15 px-2 py-0.5 text-ink">Duplicate</span>
+        </p>
+        <p data-text class="mt-2 max-w-[62ch] font-serif text-lg leading-relaxed text-pretty wrap-anywhere"></p>
+      </div>
+      <div class="col-start-2 flex items-start gap-2 sm:col-start-auto">
+        <button type="button" data-action="rejected" class={rejectStyle}>Reject</button>
+        <button type="button" data-action="approved" class={approveStyle}>Approve</button>
+      </div>
+    </li>
+  </template>
+
+  <template data-platform-template>
+    <span class="flex items-center gap-1.5 whitespace-nowrap">
+      <span data-logo="mac"><Icon name="apple" class="size-3.5" /></span>
+      <span data-logo="windows"><Icon name="windows" class="size-3.5" /></span>
+      <img src="/browsers/chrome.svg" alt="" class="size-3.5" width="14" height="14" data-logo="chrome" />
+      <img src="/browsers/edge.svg" alt="" class="size-3.5" width="14" height="14" data-logo="edge" />
+      <img src="/browsers/firefox.svg" alt="" class="size-3.5" width="14" height="14" data-logo="firefox" />
+      <img src="/favicon.svg" alt="" class="size-3.5" width="14" height="14" data-logo="site" />
+      <span data-platform-name></span>
+    </span>
+  </template>
+
+  <template data-bar-template>
+    <div class="grid grid-cols-[9rem_1fr_2rem] items-center gap-3 text-sm">
+      <dt data-label class="text-ink-2"></dt>
+      <div class="h-1.5 overflow-hidden rounded-full bg-rule" aria-hidden="true">
+        <div data-fill class="h-full rounded-full"></div>
+      </div>
+      <dd data-count class="text-right tabular-nums"></dd>
+    </div>
+  </template>
 </Base>
 
 <script>
+  type Status = "pending" | "approved" | "rejected";
   interface Submission {
     id: number;
     created_at: string;
@@ -31,73 +226,390 @@ import Footer from "../components/Footer.astro";
     text: string;
     name: string | null;
     platform: string;
-    status: "pending" | "approved" | "rejected";
+    status: Status;
   }
 
-  const list = document.querySelector<HTMLUListElement>("[data-admin-list]")!;
-  const status = document.querySelector<HTMLElement>("[data-admin-status]")!;
+  const PLATFORM_LABELS: Record<string, string> = {
+    mac: "Mac app",
+    windows: "Windows app",
+    linux: "Linux app",
+    // The Docker dashboard and a visitor opening /review both report "web".
+    web: "Docker or website",
+    chrome: "Chrome",
+    edge: "Edge",
+    firefox: "Firefox",
+  };
 
-  async function load() {
-    const response = await fetch("/api/admin/reviews");
-    if (!response.ok) {
-      status.textContent = response.status === 403 ? "Not signed in." : "Couldn't load reviews.";
+  const find = <T extends HTMLElement>(selector: string, root: ParentNode = document) =>
+    root.querySelector<T>(selector)!;
+  const list = find("[data-list]");
+  const search = find<HTMLInputElement>("[data-search]");
+  const selectAll = find<HTMLInputElement>("[data-select-all]");
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>("[data-tab]")];
+
+  let reviews: Submission[] = [];
+  let loaded = false;
+  let tab: Status = tabs.some((button) => button.dataset.tab === location.hash.slice(1))
+    ? (location.hash.slice(1) as Status)
+    : "pending";
+  let current: number | null = null;
+  const selected = new Set<number>();
+  let undo: (() => void) | null = null;
+  let toastTimer = 0;
+
+  const plural = (count: number) => `${count} ${count === 1 ? "review" : "reviews"}`;
+  const submittedAt = (review: Submission) => new Date(`${review.created_at.replace(" ", "T")}Z`);
+
+  function visibleReviews(): Submission[] {
+    const query = search.value.trim().toLowerCase();
+    return reviews.filter(
+      (review) =>
+        review.status === tab &&
+        `${review.name ?? "Anonymous"} ${review.text}`.toLowerCase().includes(query),
+    );
+  }
+
+  /** Pending reviews repeating another by the same name. An approved one is the original, else the earliest. */
+  function duplicateIds(): Set<number> {
+    const originals = new Set<string>();
+    const duplicates = new Set<number>();
+    const oldestFirst = reviews.toSorted((a, b) => a.id - b.id);
+    for (const status of ["approved", "pending"]) {
+      for (const review of oldestFirst) {
+        // Two anonymous people can both write "Great app".
+        if (review.status !== status || !review.name) continue;
+        const key = JSON.stringify([review.name.toLowerCase(), review.text.toLowerCase()]);
+        if (originals.has(key) && status === "pending") duplicates.add(review.id);
+        originals.add(key);
+      }
+    }
+    return duplicates;
+  }
+
+  const clone = (selector: string) =>
+    find<HTMLTemplateElement>(selector).content.firstElementChild!.cloneNode(true) as HTMLElement;
+
+  function platformTag(platform: string): HTMLElement {
+    const element = clone("[data-platform-template]");
+    const logos = [...element.querySelectorAll<HTMLElement>("[data-logo]")];
+    const own = logos.find((logo) => logo.dataset.logo === platform) ?? logos.at(-1);
+    for (const logo of logos) if (logo !== own) logo.remove();
+    find("[data-platform-name]", element).textContent = PLATFORM_LABELS[platform] ?? platform;
+    return element;
+  }
+
+  // Filled through textContent only: submissions are untrusted input.
+  function row(review: Submission, isDuplicate: boolean): HTMLElement {
+    const element = clone("[data-row-template]");
+    const name = review.name ?? "Anonymous";
+    element.dataset.id = String(review.id);
+    find("[data-select]", element).ariaLabel = `Select ${name}’s review`;
+    find("[data-text]", element).textContent = review.text;
+    const stars = find("[data-stars]", element);
+    stars.textContent = "★".repeat(review.stars) + "☆".repeat(5 - review.stars);
+    stars.ariaLabel = `${review.stars} out of 5 stars`;
+    find("[data-name]", element).textContent = name;
+    find("[data-platform]", element).replaceChildren(platformTag(review.platform));
+    const time = find<HTMLTimeElement>("[data-time]", element);
+    time.dateTime = submittedAt(review).toISOString();
+    time.textContent = submittedAt(review).toLocaleString("en", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+    find("[data-copy]", element).hidden = !isDuplicate;
+    find(`[data-action="${review.status}"]`, element)?.remove();
+    return element;
+  }
+
+  function bar(label: string | Node, count: number, total: number, color: string): HTMLElement {
+    const element = clone("[data-bar-template]");
+    find("[data-label]", element).replaceChildren(label);
+    find("[data-count]", element).textContent = String(count);
+    const fill = find("[data-fill]", element);
+    fill.classList.add(color);
+    fill.style.width = `${total ? (count / total) * 100 : 0}%`;
+    return element;
+  }
+
+  function renderStats() {
+    const counted = reviews.filter((review) => review.status !== "rejected");
+    const average = counted.reduce((sum, review) => sum + review.stars, 0) / counted.length || 0;
+    find("[data-average]").textContent = counted.length ? average.toFixed(1) : "–";
+    find("[data-average-fill]").style.width = `${(average / 5) * 100}%`;
+    find("[data-total]").textContent = `${plural(counted.length)}, not counting rejected`;
+    find("[data-star-counts]").replaceChildren(
+      ...[5, 4, 3, 2, 1].map((stars) =>
+        bar(
+          stars === 1 ? "1 star" : `${stars} stars`,
+          counted.filter((review) => review.stars === stars).length,
+          counted.length,
+          "bg-gold",
+        ),
+      ),
+    );
+    const platforms = Map.groupBy(counted, (review) => review.platform);
+    find("[data-platform-counts]").replaceChildren(
+      ...[...platforms]
+        .sort((a, b) => b[1].length - a[1].length)
+        .map(([platform, sent]) =>
+          bar(platformTag(platform),sent.length, counted.length, "bg-ink-2"),
+        ),
+    );
+    find("[data-stats]").toggleAttribute("data-ready", true);
+  }
+
+  function renderEmpty(count: number) {
+    const query = search.value.trim();
+    const [title, text] = query
+      ? [`Nothing matches “${query}”`, "Try another name or word, or look in another tab."]
+      : tab === "pending"
+        ? ["You’re all caught up", "New reviews from dishylink.com and the apps land here."]
+        : [`No ${tab} reviews yet`, ""];
+    find("[data-empty]").hidden = count > 0;
+    find("[data-empty-title]").textContent = title;
+    find("[data-empty-text]").textContent = text;
+  }
+
+  function render() {
+    if (!loaded) return;
+    const visible = visibleReviews();
+    const visibleIds = new Set(visible.map((review) => review.id));
+    for (const id of selected) if (!visibleIds.has(id)) selected.delete(id);
+    if (current !== null && !visibleIds.has(current)) current = null;
+
+    const duplicates = duplicateIds();
+    list.replaceChildren(...visible.map((review) => row(review, duplicates.has(review.id))));
+
+    for (const button of tabs) {
+      button.ariaPressed = String(button.dataset.tab === tab);
+      find("[data-tab-count]", button).textContent = String(
+        reviews.filter((review) => review.status === button.dataset.tab).length,
+      );
+    }
+    find("[data-duplicates]").hidden = tab !== "pending" || duplicates.size === 0;
+    find("[data-duplicates-text]").textContent =
+      duplicates.size === 1
+        ? "1 review repeats another from the same person, word for word."
+        : `${duplicates.size} reviews repeat another from the same person, word for word.`;
+    find("[data-duplicates-reject]").textContent =
+      duplicates.size === 1 ? "Reject the extra copy" : `Reject ${duplicates.size} extra copies`;
+    find("[data-note]").hidden = tab !== "approved";
+    find("[data-list-tools]").hidden = visible.length === 0;
+
+    renderEmpty(visible.length);
+    renderStats();
+    syncRows();
+  }
+
+  function syncRows() {
+    for (const element of list.children as HTMLCollectionOf<HTMLElement>) {
+      const id = Number(element.dataset.id);
+      element.toggleAttribute("data-current", id === current);
+      element.toggleAttribute("data-selected", selected.has(id));
+      find<HTMLInputElement>("[data-select]", element).checked = selected.has(id);
+    }
+    selectAll.checked = selected.size > 0 && selected.size === list.children.length;
+    selectAll.indeterminate = selected.size > 0 && !selectAll.checked;
+
+    const bulk = find("[data-bulk]");
+    bulk.hidden = selected.size === 0;
+    find("[data-bulk-count]").textContent = `${selected.size} selected`;
+    for (const button of bulk.querySelectorAll<HTMLElement>("[data-action]")) {
+      button.hidden = button.dataset.action === tab;
+    }
+  }
+
+  function showToast(text: string, onUndo: (() => void) | null) {
+    const toast = find("[data-toast]");
+    undo = onUndo;
+    find("[data-toast-text]").textContent = text;
+    find("[data-toast-undo]").hidden = !onUndo;
+    toast.classList.toggle("pr-5", !onUndo);
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(hideToast, 7000);
+  }
+
+  function hideToast() {
+    find("[data-toast]").hidden = true;
+    undo = null;
+  }
+
+  /** Fold the leaving rows away, so the list closes up instead of jumping. */
+  async function foldRows(ids: number[]) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    await Promise.all(
+      ids.map((id) => {
+        const element = find(`[data-id="${id}"]`, list);
+        return element?.animate(
+          [
+            { height: `${element.offsetHeight}px`, opacity: 1 },
+            { height: "0px", paddingBlock: "0px", opacity: 0 },
+          ],
+          { duration: 200, easing: "cubic-bezier(0.23, 1, 0.32, 1)", fill: "forwards" },
+        ).finished;
+      }),
+    );
+  }
+
+  function applyStatus(ids: number[], status: Status) {
+    for (const review of reviews) if (ids.includes(review.id)) review.status = status;
+  }
+
+  async function saveStatus(ids: number[], status: Status, previous: Status): Promise<boolean> {
+    // Access answers an expired session with a cross-origin redirect, which fetch reports by throwing.
+    const response = await fetch("/api/admin/reviews", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ids, status }),
+    }).catch(() => null);
+    if (response?.ok) return true;
+    applyStatus(ids, previous);
+    render();
+    showToast("Couldn’t save that. Reload the page and try again.", null);
+    return false;
+  }
+
+  async function changeStatus(ids: number[], status: Status, animated: boolean) {
+    const changing = reviews.filter((review) => ids.includes(review.id));
+    if (changing.length === 0 || changing[0].status === status) return;
+    // Every action works on one tab, so the reviews share a status.
+    const previous = changing[0].status;
+
+    const order = visibleReviews().map((review) => review.id);
+    if (current !== null && ids.includes(current)) {
+      const position = order.indexOf(current);
+      const stays = (id: number) => !ids.includes(id);
+      current = order.slice(position).find(stays) ?? order.slice(0, position).findLast(stays) ?? null;
+    }
+    for (const id of ids) selected.delete(id);
+    applyStatus(ids, status);
+    if (animated) await foldRows(ids);
+    render();
+    const saving = saveStatus(ids, status, previous);
+    showToast(
+      `${status === "approved" ? "Approved" : "Rejected"} ${
+        changing.length === 1
+          ? `${changing[0].name ?? "an anonymous"}${changing[0].name ? "’s" : ""} review`
+          : plural(changing.length)
+      }`,
+      async () => {
+        hideToast();
+        if (!(await saving)) return;
+        applyStatus(ids, previous);
+        render();
+        await saveStatus(ids, previous, status);
+      },
+    );
+  }
+
+  function moveCurrent(step: number) {
+    const order = visibleReviews().map((review) => review.id);
+    if (order.length === 0) return;
+    const position = current === null ? -1 : order.indexOf(current);
+    current =
+      position === -1 ? order[0] : order[Math.min(Math.max(position + step, 0), order.length - 1)];
+    syncRows();
+    focusCurrent();
+  }
+
+  function focusCurrent() {
+    const element = list.querySelector<HTMLElement>("[data-current]");
+    element?.focus({ preventScroll: true });
+    element?.scrollIntoView({ block: "center", behavior: "instant" });
+  }
+
+  function toggleSelected(id: number) {
+    if (!selected.delete(id)) selected.add(id);
+    syncRows();
+  }
+
+  function selectTab(next: Status) {
+    tab = next;
+    current = null;
+    selected.clear();
+    history.replaceState(null, "", `#${next}`);
+    render();
+  }
+
+  for (const button of tabs) {
+    button.addEventListener("click", () => selectTab(button.dataset.tab as Status));
+  }
+  search.addEventListener("input", render);
+  selectAll.addEventListener("change", () => {
+    selected.clear();
+    if (selectAll.checked) for (const review of visibleReviews()) selected.add(review.id);
+    syncRows();
+  });
+  list.addEventListener("click", (event) => {
+    const target = event.target as HTMLElement;
+    const id = Number(target.closest<HTMLElement>("[data-id]")?.dataset.id);
+    const action = target.closest<HTMLElement>("[data-action]")?.dataset.action;
+    if (action) void changeStatus([id], action as Status, true);
+    else if (target.matches("[data-select]")) toggleSelected(id);
+  });
+  find("[data-bulk]").addEventListener("click", (event) => {
+    const target = event.target as HTMLElement;
+    const action = target.closest<HTMLElement>("[data-action]")?.dataset.action;
+    if (action) void changeStatus([...selected], action as Status, true);
+    else if (target.closest("[data-bulk-clear]")) {
+      selected.clear();
+      syncRows();
+    }
+  });
+  find("[data-duplicates-reject]").addEventListener("click", () => {
+    search.value = "";
+    render();
+    void changeStatus([...duplicateIds()], "rejected", true);
+  });
+  find("[data-toast-undo]").addEventListener("click", () => undo?.());
+
+  document.addEventListener("keydown", (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === "Escape") {
+      search.value = "";
+      search.blur();
+      selected.clear();
+      render();
       return;
     }
-    const { reviews } = (await response.json()) as { reviews: Submission[] };
-    const pending = reviews.filter((r) => r.status === "pending").length;
-    status.textContent = `${pending} waiting · ${reviews.length} in total`;
-    list.replaceChildren(...reviews.map(row));
-  }
-
-  // Built with textContent only: submissions are untrusted input.
-  function row(review: Submission): HTMLLIElement {
-    const li = document.createElement("li");
-    li.className = "flex gap-4 py-5";
-
-    const body = document.createElement("div");
-    body.className = "min-w-0 flex-1";
-    const meta = document.createElement("p");
-    meta.className = "text-sm text-ink-3";
-    const stars = document.createElement("span");
-    stars.className = "text-gold";
-    stars.textContent = `${"★".repeat(review.stars)}${"☆".repeat(5 - review.stars)}`;
-    meta.append(
-      stars,
-      ` · ${review.name ?? "Anonymous"} · ${review.platform} · ${review.created_at} · ${review.status}`,
-    );
-    const text = document.createElement("p");
-    text.className = "mt-1.5 text-ink";
-    text.textContent = review.text;
-    body.append(meta, text);
-
-    const actions = document.createElement("div");
-    actions.className = "flex flex-none items-start gap-2";
-    for (const [label, next] of [
-      ["Approve", "approved"],
-      ["Reject", "rejected"],
-    ] as const) {
-      if (review.status === next) continue;
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = label;
-      button.className =
-        "cursor-pointer rounded-full border border-rule px-3 py-1.5 text-sm hover:border-ink-3";
-      button.addEventListener("click", async () => {
-        button.disabled = true;
-        const response = await fetch(`/api/admin/reviews/${review.id}`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ status: next }),
-        });
-        if (response.ok) await load();
-        else button.disabled = false;
-      });
-      actions.append(button);
+    if (event.target === search) return;
+    const key = event.key.toLowerCase();
+    if (key === "j") moveCurrent(1);
+    else if (key === "k") moveCurrent(-1);
+    else if (key === "x" && current !== null) toggleSelected(current);
+    else if (key === "z") undo?.();
+    else if (key === "?") {
+      const shortcuts = find<HTMLDetailsElement>("[data-shortcuts]");
+      shortcuts.open = !shortcuts.open;
+    } else if (key === "/") {
+      event.preventDefault();
+      search.focus();
+    } else if (key === "a" || key === "r") {
+      const ids = selected.size > 0 ? [...selected] : current !== null ? [current] : [];
+      void changeStatus(ids, key === "a" ? "approved" : "rejected", false);
+      focusCurrent();
     }
+  });
 
-    li.append(body, actions);
-    return li;
+  // The navbar's height changes when its banner wraps or is dismissed, and the tabs stick below it.
+  const navbar = find("body > header");
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty("--nav-height", `${navbar.getBoundingClientRect().height}px`);
+  }).observe(navbar);
+
+  async function load() {
+    const response = await fetch("/api/admin/reviews").catch(() => null);
+    if (!response?.ok) {
+      find("[data-empty-title]").textContent = "Couldn’t load the reviews";
+      find("[data-empty-text]").textContent =
+        "Your sign-in may have expired. Reload the page to sign in again.";
+      return;
+    }
+    ({ reviews } = (await response.json()) as { reviews: Submission[] });
+    loaded = true;
+    render();
   }
 
-  load();
+  void load();
 </script>

@@ -123,21 +123,34 @@ async function isAdmin(request: Request, env: Env): Promise<boolean> {
   );
 }
 
-async function admin(request: Request, env: Env, id: string | undefined): Promise<Response> {
+async function admin(request: Request, env: Env): Promise<Response> {
   if (!(await isAdmin(request, env))) return json({ error: "Not authorised." }, 403);
   if (request.method === "GET") {
     const { results } = await env.DB.prepare(
-      "SELECT id, created_at, stars, text, name, platform, status FROM reviews ORDER BY status = 'pending' DESC, created_at DESC LIMIT 200",
+      "SELECT id, created_at, stars, text, name, platform, status FROM reviews ORDER BY created_at DESC, id DESC",
     ).all();
     return json({ reviews: results });
   }
-  if (request.method === "POST" && id) {
-    const { status } = ((await request.json().catch(() => ({}))) ?? {}) as { status?: string };
+  if (request.method === "POST") {
+    // The Access cookie rides along on requests other sites make, so only our own page may write.
+    if (request.headers.get("sec-fetch-site") !== "same-origin") {
+      return json({ error: "Not authorised." }, 403);
+    }
+    const { ids, status } = ((await request.json().catch(() => null)) ?? {}) as {
+      ids?: unknown;
+      status?: unknown;
+    };
     if (status !== "approved" && status !== "rejected" && status !== "pending") {
       return json({ error: "Unknown status." }, 400);
     }
-    await env.DB.prepare("UPDATE reviews SET status = ? WHERE id = ?")
-      .bind(status, Number(id))
+    if (!Array.isArray(ids) || ids.length === 0 || !ids.every(Number.isSafeInteger)) {
+      return json({ error: "Pick at least one review." }, 400);
+    }
+    // One JSON parameter, because D1 allows only 100 bound values per query.
+    await env.DB.prepare(
+      "UPDATE reviews SET status = ? WHERE id IN (SELECT value FROM json_each(?))",
+    )
+      .bind(status, JSON.stringify(ids))
       .run();
     return json({ ok: true });
   }
@@ -151,8 +164,7 @@ export default {
       if (request.method === "POST") return submit(request, env);
       if (request.method === "GET") return approved(env);
     }
-    const adminMatch = pathname.match(/^\/api\/admin\/reviews(?:\/(\d+))?$/);
-    if (adminMatch) return admin(request, env, adminMatch[1]);
+    if (pathname === "/api/admin/reviews") return admin(request, env);
     if (pathname.startsWith("/api/")) return json({ error: "Not found." }, 404);
     return env.ASSETS.fetch(request);
   },
