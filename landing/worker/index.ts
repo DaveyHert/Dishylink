@@ -72,9 +72,11 @@ async function submit(request: Request, env: Env, context: Context): Promise<Res
   if (!body) return json({ error: "Invalid request." }, 400);
 
   const stars = Number(body.stars);
-  const text = String(body.text ?? "")
+  const written = String(body.text ?? "")
     .replace(/\s+/g, " ")
     .trim();
+  // "..", typed only to get past the box, is a rating without a comment.
+  const text = /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(written) ? written : "";
   const name =
     String(body.name ?? "")
       .replace(/\s+/g, " ")
@@ -84,7 +86,7 @@ async function submit(request: Request, env: Env, context: Context): Promise<Res
   if (!Number.isInteger(stars) || stars < 1 || stars > 5) {
     return json({ error: "Pick a star rating." }, 400);
   }
-  if (!text || text.length > MAX_TEXT) {
+  if (text.length > MAX_TEXT) {
     return json({ error: `Write up to ${MAX_TEXT} characters.` }, 400);
   }
 
@@ -104,9 +106,11 @@ async function submit(request: Request, env: Env, context: Context): Promise<Res
     .bind(stars, text, name, platform)
     .all<{ id: number }>();
   // The review is in either way; one left untranslated is tried again when it is approved.
-  context.waitUntil(
-    translateReview(env, results[0].id, text).catch((error) => console.error(String(error))),
-  );
+  if (text) {
+    context.waitUntil(
+      translateReview(env, results[0].id, text).catch((error) => console.error(String(error))),
+    );
+  }
   return json({ ok: true }, 201);
 }
 
@@ -188,6 +192,7 @@ async function adminTranslate(request: Request, env: Env): Promise<Response> {
     .all<{ text: string; language: string | null }>();
   if (results.length === 0) return json({ error: "Not found." }, 404);
   const [{ text, language }] = results;
+  if (!text) return json({ error: "There is no comment to translate." }, 400);
 
   if (body.translations === undefined) {
     return translateReview(env, id, text).then(
@@ -238,7 +243,7 @@ async function admin(
       .run();
     if (status === "approved") {
       const { results } = await env.DB.prepare(
-        "SELECT id, text FROM reviews WHERE language IS NULL AND id IN (SELECT value FROM json_each(?))",
+        "SELECT id, text FROM reviews WHERE language IS NULL AND text != '' AND id IN (SELECT value FROM json_each(?))",
       )
         .bind(JSON.stringify(ids))
         .all<{ id: number; text: string }>();

@@ -597,12 +597,25 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
       quote.querySelector("[data-quote-text]")!.textContent = `“${text}”`;
     };
 
+    // Golden-ratio steps keep neighbouring ids far apart on the staircase.
+    const pick = (seats: HTMLElement[], id: number) =>
+      seats[Math.floor(((id * 0.618034) % 1) * seats.length)];
+
     const addReview = (review: SiteReview) => {
       const open = [...root.querySelectorAll<HTMLElement>("[data-open-seat]")];
+      const silent = [...root.querySelectorAll<HTMLElement>("[data-silent-seat]")];
+      if (!review.text) {
+        // Stars alone: a face that can't be picked. On a full staircase it is only counted.
+        const face = silent[0]?.cloneNode(true) as HTMLElement | undefined;
+        if (!face || !open.length) return;
+        const seat = pick(open, review.id);
+        face.querySelector("img")!.src = faces[review.id % faces.length];
+        face.style.cssText = seat.style.cssText;
+        seat.replaceWith(face);
+        return;
+      }
       // With every plain tile taken, words win a seat over a wordless face, which stays counted.
-      const seats = open.length
-        ? open
-        : [...root.querySelectorAll<HTMLElement>("[data-silent-seat]")];
+      const seats = open.length ? open : silent;
       const copy = blank?.content.cloneNode(true) as DocumentFragment | undefined;
       const quote = copy?.querySelector<HTMLElement>("figure");
       const tile = copy?.querySelector<HTMLButtonElement>("button:not(figure *)");
@@ -636,8 +649,7 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
         (root.dataset.labelReviewBy ?? "").replace("{name}", () => name),
       );
       tile.querySelector("img")!.src = faces[review.id % faces.length];
-      // Golden-ratio steps keep neighbouring ids far apart on the staircase.
-      const seat = seats[Math.floor(((review.id * 0.618034) % 1) * seats.length)];
+      const seat = pick(seats, review.id);
       tile.style.cssText = seat.style.cssText;
       seat.replaceWith(tile);
       live?.append(quote);

@@ -12,7 +12,6 @@ const { t } = useLocale(Astro);
 // keyed by its own wording and swapped for this language's on the way out.
 const messages = {
   pickRating: t.review.pickRating,
-  writeWords: t.review.writeWords,
   failed: t.review.failed,
   server: {
     "Pick a star rating.": t.review.pickRating,
@@ -69,11 +68,12 @@ const messages = {
       </fieldset>
 
       <div>
-        <label for="review-text" class="text-sm font-semibold">{t.review.text}</label>
+        <label for="review-text" class="text-sm font-semibold">
+          {t.review.text} <span class="font-normal text-ink-3">{t.review.textHint}</span>
+        </label>
         <textarea
           id="review-text"
           name="text"
-          required
           maxlength={MAX_TEXT}
           rows="4"
           placeholder={t.review.placeholder}
@@ -131,7 +131,6 @@ const messages = {
 
   const messages = JSON.parse(form?.dataset.messages ?? "{}") as {
     pickRating: string;
-    writeWords: string;
     failed: string;
     server: Record<string, string>;
   };
@@ -154,7 +153,6 @@ const messages = {
       error.classList.remove("hidden");
     };
     if (!data.get("stars")) return fail(messages.pickRating);
-    if (!String(data.get("text") ?? "").trim()) return fail(messages.writeWords);
 
     const button = form.querySelector("button");
     if (button) button.disabled = true;

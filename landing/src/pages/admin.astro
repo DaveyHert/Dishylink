@@ -187,6 +187,7 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
           <span data-copy hidden class="rounded-md bg-gold/15 px-2 py-0.5 text-ink">Duplicate</span>
         </p>
         <p data-text class="mt-2 max-w-[62ch] font-serif text-lg leading-relaxed text-pretty wrap-anywhere"></p>
+        <p data-no-comment class="mt-2 text-ink-3">No comment</p>
         <div data-english class="mt-3 max-w-[62ch] border-l-2 border-rule-2 pl-4">
           <p data-english-from class="text-sm text-ink-3"></p>
           <p data-english-text class="mt-1 font-serif text-lg leading-relaxed text-pretty text-ink-2 wrap-anywhere"></p>
@@ -352,6 +353,7 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
     if (!language) {
       english.remove();
       details.remove();
+      if (!review.text) translate.remove();
       return;
     }
     translate.remove();
@@ -416,6 +418,8 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
     element.dataset.id = String(review.id);
     find("[data-select]", element).ariaLabel = `Select ${name}’s review`;
     find("[data-text]", element).textContent = review.text;
+    find("[data-no-comment]", element).hidden = review.text !== "";
+    find("[data-text]", element).hidden = review.text === "";
     fillTranslations(element, review);
     const stars = find("[data-stars]", element);
     stars.textContent = "★".repeat(review.stars) + "☆".repeat(5 - review.stars);
