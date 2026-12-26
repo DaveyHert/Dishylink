@@ -21,6 +21,7 @@ const shortcuts = [
 const press = "transition-[background-color,border-color,color,scale] duration-150 active:scale-[0.97]";
 const approveStyle = `cursor-pointer rounded-full border border-transparent bg-ink px-4 py-1.5 text-sm font-semibold text-paper hover:bg-ink/85 ${press}`;
 const rejectStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 text-sm font-semibold hover:border-crit hover:text-crit ${press}`;
+const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 text-sm font-semibold hover:border-ink-3 disabled:cursor-default disabled:opacity-60 ${press}`;
 ---
 
 <Base title="Reviews" description="Approve reviews submitted on dishylink.com." path="/admin/" translated={false} fill>
@@ -186,12 +187,46 @@ const rejectStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.
           <span data-copy hidden class="rounded-md bg-gold/15 px-2 py-0.5 text-ink">Duplicate</span>
         </p>
         <p data-text class="mt-2 max-w-[62ch] font-serif text-lg leading-relaxed text-pretty wrap-anywhere"></p>
+        <div data-english class="mt-3 max-w-[62ch] border-l-2 border-rule-2 pl-4">
+          <p data-english-from class="text-sm text-ink-3"></p>
+          <p data-english-text class="mt-1 font-serif text-lg leading-relaxed text-pretty text-ink-2 wrap-anywhere"></p>
+        </div>
+        <button
+          type="button"
+          data-translate
+          class="mt-3 cursor-pointer text-sm text-ink-2 underline decoration-rule-2 underline-offset-4 transition-colors hover:text-ink disabled:cursor-default disabled:no-underline"
+        >Translate</button>
+        <details data-translations class="mt-3 max-w-[62ch] text-sm">
+          <summary class="w-fit cursor-pointer text-ink-3 transition-colors hover:text-ink">Translations</summary>
+          <form data-translations-form class="mt-3 grid gap-3">
+            <div data-translation-fields class="grid gap-3"></div>
+            <div class="flex items-center gap-4">
+              <button type="submit" class={saveStyle}>Save changes</button>
+              <button
+                type="button"
+                data-translate
+                class="cursor-pointer text-ink-2 underline decoration-rule-2 underline-offset-4 transition-colors hover:text-ink disabled:cursor-default disabled:no-underline"
+              >Translate again</button>
+            </div>
+          </form>
+        </details>
       </div>
       <div class="col-start-2 flex items-start gap-2 sm:col-start-auto">
         <button type="button" data-action="rejected" class={rejectStyle}>Reject</button>
         <button type="button" data-action="approved" class={approveStyle}>Approve</button>
       </div>
     </li>
+  </template>
+
+  <template data-translation-field-template>
+    <label class="grid gap-1.5">
+      <span data-language class="text-ink-2"></span>
+      <textarea
+        rows="2"
+        maxlength="1500"
+        class="field-sizing-content w-full resize-none rounded-lg border border-rule bg-transparent px-3 py-2 font-serif text-base leading-relaxed outline-none focus:border-ink-3"
+      ></textarea>
+    </label>
   </template>
 
   <template data-platform-template>
@@ -228,7 +263,13 @@ const rejectStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.
     name: string | null;
     platform: string;
     status: Status;
+    /** ISO 639-1 code of the language it was written in; null until it is translated. */
+    language: string | null;
+    translations: Record<string, string>;
   }
+
+  const languageName = (code: string) =>
+    new Intl.DisplayNames("en", { type: "language" }).of(code) ?? code;
 
   const PLATFORM_LABELS: Record<string, string> = {
     mac: "Mac",
@@ -268,7 +309,9 @@ const rejectStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.
     return reviews.filter(
       (review) =>
         review.status === tab &&
-        `${review.name ?? "Anonymous"} ${review.text}`.toLowerCase().includes(query),
+        `${review.name ?? "Anonymous"} ${review.text} ${review.translations.en ?? ""}`
+          .toLowerCase()
+          .includes(query),
     );
   }
 
@@ -301,6 +344,71 @@ const rejectStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.
     return element;
   }
 
+  function fillTranslations(element: HTMLElement, review: Submission) {
+    const { language, translations } = review;
+    const english = find("[data-english]", element);
+    const details = find("[data-translations]", element);
+    const translate = find("[data-translate]", element);
+    if (!language) {
+      english.remove();
+      details.remove();
+      return;
+    }
+    translate.remove();
+    if (translations.en) {
+      find("[data-english-from]", element).textContent =
+        `Translated from ${languageName(language)}`;
+      find("[data-english-text]", element).textContent = translations.en;
+    } else english.remove();
+    find("[data-translation-fields]", element).append(
+      ...["en", "es", "fr", "de", "pt"]
+        .filter((code) => code !== language)
+        .map((code) => {
+          const field = clone("[data-translation-field-template]");
+          find("[data-language]", field).textContent = languageName(code);
+          const box = field.querySelector("textarea")!;
+          box.name = code;
+          box.lang = code;
+          box.value = translations[code] ?? "";
+          return field;
+        }),
+    );
+  }
+
+  /** New translations when none are given, otherwise saves the ones given. */
+  async function saveTranslations(id: number, translations?: Record<string, string>) {
+    const element = find(`[data-id="${id}"]`, list);
+    const buttons = element.querySelectorAll<HTMLButtonElement>("[data-translations] button, [data-translate]");
+    for (const button of buttons) button.disabled = true;
+    const pressed = [...buttons].find((button) =>
+      translations ? button.type === "submit" : button.matches("[data-translate]"),
+    )!;
+    const label = pressed.textContent;
+    pressed.textContent = translations ? "Saving…" : "Translating…";
+
+    const response = await fetch("/api/admin/translations", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id, translations }),
+    }).catch(() => null);
+    if (!response?.ok) {
+      for (const button of buttons) button.disabled = false;
+      pressed.textContent = label;
+      showToast(translations ? "Couldn’t save that. Try again." : "Couldn’t translate that. Try again.", null);
+      return;
+    }
+    const review = reviews.find((review) => review.id === id)!;
+    Object.assign(review, await response.json());
+    const wasOpen = element.querySelector("details")?.open ?? false;
+    // Only this row, so edits open in the others survive.
+    const fresh = row(review, duplicateIds().has(id));
+    const details = fresh.querySelector("details");
+    if (details) details.open = wasOpen;
+    list.querySelector(`[data-id="${id}"]`)?.replaceWith(fresh);
+    syncRows();
+    showToast(translations ? "Translations saved" : "Translated", null);
+  }
+
   // Filled through textContent only: submissions are untrusted input.
   function row(review: Submission, isDuplicate: boolean): HTMLElement {
     const element = clone("[data-row-template]");
@@ -308,6 +416,7 @@ const rejectStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.
     element.dataset.id = String(review.id);
     find("[data-select]", element).ariaLabel = `Select ${name}’s review`;
     find("[data-text]", element).textContent = review.text;
+    fillTranslations(element, review);
     const stars = find("[data-stars]", element);
     stars.textContent = "★".repeat(review.stars) + "☆".repeat(5 - review.stars);
     stars.ariaLabel = `${review.stars} out of 5 stars`;
@@ -550,6 +659,13 @@ const rejectStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.
     const action = target.closest<HTMLElement>("[data-action]")?.dataset.action;
     if (action) void changeStatus([id], action as Status, true);
     else if (target.matches("[data-select]")) toggleSelected(id);
+    else if (target.matches("[data-translate]")) void saveTranslations(id);
+  });
+  list.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const form = event.target as HTMLFormElement;
+    const id = Number(form.closest<HTMLElement>("[data-id]")?.dataset.id);
+    void saveTranslations(id, Object.fromEntries(new FormData(form)) as Record<string, string>);
   });
   find("[data-bulk]").addEventListener("click", (event) => {
     const target = event.target as HTMLElement;
@@ -569,6 +685,8 @@ const rejectStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.
 
   document.addEventListener("keydown", (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
+    // Typing in a translation must never approve or reject anything.
+    if (event.target instanceof HTMLTextAreaElement) return;
     if (event.key === "Escape") {
       search.value = "";
       search.blur();

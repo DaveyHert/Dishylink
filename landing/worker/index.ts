@@ -1,6 +1,8 @@
 // Runs only for /api/*; every other path is served straight from the static
 // build (assets.run_worker_first in wrangler.jsonc).
 
+import { cleanTranslations, translate, type Ai, type Translation } from "./translate";
+
 interface D1Result<T> {
   results: T[];
 }
@@ -9,7 +11,11 @@ interface D1Statement {
   all<T>(): Promise<D1Result<T>>;
   run(): Promise<unknown>;
 }
+interface Context {
+  waitUntil(work: Promise<unknown>): void;
+}
 interface Env {
+  AI: Ai;
   DB: { prepare(sql: string): D1Statement };
   ASSETS: { fetch(request: Request): Promise<Response> };
   TURNSTILE_SECRET: string;
@@ -40,7 +46,28 @@ const json = (body: unknown, status = 200) =>
     headers: { "content-type": "application/json", "cache-control": "no-store" },
   });
 
-async function submit(request: Request, env: Env): Promise<Response> {
+interface StoredTranslation {
+  language: string | null;
+  translations: string | null;
+}
+const withTranslations = <T extends StoredTranslation>(review: T) => ({
+  ...review,
+  translations: review.translations ? JSON.parse(review.translations) : {},
+});
+
+async function saveTranslation(env: Env, id: number, translation: Translation): Promise<void> {
+  await env.DB.prepare("UPDATE reviews SET language = ?, translations = ? WHERE id = ?")
+    .bind(translation.language, JSON.stringify(translation.translations), id)
+    .run();
+}
+
+async function translateReview(env: Env, id: number, text: string): Promise<Translation> {
+  const translation = await translate(env.AI, text);
+  await saveTranslation(env, id, translation);
+  return translation;
+}
+
+async function submit(request: Request, env: Env, context: Context): Promise<Response> {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) return json({ error: "Invalid request." }, 400);
 
@@ -71,9 +98,15 @@ async function submit(request: Request, env: Env): Promise<Response> {
   }).then((r) => r.json() as Promise<{ success: boolean }>);
   if (!verdict.success) return json({ error: "Spam check failed. Reload and try again." }, 403);
 
-  await env.DB.prepare("INSERT INTO reviews (stars, text, name, platform) VALUES (?, ?, ?, ?)")
+  const { results } = await env.DB.prepare(
+    "INSERT INTO reviews (stars, text, name, platform) VALUES (?, ?, ?, ?) RETURNING id",
+  )
     .bind(stars, text, name, platform)
-    .run();
+    .all<{ id: number }>();
+  // The review is in either way; one left untranslated is tried again when it is approved.
+  context.waitUntil(
+    translateReview(env, results[0].id, text).catch((error) => console.error(String(error))),
+  );
   return json({ ok: true }, 201);
 }
 
@@ -87,10 +120,13 @@ function publicName(name: string | null): string | null {
 
 async function approved(env: Env): Promise<Response> {
   const { results } = await env.DB.prepare(
-    "SELECT id, created_at, stars, text, name, platform FROM reviews WHERE status = 'approved' ORDER BY created_at DESC",
-  ).all<{ name: string | null }>();
+    "SELECT id, created_at, stars, text, name, platform, language, translations FROM reviews WHERE status = 'approved' ORDER BY created_at DESC",
+  ).all<StoredTranslation & { name: string | null }>();
   return json({
-    reviews: results.map((review) => ({ ...review, name: publicName(review.name) })),
+    reviews: results.map((review) => ({
+      ...withTranslations(review),
+      name: publicName(review.name),
+    })),
   });
 }
 
@@ -142,19 +178,48 @@ async function isAdmin(request: Request, env: Env): Promise<boolean> {
   );
 }
 
-async function admin(request: Request, env: Env): Promise<Response> {
+/** Saves the translations sent with the review's id, or makes new ones when none are sent. */
+async function adminTranslate(request: Request, env: Env): Promise<Response> {
+  const body = ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  if (!Number.isSafeInteger(body.id)) return json({ error: "Pick a review." }, 400);
+  const id = body.id as number;
+  const { results } = await env.DB.prepare("SELECT text, language FROM reviews WHERE id = ?")
+    .bind(id)
+    .all<{ text: string; language: string | null }>();
+  if (results.length === 0) return json({ error: "Not found." }, 404);
+  const [{ text, language }] = results;
+
+  if (body.translations === undefined) {
+    return translateReview(env, id, text).then(
+      (translation) => json(translation),
+      () => json({ error: "Couldn’t translate that. Try again." }, 502),
+    );
+  }
+  if (!language) return json({ error: "Translate it first." }, 400);
+  const translation = { language, translations: cleanTranslations(body.translations, language) };
+  await saveTranslation(env, id, translation);
+  return json(translation);
+}
+
+async function admin(
+  request: Request,
+  env: Env,
+  context: Context,
+  pathname: string,
+): Promise<Response> {
   if (!(await isAdmin(request, env))) return json({ error: "Not authorised." }, 403);
-  if (request.method === "GET") {
+  if (request.method === "GET" && pathname === "/api/admin/reviews") {
     const { results } = await env.DB.prepare(
-      "SELECT id, created_at, stars, text, name, platform, status FROM reviews ORDER BY created_at DESC, id DESC",
-    ).all();
-    return json({ reviews: results });
+      "SELECT id, created_at, stars, text, name, platform, status, language, translations FROM reviews ORDER BY created_at DESC, id DESC",
+    ).all<StoredTranslation>();
+    return json({ reviews: results.map(withTranslations) });
   }
   if (request.method === "POST") {
     // The Access cookie rides along on requests other sites make, so only our own page may write.
     if (request.headers.get("sec-fetch-site") !== "same-origin") {
       return json({ error: "Not authorised." }, 403);
     }
+    if (pathname === "/api/admin/translations") return adminTranslate(request, env);
     const { ids, status } = ((await request.json().catch(() => null)) ?? {}) as {
       ids?: unknown;
       status?: unknown;
@@ -171,19 +236,31 @@ async function admin(request: Request, env: Env): Promise<Response> {
     )
       .bind(status, JSON.stringify(ids))
       .run();
+    if (status === "approved") {
+      const { results } = await env.DB.prepare(
+        "SELECT id, text FROM reviews WHERE language IS NULL AND id IN (SELECT value FROM json_each(?))",
+      )
+        .bind(JSON.stringify(ids))
+        .all<{ id: number; text: string }>();
+      context.waitUntil(
+        Promise.allSettled(results.map((review) => translateReview(env, review.id, review.text))),
+      );
+    }
     return json({ ok: true });
   }
   return json({ error: "Not found." }, 404);
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, context: Context): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === "/api/reviews") {
-      if (request.method === "POST") return submit(request, env);
+      if (request.method === "POST") return submit(request, env, context);
       if (request.method === "GET") return approved(env);
     }
-    if (pathname === "/api/admin/reviews") return admin(request, env);
+    if (pathname === "/api/admin/reviews" || pathname === "/api/admin/translations") {
+      return admin(request, env, context, pathname);
+    }
     if (pathname.startsWith("/api/")) return json({ error: "Not found." }, 404);
     return env.ASSETS.fetch(request);
   },

@@ -14,6 +14,8 @@ interface Props {
     stars: number | null;
     via?: string | null;
     translatedFrom?: string;
+    /** The reviewer's own words, when `text` is a translation of them. */
+    original?: string;
   };
   active?: boolean;
   index?: number;
@@ -27,11 +29,24 @@ const sourceLabel = review.source === "supporter" ? t.reviews.supporter : source
 
 <figure
   data-review-quote={index}
-  data-review-id={review.id}
-  data-stars={review.stars}
   data-active={active ? "" : undefined}
   class="invisible translate-y-1.5 opacity-0 transition-[opacity,translate,visibility] duration-500 [grid-area:1/1] data-active:visible data-active:translate-y-0 data-active:opacity-100 motion-reduce:transition-none"
 >
+  {review.translatedFrom && (
+    <p data-quote-translated class="pointer-events-auto mb-2 flex w-fit flex-wrap items-center gap-x-1.5 text-sm text-ink-3">
+      <svg viewBox="0 0 24 24" class="size-4 flex-none" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 5h9M8.5 3v2M11 5c-.8 3.6-3.2 6.4-7 8M6 8.5c1.2 2 3 3.5 5 4.5M12.5 20l4-9.5 4 9.5M14 16.8h5" />
+      </svg>
+      <span data-quote-language>{fill(t.reviews.translatedFrom, { language: review.translatedFrom })}</span>
+      <span aria-hidden="true">·</span>
+      <button
+        type="button"
+        data-quote-toggle
+        data-other={review.original}
+        class="cursor-pointer text-ink-2 underline decoration-rule-2 underline-offset-4 hover:text-ink"
+      >{t.reviews.showOriginal}</button>
+    </p>
+  )}
   <blockquote class:list={["font-serif text-pretty", quoteSize(review.text)]}>
     <span data-quote-text class="pointer-events-auto">“{review.text}”</span>
   </blockquote>
@@ -52,11 +67,6 @@ const sourceLabel = review.source === "supporter" ? t.reviews.supporter : source
       {sourceLabel}
     </a>
     {review.via && <span data-quote-via class="text-ink-3">· {review.via}</span>}
-    {review.translatedFrom && (
-      <span class="text-ink-3">
-        · {fill(t.reviews.translatedFrom, { language: review.translatedFrom })}
-      </span>
-    )}
     {review.stars !== null && (
       <span data-quote-stars class="flex text-gold" role="img" aria-label={fill(t.reviews.stars, { count: review.stars })}>
         {Array.from({ length: review.stars }, () => (

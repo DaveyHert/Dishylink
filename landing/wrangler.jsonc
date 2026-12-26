@@ -21,6 +21,8 @@
       "migrations_dir": "migrations",
     },
   ],
+  // Translates reviews. It has no local version, so `wrangler dev` calls the real one.
+  "ai": { "binding": "AI", "remote": true },
   // Both hosts serve the same assets. The apex is the canonical one — every page
   // emits <link rel="canonical"> against it (Base.astro), so search engines fold
   // the www copy into the apex rather than treating it as duplicate content.

@@ -93,6 +93,7 @@ const reviews = allReviews.slice(0, seats.length).map((review) => {
     text: shown.text,
     name: DISPLAY_NAMES[review.name] ?? review.name,
     translatedFrom: shown.from && t.languages[shown.from],
+    original: shown.original,
   };
 });
 
@@ -120,7 +121,7 @@ const average = new Intl.NumberFormat(HTML_LANG[locale], {
   maximumFractionDigits: 1,
 }).format(rating.average);
 const openSeats = new Set(seats.filter((cell) => cell.reviewer === undefined && !cell.silent));
-// Filled in by the script for each approved review newer than this build.
+// Filled in by the script for each approved review left on dishylink.com.
 const blankReview = {
   id: "",
   source: "site",
@@ -129,6 +130,7 @@ const blankReview = {
   url: "https://dishylink.com/review/",
   stars: 5,
   via: "-",
+  translatedFrom: "-",
 } as const;
 const leaveLinks = [
   ...reviewLinks,
@@ -151,6 +153,12 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
     data-label-anonymous={t.reviews.anonymous}
     data-label-review-by={t.reviews.reviewBy}
     data-label-stars={t.reviews.stars}
+    data-label-translated={t.reviews.translated}
+    data-label-translated-from={t.reviews.translatedFrom}
+    data-label-original={t.reviews.showOriginal}
+    data-label-translation={t.reviews.showTranslation}
+    data-locale={locale}
+    data-languages={JSON.stringify(t.languages)}
     data-faces={JSON.stringify(silentFaces)}
     class="mx-auto max-w-7xl px-5 pt-24 pb-16 lg:pt-32"
   >
@@ -484,8 +492,8 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
       const from = tiles[active];
       from.removeAttribute("data-active");
       quotes[active].removeAttribute("data-active");
+      if (next !== active && quotes[next].hasAttribute("data-original")) toggleOriginal(quotes[next]);
       quotes[next].setAttribute("data-active", "");
-      // Held now: a sync can shift the list while the trail is still travelling.
       const target = tiles[next];
       const arrive = () => target.setAttribute("data-active", "");
       if (reduced || next === active) {
@@ -531,6 +539,24 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
       timer = window.setInterval(() => show(nextRandom()), INTERVAL);
     };
 
+    /** Swaps a translated quote and the reviewer's own words. */
+    const toggleOriginal = (quote: HTMLElement) => {
+      const toggle = quote.querySelector<HTMLElement>("[data-quote-toggle]")!;
+      const shown = quote.querySelector("[data-quote-text]")!.textContent!.trim().slice(1, -1);
+      setText(quote, toggle.dataset.other ?? "");
+      toggle.dataset.other = shown;
+      const original = quote.toggleAttribute("data-original");
+      toggle.textContent =
+        (original ? root.dataset.labelTranslation : root.dataset.labelOriginal) ?? "";
+    };
+    live?.addEventListener("click", (event) => {
+      const toggle = (event.target as Element).closest("[data-quote-toggle]");
+      const quote = toggle?.closest<HTMLElement>("figure");
+      if (!quote) return;
+      toggleOriginal(quote);
+      schedule();
+    });
+
     const listen = (tile: HTMLButtonElement) => {
       tile.addEventListener("click", () => {
         show(tiles.indexOf(tile), true);
@@ -553,6 +579,9 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
       text: string;
       name: string | null;
       platform: string;
+      /** ISO 639-1 code of the language it was written in; null until it is translated. */
+      language: string | null;
+      translations: Record<string, string>;
     }
     const APPS: Record<string, string> = {
       mac: "Mac",
@@ -561,6 +590,12 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
     };
     const blank = root.querySelector<HTMLTemplateElement>("[data-reviews-blank]");
     const faces: string[] = JSON.parse(root.dataset.faces ?? "[]");
+    const languages: Record<string, string> = JSON.parse(root.dataset.languages ?? "{}");
+
+    const setText = (quote: HTMLElement, text: string) => {
+      quote.querySelector("blockquote")!.className = `font-serif text-pretty ${quoteSize(text)}`;
+      quote.querySelector("[data-quote-text]")!.textContent = `“${text}”`;
+    };
 
     const addReview = (review: SiteReview) => {
       const open = [...root.querySelectorAll<HTMLElement>("[data-open-seat]")];
@@ -570,15 +605,21 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
         : [...root.querySelectorAll<HTMLElement>("[data-silent-seat]")];
       const copy = blank?.content.cloneNode(true) as DocumentFragment | undefined;
       const quote = copy?.querySelector<HTMLElement>("figure");
-      const tile = copy?.querySelector<HTMLButtonElement>("button");
-      if (!seats.length || !quote || !tile) return false;
+      const tile = copy?.querySelector<HTMLButtonElement>("button:not(figure *)");
+      if (!seats.length || !quote || !tile) return;
 
       const name = review.name ?? root.dataset.labelAnonymous ?? "";
-      quote.dataset.reviewId = `site:${review.id}`;
-      quote.dataset.stars = String(review.stars);
-      quote.querySelector("blockquote")!.className =
-        `font-serif text-pretty ${quoteSize(review.text)}`;
-      quote.querySelector("[data-quote-text]")!.textContent = `“${review.text}”`;
+      const translation = review.translations[root.dataset.locale ?? ""];
+      setText(quote, translation ?? review.text);
+      const translated = quote.querySelector("[data-quote-translated]")!;
+      if (translation) {
+        // Only the site's own languages have a name that fits the sentence in every translation.
+        const language = languages[review.language ?? ""];
+        translated.querySelector("[data-quote-language]")!.textContent = language
+          ? (root.dataset.labelTranslatedFrom ?? "").replace("{language}", language)
+          : (root.dataset.labelTranslated ?? "");
+        translated.querySelector<HTMLElement>("[data-quote-toggle]")!.dataset.other = review.text;
+      } else translated.remove();
       quote.querySelector("[data-quote-name]")!.textContent = name;
       const via = quote.querySelector("[data-quote-via]")!;
       if (APPS[review.platform]) via.textContent = `· ${APPS[review.platform]}`;
@@ -603,51 +644,23 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
       tiles.push(tile);
       quotes.push(quote);
       listen(tile);
-      return true;
     };
 
-    const removeReview = (index: number) => {
-      if (index === active) show(index === 0 ? 1 : 0);
-      const [tile] = tiles.splice(index, 1);
-      const [quote] = quotes.splice(index, 1);
-      if (active > index) active--;
-      const seat = document.createElement("span");
-      seat.className = "aspect-square self-center rounded-full bg-ink/[0.1]";
-      seat.style.cssText = tile.style.cssText;
-      tile.replaceWith(seat);
-      quote.remove();
-    };
-
-    // The page is built from a saved copy, so approvals and rejections since then are applied here.
-    const syncSiteReviews = async () => {
+    const loadSiteReviews = async () => {
       const response = await fetch("/api/reviews");
       if (!response.ok) return;
       const { reviews } = (await response.json()) as { reviews: SiteReview[] };
-      const approved = new Set(reviews.map((review) => `site:${review.id}`));
-      const saved = new Set(quotes.map((quote) => quote.dataset.reviewId));
-      const savedCount = quotes.length;
-      let starTotal = Number(root.dataset.starTotal);
-      let starredCount = Number(root.dataset.starredCount);
-
-      for (let index = quotes.length - 1; index >= 0; index--) {
-        const { reviewId = "", stars } = quotes[index].dataset;
-        if (!reviewId.startsWith("site:") || approved.has(reviewId)) continue;
-        removeReview(index);
-        starTotal -= Number(stars);
-        starredCount--;
-      }
-      for (const review of reviews) {
-        if (saved.has(`site:${review.id}`) || !addReview(review)) continue;
-        starTotal += review.stars;
-        starredCount++;
-      }
+      const starredCount = Number(root.dataset.starredCount) + reviews.length;
+      const starTotal = reviews.reduce(
+        (sum, review) => sum + review.stars,
+        Number(root.dataset.starTotal),
+      );
+      reviews.forEach(addReview);
       bag = [];
 
       const countLabel = root.querySelector("[data-reviews-count]");
       if (countLabel) {
-        countLabel.textContent = String(
-          Number(countLabel.textContent) + quotes.length - savedCount,
-        );
+        countLabel.textContent = String(Number(countLabel.textContent) + reviews.length);
       }
       const averageLabel = root.querySelector("[data-reviews-average]");
       if (averageLabel) {
@@ -666,7 +679,7 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
         if (!entry.isIntersecting) return;
         approaching.disconnect();
         // Offline or blocked, the saved reviews stand on their own.
-        syncSiteReviews().catch(() => {});
+        loadSiteReviews().catch(() => {});
       },
       { rootMargin: "800px 0px" },
     );

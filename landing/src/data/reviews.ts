@@ -52,15 +52,21 @@ export const reviews = snapshot.reviews as Review[];
  * wrote in that language, otherwise a translation, with the language it was
  * written in so the page can say it was translated.
  */
-export function reviewIn(review: Review, locale: Locale): { text: string; from?: Locale } {
+export function reviewIn(
+  review: Review,
+  locale: Locale,
+): { text: string; from?: Locale; original?: string } {
   const written = review.translatedFrom
     ? (LOCALE_BY_ENGLISH_NAME[review.translatedFrom] ?? DEFAULT_LOCALE)
     : DEFAULT_LOCALE;
   const translated = locale === DEFAULT_LOCALE ? review.text : translations(locale)[review.id];
   if (written === locale) return { text: review.original ?? translated ?? review.text };
-  if (translated) return { text: translated, from: written };
+  const original = review.original ?? review.text;
+  if (translated) return { text: translated, from: written, original };
   // No translation into this language yet: the English text, translated or not.
-  return { text: review.text, from: written === DEFAULT_LOCALE ? undefined : written };
+  return written === DEFAULT_LOCALE
+    ? { text: review.text }
+    : { text: review.text, from: written, original };
 }
 
 /** Faces for reviews that came with no words: shown in the grid, not clickable. */
@@ -90,19 +96,13 @@ export const reviewLinks = [
 
 const storeRatings = Object.values(snapshot.ratings).filter((r) => r.count > 0);
 const storeCount = storeRatings.reduce((sum, r) => sum + r.count, 0);
+const starTotal = storeRatings.reduce((sum, r) => sum + r.average * r.count, 0);
 
-// Reviews left on dishylink.com carry stars too, so they count toward the average.
-const siteStars = reviews.filter((r) => r.source === "site" && r.stars !== null);
-
-const starTotal =
-  storeRatings.reduce((sum, r) => sum + r.average * r.count, 0) +
-  siteStars.reduce((sum, r) => sum + (r.stars ?? 0), 0);
-const starredCount = storeCount + siteStars.length;
-
+// Without the reviews left on dishylink.com, which the page adds as it loads them.
 export const rating = {
   // One per face in the grid: every quote, plus every rating, coffee and comment shown without words.
   count: reviews.length + silentFaces.length,
-  average: starTotal / starredCount,
+  average: starTotal / storeCount,
   starTotal,
-  starredCount,
+  starredCount: storeCount,
 };
