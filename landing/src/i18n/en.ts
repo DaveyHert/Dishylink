@@ -250,7 +250,7 @@ export const en = {
   reviews: {
     badge: "Reviews",
     heading: "Loved by Starlink owners.",
-    total: "{count} reviews",
+    rated: "Rated from {count} reviews.",
     reviewers: "Reviewers",
     reviewBy: "Review by {name}",
     stars: "{count} out of 5 stars",
@@ -263,7 +263,7 @@ export const en = {
     firefoxUser: "Firefox user",
     pause: "Pause reviews",
     play: "Play reviews",
-    hint: "Every bolder tile is a real reviewer. Pick one to read theirs.",
+    hint: "Every face is a real reviewer. Pick one to read theirs.",
     leave: "Leave a review on {stores}",
   },
 

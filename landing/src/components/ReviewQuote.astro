@@ -48,7 +48,7 @@ const sourceLabel = review.source === "supporter" ? t.reviews.supporter : source
     </p>
   )}
   <blockquote class:list={["font-serif text-pretty", quoteSize(review.text)]}>
-    <span data-quote-text class="pointer-events-auto">“{review.text}”</span>
+    <span data-quote-text class="pointer-events-auto before:text-ink-3 before:content-['“'] after:text-ink-3 after:content-['”']">{review.text}</span>
   </blockquote>
   <figcaption class="pointer-events-auto mt-4 flex w-fit flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-2">
     <span data-quote-name class="font-semibold text-ink">{review.name}</span>

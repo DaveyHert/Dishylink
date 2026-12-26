@@ -246,7 +246,7 @@ export const pt: Dictionary = {
   reviews: {
     badge: "Avaliações",
     heading: "Adorado por quem tem Starlink.",
-    total: "{count} avaliações",
+    rated: "Nota de {count} avaliações.",
     reviewers: "Avaliadores",
     reviewBy: "Avaliação de {name}",
     stars: "{count} de 5 estrelas",
@@ -259,7 +259,7 @@ export const pt: Dictionary = {
     firefoxUser: "Usuário do Firefox",
     pause: "Pausar avaliações",
     play: "Reproduzir avaliações",
-    hint: "Cada bloco em destaque é uma pessoa real que avaliou. Escolha um para ler a avaliação.",
+    hint: "Cada rosto é uma pessoa real que avaliou. Escolha um para ler a avaliação.",
     leave: "Deixe uma avaliação em {stores}",
   },
 

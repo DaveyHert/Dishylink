@@ -248,7 +248,7 @@ export const fr: Dictionary = {
   reviews: {
     badge: "Avis",
     heading: "Adopté par les utilisateurs de Starlink.",
-    total: "{count} avis",
+    rated: "Noté d'après {count} avis.",
     reviewers: "Auteurs des avis",
     reviewBy: "Avis de {name}",
     stars: "{count} étoiles sur 5",
@@ -261,7 +261,7 @@ export const fr: Dictionary = {
     firefoxUser: "Utilisateur de Firefox",
     pause: "Mettre les avis en pause",
     play: "Lire les avis",
-    hint: "Chaque tuile plus marquée correspond à un vrai avis. Choisissez-en une pour le lire.",
+    hint: "Chaque visage correspond à un vrai avis. Choisissez-en un pour le lire.",
     leave: "Laissez un avis sur {stores}",
   },
 

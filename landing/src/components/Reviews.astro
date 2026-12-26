@@ -175,10 +175,12 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
       {t.reviews.heading}
     </h2>
 
-    <div class="pointer-events-auto mt-6 flex w-fit items-center gap-5">
-      <p data-reviews-average class="font-display text-[clamp(3.75rem,3rem+2.5vw,5rem)] leading-[0.85] font-medium tracking-[-0.05em] tabular-nums">{average}</p>
-      <div>
-        <div class="relative w-fit" aria-hidden="true">
+    <div class="pointer-events-auto mt-6 w-fit">
+      <div class="flex items-start gap-2">
+        <p data-reviews-average class="font-display text-[clamp(3.75rem,3rem+2.5vw,5rem)] leading-[0.85] font-medium tracking-[-0.05em] tabular-nums">{average}</p>
+        <p class="mt-0.5 text-base leading-none text-ink-2">{slots(t.reviews.rated).map((part) => typeof part === "string" ? part : <span data-reviews-count class="text-ink">{rating.count}</span>)}</p>
+      </div>
+      <div class="relative mt-4 w-fit" aria-hidden="true">
           {["text-rule-2", "text-gold"].map((color, index) => (
             <div
               data-reviews-star-fill={index === 1 ? "" : undefined}
@@ -192,13 +194,11 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
               ))}
             </div>
           ))}
-        </div>
-        <p class="mt-2 text-sm text-ink-2">{slots(t.reviews.total).map((part) => typeof part === "string" ? part : <span data-reviews-count class="text-ink">{rating.count}</span>)}</p>
       </div>
     </div>
 
     <div class="mt-10 xl:mt-8">
-      <div data-reviews-live data-reviews-hold aria-live="off" class="grid">
+      <div data-reviews-live aria-live="off" class="grid">
         {
           reviews.map((review, index) => (
             <ReviewQuote review={review} index={index} active={index === 0} />
@@ -213,7 +213,6 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
     <div
       role="group"
       aria-label={t.reviews.reviewers}
-      data-reviews-hold
       data-cols={COLS}
       data-rows={ROWS}
       class="relative mt-12 grid gap-[2px] sm:gap-[3px] lg:gap-1 xl:mt-0 xl:self-end xl:[grid-area:1/1]"
@@ -311,7 +310,11 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
     const quotes = [...root.querySelectorAll<HTMLElement>("[data-review-quote]")];
     const live = root.querySelector<HTMLElement>("[data-reviews-live]");
     const pause = root.querySelector<HTMLButtonElement>("[data-reviews-pause]");
-    const INTERVAL = 6000;
+    /** How long a quote stays up: a few words 3.5 s, two sentences or more 6 s. */
+    const stay = (quote: HTMLElement) => {
+      const length = quote.querySelector("[data-quote-text]")?.textContent?.length ?? 0;
+      return Math.min(6000, Math.max(3500, 2500 + length * 25));
+    };
 
     const svg = root.querySelector<SVGSVGElement>("[data-reviews-trail]");
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -324,7 +327,6 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
     let timer: number | undefined;
     let frame = 0;
     let stopped = reduced;
-    let held = false;
     let inView = false;
 
     const stroke = (el: SVGElement, width: number) => {
@@ -528,23 +530,25 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
     };
 
     const schedule = () => {
-      window.clearInterval(timer);
-      timer = undefined;
+      window.clearTimeout(timer);
       pause?.setAttribute("aria-pressed", String(stopped));
       pause?.setAttribute(
         "aria-label",
         (stopped ? pause.dataset.labelPlay : pause.dataset.labelPause) ?? "",
       );
-      if (stopped || held || !inView || document.hidden || tiles.length < 2) return;
-      timer = window.setInterval(() => show(nextRandom()), INTERVAL);
+      if (stopped || !inView || document.hidden || tiles.length < 2) return;
+      timer = window.setTimeout(() => {
+        show(nextRandom());
+        schedule();
+      }, stay(quotes[active]));
     };
 
     /** Swaps a translated quote and the reviewer's own words. */
     const toggleOriginal = (quote: HTMLElement) => {
       const toggle = quote.querySelector<HTMLElement>("[data-quote-toggle]")!;
-      const shown = quote.querySelector("[data-quote-text]")!.textContent!.trim().slice(1, -1);
+      const shown = quote.querySelector("[data-quote-text]")!.textContent;
       setText(quote, toggle.dataset.other ?? "");
-      toggle.dataset.other = shown;
+      toggle.dataset.other = shown ?? "";
       const original = quote.toggleAttribute("data-original");
       toggle.textContent =
         (original ? root.dataset.labelTranslation : root.dataset.labelOriginal) ?? "";
@@ -568,6 +572,7 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
         event.preventDefault();
         const next = (tiles.indexOf(tile) + step + tiles.length) % tiles.length;
         show(next, true);
+        schedule();
         tiles[next].focus();
       });
     };
@@ -594,7 +599,7 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
 
     const setText = (quote: HTMLElement, text: string) => {
       quote.querySelector("blockquote")!.className = `font-serif text-pretty ${quoteSize(text)}`;
-      quote.querySelector("[data-quote-text]")!.textContent = `“${text}”`;
+      quote.querySelector("[data-quote-text]")!.textContent = text;
     };
 
     // Golden-ratio steps keep neighbouring ids far apart on the staircase.
@@ -702,24 +707,6 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
       schedule();
     });
 
-    const hold = (on: boolean) => () => {
-      held = on;
-      schedule();
-    };
-    // Only the quote and the tiles hold the rotation. Scrolling fires pointerenter
-    // on whatever lands under a resting cursor, so holding on the whole section
-    // would leave it paused for anyone who scrolled here with the mouse over it.
-    for (const area of root.querySelectorAll("[data-reviews-hold]")) {
-      area.addEventListener("pointerenter", hold(true));
-      area.addEventListener("pointerleave", hold(false));
-    }
-    // Keyboard focus only: a clicked tile keeps focus, and that should not stop it for good.
-    root.addEventListener("focusin", (event) => {
-      if ((event.target as Element).matches(":focus-visible")) hold(true)();
-    });
-    root.addEventListener("focusout", (event) => {
-      if (!root.contains(event.relatedTarget as Node | null)) hold(false)();
-    });
     document.addEventListener("visibilitychange", schedule);
 
     new IntersectionObserver(([entry]) => {

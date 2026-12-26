@@ -248,7 +248,7 @@ export const de: Dictionary = {
   reviews: {
     badge: "Bewertungen",
     heading: "Beliebt bei Starlink-Nutzern.",
-    total: "{count} Bewertungen",
+    rated: "Bewertet in {count} Rezensionen.",
     reviewers: "Rezensenten",
     reviewBy: "Bewertung von {name}",
     stars: "{count} von 5 Sternen",
@@ -261,7 +261,7 @@ export const de: Dictionary = {
     firefoxUser: "Firefox-Nutzer",
     pause: "Bewertungen anhalten",
     play: "Bewertungen abspielen",
-    hint: "Jede hervorgehobene Kachel ist ein echter Rezensent. Wählen Sie eine aus, um die Bewertung zu lesen.",
+    hint: "Jedes Gesicht ist ein echter Rezensent. Wählen Sie eines aus, um die Bewertung zu lesen.",
     leave: "Hinterlassen Sie eine Bewertung bei {stores}",
   },
 
