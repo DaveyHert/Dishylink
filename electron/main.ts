@@ -51,7 +51,7 @@ import {
   TRAY_ICON_STYLE_CHANNEL,
   UPDATE_STATE_CHANNEL,
 } from "./ipc";
-import { formatMenuBarRate, formatSpacedRate } from "./menuBarThroughput";
+import { formatMenuBarTitle, formatSpacedRate } from "./menuBarThroughput";
 import {
   showThroughputWidget,
   paintThroughputWidget,
@@ -175,11 +175,6 @@ const THROUGHPUT_TICK_MS = 1_000;
 // Older than this, the feed is dead and the readout falls back to 0. Kept above
 // RENDERER_REPORT_STALE_MS so a window-close handoff doesn't flash zero.
 const THROUGHPUT_STALE_MS = 6_000;
-// A digit's width, and unlike a normal space macOS won't trim it from a title edge.
-const FIGURE_SPACE = " ";
-// The readout is right-aligned in this fixed width, so the icon holds and the numbers
-// swing in the gap before them. Fits "↓300.0Mb/s ↑300.0Mb/s" plus a gap from the icon.
-const THROUGHPUT_TITLE_WIDTH = 18;
 // A window quiet longer than this counts as not reporting, so the recorder takes over.
 // Not just "window exists": a minimized one has its timers throttled.
 const RENDERER_REPORT_STALE_MS = 4_000;
@@ -409,14 +404,6 @@ function buildTrayMenu(): Menu {
   return menu;
 }
 
-/** "↓39Kb/s ↑159Kb/s". Padded to a fixed width so the icon holds while the
- *  numbers swing in the leading gap — but that gap is dead space once the icon
- *  is hidden, so `padded` drops it for that case. */
-function throughputTitle(downBps: number, upBps: number, padded = true): string {
-  const readout = `↓${formatMenuBarRate(downBps)} ↑${formatMenuBarRate(upBps)}`;
-  return padded ? readout.padStart(THROUGHPUT_TITLE_WIDTH, FIGURE_SPACE) : readout;
-}
-
 /** Blank the tray icon when the readout stands in for it, else show the template
  *  glyph. macOS only; the guard against a hidden icon with no title lives in the
  *  `menuBarThroughput` half of the condition. */
@@ -430,7 +417,9 @@ function applyTrayIcon(): void {
   tray.setImage(hidden ? nativeImage.createEmpty() : macTrayImage());
 }
 
-/** The macOS tray title, handed to the menu bar only when the text has moved. */
+/** The macOS tray title, handed to the menu bar only when the text has moved. The font
+ *  has to stay monospaced: formatMenuBarTitle keeps the width steady by counting
+ *  characters. */
 function setTrayTitle(title: string): void {
   if (title === trayTitle) return;
   trayTitle = title;
@@ -456,7 +445,7 @@ function applyMenuBarThroughput(): void {
   const downBps = fresh ? sample.downBps : 0;
   const upBps = fresh ? sample.upBps : 0;
   if (process.platform === "darwin") {
-    setTrayTitle(throughputTitle(downBps, upBps, !preferences().hideTrayIcon));
+    setTrayTitle(formatMenuBarTitle(downBps, upBps));
   } else {
     // The widget has room for the spaced unit; the menu-bar title packs it out.
     showThroughputWidget();
