@@ -49,6 +49,7 @@ import {
   MENUBAR_THROUGHPUT_CHANNEL,
   HIDE_TRAY_ICON_CHANNEL,
   TRAY_ICON_STYLE_CHANNEL,
+  HIDE_DOCK_ICON_CHANNEL,
   UPDATE_STATE_CHANNEL,
 } from "./ipc";
 import { formatMenuBarRate, formatSpacedRate } from "./menuBarThroughput";
@@ -154,17 +155,21 @@ let tray: Tray | null = null;
 // What the macOS tray is showing, so a reading that changes neither repaints nothing.
 let trayFace: string | null = null;
 let trayTitle = "";
+// Whether the app is currently out of the Dock; every launch starts in it.
+let dockIconHidden = false;
 
 const NOTIFY_ITEM_ID = "notify-alerts";
 const NOTIFY_REASON_ITEM_ID = "notify-alerts-reason";
 const THROUGHPUT_ITEM_ID = "menubar-throughput";
 const HIDE_ICON_ITEM_ID = "hide-tray-icon";
+const HIDE_DOCK_ITEM_ID = "hide-dock-icon";
 
 // Tray items updated in place after build (rebuilding would drop an open popup).
 let notifyItem: MenuItem | null = null;
 let notifyReasonItem: MenuItem | null = null;
 let throughputItem: MenuItem | null = null;
 let hideIconItem: MenuItem | null = null;
+let hideDockItem: MenuItem | null = null;
 
 // The live throughput readout: the macOS tray title, or the Windows floating widget
 // (throughputWidget.ts) — one preference, two paint targets, nothing on Linux.
@@ -388,6 +393,13 @@ function buildTrayMenu(): Menu {
             visible: preferences().menuBarThroughput,
             click: (item: MenuItem) => setPreference("hideTrayIcon", item.checked),
           },
+          {
+            id: HIDE_DOCK_ITEM_ID,
+            label: t("desktop.hideDockIcon"),
+            type: "checkbox" as const,
+            checked: preferences().hideDockIcon,
+            click: (item: MenuItem) => setPreference("hideDockIcon", item.checked),
+          },
         ]
       : []),
     {
@@ -404,6 +416,7 @@ function buildTrayMenu(): Menu {
   notifyReasonItem = menu.getMenuItemById(NOTIFY_REASON_ITEM_ID);
   throughputItem = menu.getMenuItemById(THROUGHPUT_ITEM_ID);
   hideIconItem = menu.getMenuItemById(HIDE_ICON_ITEM_ID);
+  hideDockItem = menu.getMenuItemById(HIDE_DOCK_ITEM_ID);
   applyMenuBarThroughput();
   updateThroughputWatchdog();
   return menu;
@@ -428,6 +441,24 @@ function applyTrayIcon(): void {
   if (face === trayFace) return;
   trayFace = face;
   tray.setImage(hidden ? nativeImage.createEmpty() : macTrayImage());
+}
+
+/** Move the app in or out of the macOS Dock. The activation policy rather than
+ *  `app.dock.hide()`, which has no effect within a second of an earlier call and
+ *  would leave the icon disagreeing with a switch flipped back and forth. */
+function applyDockIcon(): void {
+  if (process.platform !== "darwin") return;
+  const hidden = preferences().hideDockIcon;
+  // Called on every preference change, window moves included.
+  if (hidden === dockIconHidden) return;
+  dockIconHidden = hidden;
+  // macOS deactivates an app that leaves the Dock, more than once within the first
+  // tenth of a second, which would drop the window the switch was flipped in behind
+  // whatever is next. Brought back once that has settled.
+  if (hidden && windowIsForeground()) {
+    setTimeout(() => mainWindow?.show(), 250);
+  }
+  app.setActivationPolicy(hidden ? "accessory" : "regular");
 }
 
 /** The macOS tray title, handed to the menu bar only when the text has moved. */
@@ -737,6 +768,11 @@ function registerMenuBarThroughputHandler(): void {
       );
       return preferences().trayIconStyle;
     });
+    ipcMain.handle("get-hide-dock-icon", () => preferences().hideDockIcon);
+    ipcMain.handle("set-hide-dock-icon", (_event, hidden: boolean) => {
+      setPreference("hideDockIcon", hidden === true);
+      return preferences().hideDockIcon;
+    });
   }
   // The open window's live throughput — the same 1s dish reading the dashboard draws.
   // The timestamp marks the renderer as reporting, so the recorder's poll defers.
@@ -755,6 +791,9 @@ function registerMenuBarThroughputHandler(): void {
     if (hideIconItem !== null) hideIconItem.checked = prefs.hideTrayIcon;
     mainWindow?.webContents.send(HIDE_TRAY_ICON_CHANNEL, prefs.hideTrayIcon);
     mainWindow?.webContents.send(TRAY_ICON_STYLE_CHANNEL, prefs.trayIconStyle);
+    applyDockIcon();
+    if (hideDockItem !== null) hideDockItem.checked = prefs.hideDockIcon;
+    mainWindow?.webContents.send(HIDE_DOCK_ICON_CHANNEL, prefs.hideDockIcon);
   });
 }
 
@@ -767,6 +806,8 @@ void app.whenReady().then(async () => {
     return;
   }
   app.on("second-instance", showWindow);
+  // Before the recorder starts, so a hidden icon doesn't sit in the Dock meanwhile.
+  applyDockIcon();
   // Dev shows Electron's default icon; a packaged build carries its own, so set the
   // dock icon only in dev.
   if (process.platform === "darwin" && !app.isPackaged) {
