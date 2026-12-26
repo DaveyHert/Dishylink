@@ -1,5 +1,6 @@
 ---
 import CoffeeIcon from "./CoffeeIcon.astro";
+import Icon from "./Icon.astro";
 import { SOURCES, type ReviewSource } from "../data/reviews";
 import { quoteSize } from "../reviewQuote";
 import { fill, useLocale } from "../i18n";
@@ -12,7 +13,6 @@ interface Props {
     text: string;
     url: string;
     stars: number | null;
-    via?: string | null;
     translatedFrom?: string;
     /** The reviewer's own words, when `text` is a translation of them. */
     original?: string;
@@ -53,20 +53,32 @@ const sourceLabel = review.source === "supporter" ? t.reviews.supporter : source
   <figcaption class="pointer-events-auto mt-4 flex w-fit flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-2">
     <span data-quote-name class="font-semibold text-ink">{review.name}</span>
     <span class="text-ink-3" aria-hidden="true">·</span>
-    <a
-      href={review.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      class="inline-flex items-center gap-1.5 hover:text-ink"
-    >
-      {source.logo ? (
-        <img src={source.logo} alt="" class="size-3.5" width="14" height="14" />
-      ) : (
-        <CoffeeIcon class="size-3.5" />
-      )}
-      {sourceLabel}
-    </a>
-    {review.via && <span data-quote-via class="text-ink-3">· {review.via}</span>}
+    {review.source === "site" ? (
+      <span class="inline-flex items-center gap-1.5">
+        <span data-quote-logo="mac"><Icon name="apple" class="size-3.5" /></span>
+        <span data-quote-logo="windows"><Icon name="windows" class="size-3.5" /></span>
+        <img src="/docker.svg" alt="" class="size-3.5" width="14" height="14" data-quote-logo="docker" />
+        <img src="/browsers/chrome.svg" alt="" class="size-3.5" width="14" height="14" data-quote-logo="chrome" />
+        <img src="/browsers/edge.svg" alt="" class="size-3.5" width="14" height="14" data-quote-logo="edge" />
+        <img src="/browsers/firefox.svg" alt="" class="size-3.5" width="14" height="14" data-quote-logo="firefox" />
+        <img src={source.logo} alt="" class="size-3.5" width="14" height="14" data-quote-logo="form" />
+        <span data-quote-platform></span>
+      </span>
+    ) : (
+      <a
+        href={review.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="inline-flex items-center gap-1.5 hover:text-ink"
+      >
+        {source.logo ? (
+          <img src={source.logo} alt="" class="size-3.5" width="14" height="14" />
+        ) : (
+          <CoffeeIcon class="size-3.5" />
+        )}
+        {sourceLabel}
+      </a>
+    )}
     {review.stars !== null && (
       <span data-quote-stars class="flex text-gold" role="img" aria-label={fill(t.reviews.stars, { count: review.stars })}>
         {Array.from({ length: review.stars }, () => (

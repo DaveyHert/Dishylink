@@ -39,8 +39,6 @@ export interface Review {
   translatedFrom?: string;
   /** The reviewer's own words, when `text` is a translation of them. */
   original?: string;
-  /** Which app a dishylink.com review was sent from, e.g. "Mac app". */
-  via?: string | null;
   /** ISO country code. Only Edge publishes one; every other source leaves it out. */
   country?: string | null;
 }

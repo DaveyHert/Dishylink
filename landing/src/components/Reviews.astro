@@ -129,7 +129,6 @@ const blankReview = {
   text: "",
   url: "https://dishylink.com/review/",
   stars: 5,
-  via: "-",
   translatedFrom: "-",
 } as const;
 const leaveLinks = [
@@ -588,10 +587,14 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
       language: string | null;
       translations: Record<string, string>;
     }
-    const APPS: Record<string, string> = {
+    const PLATFORM_LABELS: Record<string, string> = {
       mac: "Mac",
       windows: "Windows",
       linux: "Linux",
+      docker: "Docker",
+      chrome: "Chrome",
+      edge: "Edge",
+      firefox: "Firefox",
     };
     const blank = root.querySelector<HTMLTemplateElement>("[data-reviews-blank]");
     const faces: string[] = JSON.parse(root.dataset.faces ?? "[]");
@@ -639,9 +642,12 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
         translated.querySelector<HTMLElement>("[data-quote-toggle]")!.dataset.other = review.text;
       } else translated.remove();
       quote.querySelector("[data-quote-name]")!.textContent = name;
-      const via = quote.querySelector("[data-quote-via]")!;
-      if (APPS[review.platform]) via.textContent = `· ${APPS[review.platform]}`;
-      else via.remove();
+      quote.querySelector("[data-quote-platform]")!.textContent =
+        PLATFORM_LABELS[review.platform] ?? "Web";
+      const logos = [...quote.querySelectorAll<HTMLElement>("[data-quote-logo]")];
+      const logo =
+        logos.find((option) => option.dataset.quoteLogo === review.platform) ?? logos.at(-1);
+      for (const option of logos) if (option !== logo) option.remove();
       const stars = quote.querySelector("[data-quote-stars]")!;
       [...stars.children].slice(review.stars).forEach((star) => star.remove());
       stars.setAttribute(
