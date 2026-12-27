@@ -72,11 +72,9 @@ async function submit(request: Request, env: Env, context: Context): Promise<Res
   if (!body) return json({ error: "Invalid request." }, 400);
 
   const stars = Number(body.stars);
-  const written = String(body.text ?? "")
+  const text = String(body.text ?? "")
     .replace(/\s+/g, " ")
     .trim();
-  // "..", typed only to get past the box, is a rating without a comment.
-  const text = /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(written) ? written : "";
   const name =
     String(body.name ?? "")
       .replace(/\s+/g, " ")
@@ -85,6 +83,10 @@ async function submit(request: Request, env: Env, context: Context): Promise<Res
   const platform = PLATFORMS.has(String(body.platform)) ? String(body.platform) : "form";
   if (!Number.isInteger(stars) || stars < 1 || stars > 5) {
     return json({ error: "Pick a star rating." }, 400);
+  }
+  // "..", typed only to get past the box, is not a comment.
+  if (!/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(text)) {
+    return json({ error: "Write a few words." }, 400);
   }
   if (text.length > MAX_TEXT) {
     return json({ error: `Write up to ${MAX_TEXT} characters.` }, 400);
@@ -106,11 +108,9 @@ async function submit(request: Request, env: Env, context: Context): Promise<Res
     .bind(stars, text, name, platform)
     .all<{ id: number }>();
   // The review is in either way; one left untranslated is tried again when it is approved.
-  if (text) {
-    context.waitUntil(
-      translateReview(env, results[0].id, text).catch((error) => console.error(String(error))),
-    );
-  }
+  context.waitUntil(
+    translateReview(env, results[0].id, text).catch((error) => console.error(String(error))),
+  );
   return json({ ok: true }, 201);
 }
 
