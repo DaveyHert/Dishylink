@@ -2,9 +2,9 @@ import type { Dictionary } from "./en";
 
 export const es: Dictionary = {
   meta: {
-    homeTitle: "Dishylink — Aplicación para monitorear Starlink en Mac, Windows y navegador",
+    homeTitle: "Dishylink — App de escritorio de Starlink para Mac y Windows",
     homeDescription:
-      "Monitorea en tiempo real la velocidad, la latencia, el consumo y las obstrucciones de tu Starlink, y descubre exactamente qué pasó durante un corte. Gratis y de código abierto.",
+      "Dishylink es una app de escritorio gratuita y de código abierto para Starlink. Mira en vivo velocidad, latencia, alineación, consumo y obstrucciones, y qué pasó en un corte.",
     shareAlt:
       "Dishylink: monitorea el rendimiento y el estado de tu Starlink, mostrado en el panel de la aplicación.",
     organizationDescription:

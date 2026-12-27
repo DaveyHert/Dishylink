@@ -6,9 +6,9 @@
 
 export const en = {
   meta: {
-    homeTitle: "Dishylink — Starlink monitoring app for Mac, Windows & browsers",
+    homeTitle: "Dishylink — Starlink desktop app for Mac and Windows",
     homeDescription:
-      "Monitor your Starlink's speed, latency, power draw and obstructions in real time, and see exactly what happened during an outage. Free and open source.",
+      "Dishylink is a free, open-source Starlink desktop app. Monitor speed, latency, alignment, power draw and obstructions live, and see what happened during an outage.",
     shareAlt:
       "Dishylink — monitor your Starlink's performance and health, shown on the app's dashboard.",
     organizationDescription:
