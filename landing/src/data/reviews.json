@@ -14,7 +14,7 @@
       "count": 1
     }
   },
-  "supporters": 98,
+  "supporters": 99,
   "reviews": [
     {
       "id": "chrome:8e2d3d46-35a4-486c-ad00-b16aa6d6cc78",
@@ -46,6 +46,18 @@
       "url": "https://microsoftedge.microsoft.com/addons/detail/pknccegejhlgmeiojalenedmkbcaimdo",
       "country": "FR",
       "avatar": "/avatars/edge-7845ce22-b866-0228-4f40-d9a631ec8f80.webp"
+    },
+    {
+      "id": "supporter:16743856",
+      "source": "supporter",
+      "name": "Gero D.",
+      "stars": null,
+      "text": "Great, thank you very much",
+      "translatedFrom": "German",
+      "original": "Super, vielen Dank",
+      "date": "2026-12-28",
+      "url": "https://buymeacoffee.com/daveyhert",
+      "avatar": "/avatars/supporter-16743856.webp"
     },
     {
       "id": "supporter:16738186",
