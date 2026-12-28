@@ -144,7 +144,10 @@ const prose = [
         {
           cover && (
             <figure class="mt-12">
-              <div class="overflow-hidden rounded-2xl border border-rule bg-surface">
+              <div
+                data-post-picture
+                class="overflow-hidden rounded-2xl border border-rule bg-surface"
+              >
                 <Image
                   src={cover}
                   alt={coverAlt}
@@ -164,7 +167,7 @@ const prose = [
         }
 
         <div class="mt-14 grid gap-14 lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-20">
-          <div class:list={["max-w-[46rem] min-w-0", prose]}>
+          <div data-post-picture class:list={["max-w-[46rem] min-w-0", prose]}>
             <Content />
           </div>
 
@@ -236,6 +239,26 @@ const prose = [
   </main>
 
   <Footer />
+
+  {/* Markdown pictures carry no attributes of their own, so they are given the lightbox's
+      here. Inline, because Base looks for its triggers as the page finishes parsing. */}
+  <script is:inline define:vars={{ openLabel: t.figure.open }}>
+    document.querySelectorAll("[data-post-picture] img").forEach((picture) => {
+      if (picture.closest("a")) return;
+      picture.dataset.lightbox = "";
+      picture.dataset.srcLight = picture.dataset.srcDark = picture.getAttribute("src");
+      picture.dataset.alt = picture.alt;
+      picture.classList.add("cursor-zoom-in");
+      picture.tabIndex = 0;
+      picture.setAttribute("role", "button");
+      picture.setAttribute("aria-label", picture.alt ? `${picture.alt} ${openLabel}` : openLabel);
+      picture.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        picture.click();
+      });
+    });
+  </script>
 </Base>
 
 <script>
