@@ -78,7 +78,7 @@ export const en = {
     mac: "Download for Mac",
     windows: "Download for Windows",
     browser: "Download for Browser",
-    note: "Free and open source · No account · Nothing leaves your machine · Not affiliated with SpaceX",
+    note: "Free and open source · Nothing leaves your machine · Not affiliated with SpaceX",
     dashboardAlt:
       "The Dishylink dashboard: download, upload, latency, power draw, ping success and sky-obstruction tiles above live throughput, latency and power charts, with the 3D obstruction dome and an events and outages log alongside.",
   },
@@ -215,7 +215,6 @@ export const en = {
       title: "Direct control of your Starlink hardware.",
       body: [
         "Manage configuration for your dish and local network. Control routine maintenance, software updates, and power management with ease on supported firmware versions.",
-        "Content filtering is deliberately left out — a bad write can take your WiFi down until a physical reset.",
       ],
       bullets: [] as { term: string; detail: string }[],
       alts: [

@@ -75,7 +75,7 @@ export const de: Dictionary = {
     mac: "Für Mac herunterladen",
     windows: "Für Windows herunterladen",
     browser: "Für den Browser herunterladen",
-    note: "Kostenlos und Open Source · Kein Konto · Nichts verlässt Ihren Rechner · Nicht mit SpaceX verbunden",
+    note: "Kostenlos und Open Source · Nichts verlässt Ihren Rechner · Nicht mit SpaceX verbunden",
     dashboardAlt:
       "Das Dishylink-Dashboard: Kacheln für Download, Upload, Latenz, Leistungsaufnahme, Ping-Erfolg und verdeckten Himmel über Live-Diagrammen für Durchsatz, Latenz und Leistung, daneben die 3D-Hinderniskuppel und ein Ereignis- und Ausfallprotokoll.",
   },
@@ -213,7 +213,6 @@ export const de: Dictionary = {
       title: "Direkte Kontrolle über Ihre Starlink-Hardware.",
       body: [
         "Verwalten Sie die Konfiguration Ihrer Antenne und Ihres lokalen Netzwerks. Steuern Sie Wartung, Softwareupdates und Energieverwaltung ganz einfach, auf unterstützten Firmware-Versionen.",
-        "Inhaltsfilter sind bewusst nicht enthalten – ein fehlerhafter Schreibvorgang kann Ihr WLAN lahmlegen, bis Sie das Gerät von Hand zurücksetzen.",
       ],
       bullets: [],
       alts: [

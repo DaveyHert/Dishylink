@@ -75,7 +75,7 @@ export const fr: Dictionary = {
     mac: "Télécharger pour Mac",
     windows: "Télécharger pour Windows",
     browser: "Télécharger pour navigateur",
-    note: "Gratuit et open source · Sans compte · Rien ne quitte votre machine · Non affilié à SpaceX",
+    note: "Gratuit et open source · Rien ne quitte votre machine · Non affilié à SpaceX",
     dashboardAlt:
       "Le tableau de bord de Dishylink : tuiles de téléchargement, d'envoi, de latence, de consommation, de pings réussis et d'obstruction du ciel au-dessus des graphiques en direct de débit, de latence et de consommation, avec le dôme d'obstructions en 3D et un journal des événements et des pannes à côté.",
   },
@@ -213,7 +213,6 @@ export const fr: Dictionary = {
       title: "Un contrôle direct de votre matériel Starlink.",
       body: [
         "Gérez la configuration de votre antenne et de votre réseau local. Pilotez facilement la maintenance courante, les mises à jour logicielles et la gestion de l'alimentation sur les versions de micrologiciel prises en charge.",
-        "Le filtrage de contenu est volontairement exclu : une mauvaise écriture peut couper votre Wi-Fi jusqu'à une réinitialisation physique.",
       ],
       bullets: [],
       alts: [
