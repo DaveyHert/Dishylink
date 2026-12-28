@@ -67,7 +67,15 @@ export interface AlertHistoryEntry {
   severity: AlertState["severity"];
 }
 
+/** A history file the recorder keeps failing to write. */
+export interface UnsavedHistory {
+  filePath: string;
+  reason: "diskFull" | "refused";
+}
+
 export interface DeviceAlerts {
+  /** Null while history is reaching the disk. */
+  unsavedHistory: UnsavedHistory | null;
   /** Everything firing right now, worst first — includes a synthetic historian-down alert. */
   active: AlertState[];
   /** Every check on both devices, clear and firing, in definition order — the Status list. */
@@ -89,6 +97,7 @@ export interface DeviceAlerts {
 const DISH_UNREACHABLE = firingSystemAlert(SYSTEM_ALERTS.dishUnreachable);
 const ROUTER_UNREACHABLE = firingSystemAlert(SYSTEM_ALERTS.routerUnreachable);
 const HISTORIAN_DOWN = firingSystemAlert(SYSTEM_ALERTS.historianDown);
+const HISTORY_NOT_SAVED = firingSystemAlert(SYSTEM_ALERTS.historyNotSaved);
 
 /**
  * A log of when each alert was first seen firing, held outside React's render.
@@ -176,6 +185,7 @@ export function useDeviceAlerts(
   const [routerReachable, setRouterReachable] = useState<boolean | null>(null);
   const [episodes, setEpisodes] = useState<AlertEpisodeJson[]>([]);
   const [historianUp, setHistorianUp] = useState<boolean | null>(null);
+  const [unsavedHistory, setUnsavedHistory] = useState<UnsavedHistory | null>(null);
   // When this tab first saw each alert firing. The devices send bare booleans and
   // the client-raised ones (dish unreachable, recorder down) have no episode at
   // all, so for those this is the only start time that exists. It is honestly
@@ -207,10 +217,14 @@ export function useDeviceAlerts(
       try {
         const response = await apiRequest("/api/alerts", { signal: AbortSignal.timeout(4_000) });
         if (!response.ok) throw new Error(`status ${response.status}`);
-        const body = (await response.json()) as { episodes?: AlertEpisodeJson[] };
+        const body = (await response.json()) as {
+          episodes?: AlertEpisodeJson[];
+          unsaved?: UnsavedHistory | null;
+        };
         if (disposed) return;
         consecutiveFailures = 0;
         setEpisodes(body.episodes ?? []);
+        setUnsavedHistory(body.unsaved ?? null);
         setHistorianUp(true);
       } catch (error) {
         consecutiveFailures += 1;
@@ -268,6 +282,7 @@ export function useDeviceAlerts(
       // thing that would be down is the thing asking, so the alert can only ever
       // be a false alarm about a request that was slow.
       ...(historianUp === false && !recorderRunsInHostProcess() ? [HISTORIAN_DOWN] : []),
+      ...(unsavedHistory ? [HISTORY_NOT_SAVED] : []),
       ...trippedMeters.map((rule) => dataLimitAlert(rule, metersEnforceable)),
     ];
     return sortBySeverity([...firing, ...system]);
@@ -277,6 +292,7 @@ export function useDeviceAlerts(
     routerReachable,
     presence,
     historianUp,
+    unsavedHistory,
     trippedMeters,
     metersEnforceable,
   ]);
@@ -351,7 +367,16 @@ export function useDeviceAlerts(
     });
   }, [episodes, t, i18n]);
 
-  return { active, statusList, history, routerReachable, historianUp, dishReachable, firstSeen };
+  return {
+    unsavedHistory,
+    active,
+    statusList,
+    history,
+    routerReachable,
+    historianUp,
+    dishReachable,
+    firstSeen,
+  };
 }
 
 function alertTitle(source: AlertSource, cleared: boolean, t: TFunction): string {

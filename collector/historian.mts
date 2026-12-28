@@ -92,6 +92,7 @@ import { CONNECT_ACCOUNT_ADVICE, dataLimitAlertSpec } from "../core/dataMeterAle
 import { ThroughputTracker } from "../core/throughputTracker.ts";
 import { usageKey } from "../core/clientUsage.ts";
 import { AlertStore, type AlertEpisode } from "./alertStore.mts";
+import { anySaveFailing, recordSave, unsavedFile } from "./saveFailures.mts";
 import { AlertEngine, type AlertObservation, type AlertTransition } from "../core/alertEngine.ts";
 import { ObstructionStore, packCells } from "./obstructionStore.mts";
 
@@ -1012,6 +1013,9 @@ const alertEngine = new AlertEngine(
  */
 const alertListeners = new Set<(transitions: AlertTransition[]) => void>();
 
+/** For a host that can log the file or show it to the user. */
+export { unsavedFile };
+
 export function onAlertTransitions(listener: (transitions: AlertTransition[]) => void): () => void {
   alertListeners.add(listener);
   return () => {
@@ -1198,7 +1202,7 @@ function touchHeartbeat(): void {
   // Nothing recorded yet means there is no history for a gap to interrupt.
   if (latestSamples.length === 0) return;
   try {
-    writeFileSync(HEARTBEAT_FILE, "");
+    recordSave(HEARTBEAT_FILE, () => writeFileSync(HEARTBEAT_FILE, ""));
   } catch (error) {
     console.warn(`[historian] heartbeat write failed: ${(error as Error).message}`);
   }
@@ -1641,31 +1645,45 @@ async function poll(): Promise<void> {
 
   // Replace (not accumulate) so re-seeing a minute across overlapping polls is idempotent.
   for (const [minute, bucket] of perMinute) {
-    if (minute > store.lastWrittenMinute) openMinuteBuckets.set(minute, bucket);
+    if (minute > store.lastWrittenMinute) keepFuller(openMinuteBuckets, bucket);
   }
   for (const [minute, bucket] of perLatencyMinute) {
-    if (minute > latencyStore.lastWrittenMinute) openLatencyBuckets.set(minute, bucket);
+    if (minute > latencyStore.lastWrittenMinute) keepFuller(openLatencyBuckets, bucket);
   }
 
   const currentMinute = Math.floor(now / 60_000) * 60;
   const completed = [...openMinuteBuckets.keys()]
     .filter((minute) => minute < currentMinute)
     .sort((a, b) => a - b);
+  // Stops at the first that cannot be saved: the logs hold minutes in order, and one
+  // left here is offered again next poll.
+  let persisted = 0;
   for (const minute of completed) {
-    store.append(openMinuteBuckets.get(minute)!);
+    if (!store.append(openMinuteBuckets.get(minute)!)) break;
     openMinuteBuckets.delete(minute);
+    persisted++;
   }
   const latencyCompleted = [...openLatencyBuckets.keys()]
     .filter((minute) => minute < currentMinute)
     .sort((a, b) => a - b);
   for (const minute of latencyCompleted) {
-    latencyStore.append(openLatencyBuckets.get(minute)!);
+    if (!latencyStore.append(openLatencyBuckets.get(minute)!)) break;
     openLatencyBuckets.delete(minute);
   }
-  if (completed.length > 0) {
+  if (persisted > 0) {
     const newest = new Date(store.lastWrittenMinute * 1000).toLocaleTimeString();
-    console.log(`[historian] persisted ${completed.length} minute(s); newest ${newest}`);
+    console.log(`[historian] persisted ${persisted} minute(s); newest ${newest}`);
   }
+}
+
+/** A minute waiting to be saved ages out of the dish's ring, which then holds only its
+ *  last seconds. The fuller reading of it is the right one. */
+function keepFuller<Bucket extends { minute: number; samples: number }>(
+  open: Map<number, Bucket>,
+  bucket: Bucket,
+): void {
+  const held = open.get(bucket.minute);
+  if (!held || bucket.samples >= held.samples) open.set(bucket.minute, bucket);
 }
 
 // ---------- HTTP API ----------
@@ -2028,7 +2046,13 @@ export function handleRequest(request: IncomingMessage, response: ServerResponse
   }
   if (url.pathname === "/api/alerts") {
     response.setHeader("Content-Type", "application/json");
-    response.end(JSON.stringify({ episodes: alertStore.all() }));
+    const unsaved = unsavedFile();
+    response.end(
+      JSON.stringify({
+        episodes: alertStore.all(),
+        unsaved: unsaved && { filePath: unsaved.filePath, reason: unsaved.reason },
+      }),
+    );
     return;
   }
   // Identifies the device viewing the dashboard so it can flag "This device" in
@@ -2183,6 +2207,27 @@ export function save(): void {
   sampleLog.save();
   clientWindow.save();
   clientTotals.snapshot();
+  for (const held of [
+    alertStore,
+    thermalStore,
+    eventStore,
+    postmortemStore,
+    obstructionStore,
+    meters,
+    deviceGroups,
+  ])
+    held.saveIfPending();
+  reportUnsavedHistory();
+}
+
+/** Raise or clear the alert for history that is not reaching the disk. */
+function reportUnsavedHistory(): void {
+  const unsaved = unsavedFile() !== null;
+  // A failure too recent to raise is no proof that saving works either.
+  if (!unsaved && anySaveFailing()) return;
+  recordAlertTransitions(
+    alertEngine.update({ system: { alerts: { historyNotSaved: unsaved }, atMs: Date.now() } }),
+  );
 }
 
 function saveAndExit(): void {

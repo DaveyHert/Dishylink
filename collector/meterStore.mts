@@ -90,6 +90,7 @@ export class MeterStore {
   /** When counters last reached disk, on the caller's clock rather than this
    *  process's, so the flush is judged by the same clock that drives the poll. */
   private countersWrittenMs = 0;
+  private unsaved = false;
 
   constructor(private readonly filePath: string) {
     mkdirSync(dirname(filePath), { recursive: true });
@@ -118,9 +119,16 @@ export class MeterStore {
         rules: this.rules,
         pauses: [...this.blocks.values()],
       } satisfies Snapshot);
+      this.unsaved = false;
     } catch {
       // a failed write costs the rule change on a restart, not the recorder
+      this.unsaved = true;
     }
+  }
+
+  /** Try again after a save that failed. */
+  saveIfPending(): void {
+    if (this.unsaved) this.persist();
   }
 
   all(): MeterRule[] {

@@ -16,11 +16,7 @@
 // rolling buffer so the panel survives a reboot and covers overnight — it is not
 // an archive, and nothing in the UI reads events older than the 6H chart window.
 
-import {
-  ensureParentDirectory,
-  readJsonLines,
-  writeJsonLinesAtomically,
-} from "./jsonLinesFile.mts";
+import { ensureParentDirectory, loadJsonLines, trySaveJsonLines } from "./jsonLinesFile.mts";
 import { canonicalCause, type BandSwitch } from "../core/telemetry.ts";
 
 export interface StoredEvent {
@@ -45,10 +41,11 @@ function keyOf(event: StoredEvent): string {
 
 export class EventStore {
   private events = new Map<string, StoredEvent>();
+  private unsaved = false;
 
   constructor(private readonly filePath: string) {
     ensureParentDirectory(filePath);
-    for (const event of readJsonLines<StoredEvent>(filePath)) this.events.set(keyOf(event), event);
+    for (const event of loadJsonLines<StoredEvent>(filePath)) this.events.set(keyOf(event), event);
   }
 
   private flush(): void {
@@ -58,7 +55,12 @@ export class EventStore {
     }
     // Oldest first on disk, so the log reads chronologically.
     const ordered = [...this.events.values()].sort((a, b) => a.startMs - b.startMs);
-    writeJsonLinesAtomically(this.filePath, ordered);
+    this.unsaved = !trySaveJsonLines(this.filePath, ordered);
+  }
+
+  /** Try again after a save that failed. */
+  saveIfPending(): void {
+    if (this.unsaved) this.flush();
   }
 
   /**

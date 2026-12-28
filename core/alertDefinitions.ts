@@ -403,6 +403,15 @@ export const SYSTEM_ALERTS = {
     severity: "warning",
     notify: true,
   },
+  // The recorder is running but the disk refuses what it writes. What it holds in
+  // memory still shows, so nothing else on screen gives this away.
+  historyNotSaved: {
+    key: "historyNotSaved",
+    ok: "alerts.system.historyNotSaved.ok",
+    firing: "alerts.system.historyNotSaved.firing",
+    severity: "critical",
+    notify: true,
+  },
 } satisfies Record<string, AlertSpec>;
 
 /** A system definition as a firing alert. One definition, both faces. */

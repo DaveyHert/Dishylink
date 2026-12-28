@@ -26,6 +26,7 @@ import {
   onAlertTransitions,
   onThroughput,
   saveCollector,
+  unsavedHistoryFile,
   setLiveThroughputEnabled,
   type ThroughputSample,
 } from "./collector";
@@ -42,6 +43,7 @@ import {
   notificationsOnConfirmation,
   type NotificationState,
 } from "../core/alertNotification";
+import { SYSTEM_ALERTS } from "../core/alertDefinitions";
 import { isSupportedLocale } from "../core/i18n/locale";
 import { t, setLocale, onLocaleChanged } from "./i18n";
 import {
@@ -111,13 +113,14 @@ function logFailure(kind: string, value: unknown): void {
   console.error(`[main] ${kind}: ${detail}`);
   if (detail === lastFailureLogged) return;
   lastFailureLogged = detail;
+  writeToLog(`${kind}: ${detail}`);
+}
+
+function writeToLog(entry: string): void {
   try {
     const directory = app.getPath("logs");
     mkdirSync(directory, { recursive: true });
-    appendFileSync(
-      join(directory, "main.log"),
-      `[${new Date().toISOString()}] ${kind}: ${detail}\n`,
-    );
+    appendFileSync(join(directory, "main.log"), `[${new Date().toISOString()}] ${entry}\n`);
   } catch {
     // Nowhere to write it is not itself worth bringing the app down for.
   }
@@ -646,6 +649,28 @@ function startAlertNotifications(): void {
   });
 }
 
+/** Keep the system's own error where a user can find it to send. */
+function logUnsavedHistory(): void {
+  onAlertTransitions((transitions) => {
+    if (!transitions.some(({ key }) => key === SYSTEM_ALERTS.historyNotSaved.key)) return;
+    const unsaved = unsavedHistoryFile();
+    writeToLog(
+      unsaved
+        ? `history not saved: ${unsaved.filePath}: ${unsaved.message}`
+        : "history is being saved again",
+    );
+  });
+}
+
+function registerUnsavedFileHandler(): void {
+  ipcMain.on("show-unsaved-file", () => {
+    const unsaved = unsavedHistoryFile();
+    if (!unsaved) return;
+    if (existsSync(unsaved.filePath)) shell.showItemInFolder(unsaved.filePath);
+    else void shell.openPath(dirname(unsaved.filePath));
+  });
+}
+
 // Restricted to http(s)/mailto so a compromised renderer can't hand main an exotic
 // scheme (file:, a custom protocol) and have it opened with the OS's privileges.
 /** Facts about this host that only main can answer. */
@@ -789,6 +814,7 @@ void app.whenReady().then(async () => {
     configureLoginItem();
     // Bound to the recorder just started, so alerting begins with the app, not a window.
     startAlertNotifications();
+    logUnsavedHistory();
     startMenuBarThroughput();
   }
   // Registered for dev and packaged alike: notifications are the alerting channel.
@@ -796,6 +822,7 @@ void app.whenReady().then(async () => {
   registerMenuBarThroughputHandler();
   registerUpdateHandler();
   registerExternalLinkHandler();
+  registerUnsavedFileHandler();
   registerHostHandlers();
   // checkForUpdates needs app-update.yml, which only a packaged build carries.
   if (app.isPackaged) startUpdateChecks();

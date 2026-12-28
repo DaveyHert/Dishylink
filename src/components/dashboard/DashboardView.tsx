@@ -68,6 +68,9 @@ interface DashboardViewProps {
   onExpandTerminal: () => void;
   /** Opens the network panel on one device, from an event that names it. */
   onOpenDevice: (entryKey: string) => void;
+  /** Something is wrong that the user has to see first, so this is no time to ask
+   *  for a review or a donation. */
+  holdPrompts: boolean;
 }
 
 export function DashboardView({
@@ -93,6 +96,7 @@ export function DashboardView({
   onOpenSatelliteView,
   onExpandTerminal,
   onOpenDevice,
+  holdPrompts,
 }: DashboardViewProps) {
   const { t } = useTranslation();
   const [openDetailId, setOpenDetailId] = useState<string | null>(null);
@@ -236,7 +240,7 @@ export function DashboardView({
 
   return (
     <main className='mx-auto flex max-w-[1400px] flex-col gap-3.5 px-6 pt-3.5 pb-20 animate-[rise_400ms_ease_both]'>
-      <AppPrompts />
+      {!holdPrompts && <AppPrompts />}
 
       {/* Stat tiles */}
       <section className='grid grid-cols-6 gap-3.5 max-[1080px]:grid-cols-3'>

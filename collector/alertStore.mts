@@ -20,11 +20,7 @@
 // open one must be closed later, so the whole log stays in memory and is
 // rewritten on change — same shape as thermalStore, which this generalises.
 
-import {
-  ensureParentDirectory,
-  readJsonLines,
-  writeJsonLinesAtomically,
-} from "./jsonLinesFile.mts";
+import { ensureParentDirectory, loadJsonLines, trySaveJsonLines } from "./jsonLinesFile.mts";
 import type { AlertSeverity } from "../core/alertDefinitions.ts";
 
 /** The two devices, plus "system" for conditions the historian observes about
@@ -55,10 +51,11 @@ const RETENTION_MS = 48 * 3_600_000;
 
 export class AlertStore {
   private episodes: AlertEpisode[] = [];
+  private unsaved = false;
 
   constructor(private readonly filePath: string) {
     ensureParentDirectory(filePath);
-    this.episodes = readJsonLines<AlertEpisode>(filePath);
+    this.episodes = loadJsonLines<AlertEpisode>(filePath);
   }
 
   private flush(): void {
@@ -67,7 +64,12 @@ export class AlertStore {
     this.episodes = this.episodes.filter(
       (episode) => episode.endMs === null || episode.startMs >= cutoffMs,
     );
-    writeJsonLinesAtomically(this.filePath, this.episodes);
+    this.unsaved = !trySaveJsonLines(this.filePath, this.episodes);
+  }
+
+  /** Try again after a save that failed. */
+  saveIfPending(): void {
+    if (this.unsaved) this.flush();
   }
 
   /**

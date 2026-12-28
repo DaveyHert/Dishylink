@@ -10,11 +10,7 @@
 // memory and rewrites the file on change rather than doing append-only with
 // compaction. Anything older than the retention window is dropped on write.
 
-import {
-  ensureParentDirectory,
-  readJsonLines,
-  writeJsonLinesAtomically,
-} from "./jsonLinesFile.mts";
+import { ensureParentDirectory, loadJsonLines, trySaveJsonLines } from "./jsonLinesFile.mts";
 
 export interface ThermalEpisode {
   /** `alerts` key that produced this, e.g. "thermalThrottle". */
@@ -30,10 +26,11 @@ const RETENTION_MS = 48 * 3_600_000;
 
 export class ThermalStore {
   private episodes: ThermalEpisode[] = [];
+  private unsaved = false;
 
   constructor(private readonly filePath: string) {
     ensureParentDirectory(filePath);
-    this.episodes = readJsonLines<ThermalEpisode>(filePath);
+    this.episodes = loadJsonLines<ThermalEpisode>(filePath);
   }
 
   private flush(): void {
@@ -43,7 +40,12 @@ export class ThermalStore {
     this.episodes = this.episodes.filter(
       (episode) => episode.endMs === null || episode.startMs >= cutoffMs,
     );
-    writeJsonLinesAtomically(this.filePath, this.episodes);
+    this.unsaved = !trySaveJsonLines(this.filePath, this.episodes);
+  }
+
+  /** Try again after a save that failed. */
+  saveIfPending(): void {
+    if (this.unsaved) this.flush();
   }
 
   /**

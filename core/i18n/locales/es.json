@@ -1363,6 +1363,13 @@
       "historianDown": {
         "ok": "Registrador de historial en marcha",
         "firing": "El registrador de historial está caído: las alertas en vivo siguen funcionando, pero no se registra nada"
+      },
+      "historyNotSaved": {
+        "ok": "El historial se vuelve a guardar",
+        "firing": "Dishylink no puede guardar tu historial",
+        "refused": "Algo está bloqueando los cambios en <file>{{file}}</file>. Puede que el archivo esté bloqueado o que un programa de seguridad se lo impida a Dishylink. Lo nuevo se perderá cuando se cierre Dishylink.",
+        "diskFull": "Tu disco está lleno. Libera espacio y se volverá a guardar automáticamente. Hasta entonces, lo nuevo se perderá cuando se cierre Dishylink.",
+        "showFile": "Mostrar archivo"
       }
     }
   },

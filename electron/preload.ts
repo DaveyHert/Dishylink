@@ -29,6 +29,9 @@ contextBridge.exposeInMainWorld("dishlink", {
   openExternal: (url: string): void => {
     ipcRenderer.send("open-external", url);
   },
+  showUnsavedFile: (): void => {
+    ipcRenderer.send("show-unsaved-file");
+  },
   // The language this window settled on. Main words its tray menu and the
   // notifications it posts with no window open, so it follows the window.
   setLocale: (locale: string): void => {

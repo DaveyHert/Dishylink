@@ -8,6 +8,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -16,6 +17,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { join, resolve } from "node:path";
 import { createFileRegistry, fromBinary, fromJson, toBinary } from "@bufbuild/protobuf";
 import { FileDescriptorSetSchema } from "@bufbuild/protobuf/wkt";
@@ -167,5 +169,50 @@ describe("the recorder's saves", () => {
     await import("./historian.mts");
     expect(existsSync(samplesFile)).toBe(false);
     expect(timesOff(dataDir)).toEqual([]);
+  });
+
+  it("starts with an alerts file it cannot replace, and saves the time off once it can", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "historian-locked-"));
+    const heartbeat = join(dataDir, "last-alive");
+    const inTheWay = join(dataDir, "alerts.ndjson.tmp");
+    writeFileSync(heartbeat, "");
+    const tenMinutesAgo = Date.now() / 1000 - 600;
+    utimesSync(heartbeat, tenMinutesAgo, tenMinutesAgo);
+    mkdirSync(inTheWay);
+    process.env.HISTORIAN_DATA_DIR = dataDir;
+    vi.resetModules();
+    const locked = await import("./historian.mts");
+    expect(timesOff(dataDir)).toEqual([]);
+
+    const announced: string[] = [];
+    locked.onAlertTransitions((transitions) => {
+      for (const { kind, key } of transitions) announced.push(`${kind} ${key}`);
+    });
+    const unsaved = () => {
+      let body = "";
+      locked.handleRequest(
+        { url: "/api/alerts", method: "GET", headers: {} } as unknown as IncomingMessage,
+        {
+          setHeader: () => {},
+          end: (sent: string) => (body = sent),
+        } as unknown as ServerResponse,
+      );
+      return (JSON.parse(body) as { unsaved: unknown }).unsaved;
+    };
+    // One refusal may be a moment's.
+    locked.save();
+    expect(unsaved()).toBeNull();
+    expect(announced).toEqual([]);
+    await vi.advanceTimersByTimeAsync(MINUTE_MS);
+    locked.save();
+    const alertsFile = join(dataDir, "alerts.ndjson");
+    expect(unsaved()).toEqual({ filePath: alertsFile, reason: "refused" });
+    expect(locked.unsavedFile()?.message).toBeTruthy();
+
+    rmSync(inTheWay, { recursive: true });
+    locked.save();
+    expect(timesOff(dataDir)).toHaveLength(1);
+    expect(unsaved()).toBeNull();
+    expect(announced).toEqual(["fired historyNotSaved", "cleared historyNotSaved"]);
   });
 });

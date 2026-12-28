@@ -13,6 +13,7 @@ import { preferences } from "./preferences";
 import { accountSignedIn, pauseDevice } from "./cloud";
 import { hostIdentity } from "./selfDevice";
 import type { ThroughputSample } from "../collector/historian.mts";
+import type { UnsavedFile } from "../collector/saveFailures.mts";
 
 export type { ThroughputSample };
 
@@ -26,6 +27,12 @@ let enableLiveThroughput: ((enabled: boolean) => void) | null = null;
 let saveRecorder: (() => void) | null = null;
 let chargeLanBytes: ((bytes: { receivedBytes: number; sentBytes: number }) => void) | null = null;
 let routerListedByDish: (() => boolean) | null = null;
+let readUnsavedFile: (() => UnsavedFile | null) | null = null;
+
+/** The history file the recorder keeps failing to write, or null. */
+export function unsavedHistoryFile(): UnsavedFile | null {
+  return readUnsavedFile?.() ?? null;
+}
 
 /** Whether the dish currently lists a router. False until the recorder has heard. */
 export function isRouterListedByDish(): boolean {
@@ -64,6 +71,7 @@ export async function startCollector(rendererRoot: string): Promise<void> {
   subscribeToThroughput = historian.onThroughput;
   enableLiveThroughput = historian.setLiveThroughputEnabled;
   routerListedByDish = historian.isRouterListedByDish;
+  readUnsavedFile = historian.unsavedFile;
   // Last: the first poll can reach a rule that owes a pause, and the pauser above
   // is what sends it.
   historian.start();

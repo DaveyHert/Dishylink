@@ -13,11 +13,7 @@
 // Cells are packed 2 bits per cell as base64, the same shape the client's
 // `unpackCells` and the snapshot rendering path read.
 
-import {
-  ensureParentDirectory,
-  readJsonLines,
-  writeJsonLinesAtomically,
-} from "./jsonLinesFile.mts";
+import { ensureParentDirectory, loadJsonLines, trySaveJsonLines } from "./jsonLinesFile.mts";
 
 export interface ObstructionSnapshot {
   takenAtMs: number;
@@ -65,12 +61,13 @@ export function packCells(grid: number[]): string {
 
 export class ObstructionStore {
   private snapshots: ObstructionSnapshot[] = [];
+  private unsaved = false;
 
   constructor(private readonly filePath: string) {
     ensureParentDirectory(filePath);
     // A snapshot without a grid or its packed cells cannot be rendered, so it is
     // dropped on read rather than handed to the scrubber as a hole.
-    this.snapshots = readJsonLines<ObstructionSnapshot>(
+    this.snapshots = loadJsonLines<ObstructionSnapshot>(
       filePath,
       (snapshot) => snapshot.gridSize > 0 && typeof snapshot.packedCells === "string",
     );
@@ -91,7 +88,16 @@ export class ObstructionStore {
   record(snapshot: ObstructionSnapshot): ObstructionSnapshot[] {
     const cutoff = snapshot.takenAtMs - RETENTION_MS;
     this.snapshots = [...this.snapshots, snapshot].filter((s) => s.takenAtMs >= cutoff);
-    writeJsonLinesAtomically(this.filePath, this.snapshots);
+    this.flush();
     return this.snapshots;
+  }
+
+  private flush(): void {
+    this.unsaved = !trySaveJsonLines(this.filePath, this.snapshots);
+  }
+
+  /** Try again after a save that failed. */
+  saveIfPending(): void {
+    if (this.unsaved) this.flush();
   }
 }

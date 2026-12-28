@@ -1367,6 +1367,13 @@
       "historianDown": {
         "ok": "History recorder running",
         "firing": "History recorder is down — live alerts still work, but nothing is being recorded"
+      },
+      "historyNotSaved": {
+        "ok": "History is being saved again",
+        "firing": "Dishylink can’t save your history",
+        "refused": "Something is blocking changes to <file>{{file}}</file>. The file may be locked, or security software may be stopping Dishylink. Anything new will be lost when Dishylink closes.",
+        "diskFull": "Your disk is full. Free up some space and saving starts again on its own. Until then, anything new will be lost when Dishylink closes.",
+        "showFile": "Show file"
       }
     }
   },

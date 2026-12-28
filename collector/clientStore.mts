@@ -25,10 +25,10 @@
 // totals come from the odometer, which deltas per entry before it accumulates.
 
 import {
-  appendJsonLines,
   ensureParentDirectory,
-  readJsonLines,
-  writeJsonLinesAtomically,
+  loadJsonLines,
+  tryAppendJsonLines,
+  trySaveJsonLines,
 } from "./jsonLinesFile.mts";
 
 export interface ClientReading {
@@ -94,7 +94,7 @@ export class ClientStore {
   }
 
   private readAll(): ClientMinute[] {
-    return readJsonLines<ClientMinute>(this.filePath);
+    return loadJsonLines<ClientMinute>(this.filePath);
   }
 
   /** Drop rows past the retention window so the log cannot grow without bound. */
@@ -104,16 +104,17 @@ export class ClientStore {
     const kept = all.filter((row) => row.minute >= cutoffSec);
     const dropped = all.length - kept.length;
     if (dropped === 0) return 0;
-    writeJsonLinesAtomically(this.filePath, kept);
-    return dropped;
+    return trySaveJsonLines(this.filePath, kept) ? dropped : 0;
   }
 
   /** Fold a poll into the current minute, writing out any minute that has closed. */
   ingest(readings: ClientReading[], nowMs: number): void {
     const minute = Math.floor(nowMs / 60_000) * 60;
     const completed: ClientMinute[] = [];
+    const completedKeys: string[] = [];
     for (const [key, bucket] of this.pending) {
       if (bucket.minute >= minute) continue;
+      completedKeys.push(key);
       completed.push({
         minute: bucket.minute,
         key: bucket.key,
@@ -126,9 +127,10 @@ export class ClientStore {
         rxBytes: bucket.rxBytes,
         txBytes: bucket.txBytes,
       });
-      this.pending.delete(key);
     }
-    appendJsonLines(this.filePath, completed);
+    // Left pending when they could not be saved, so the next poll offers them again.
+    if (tryAppendJsonLines(this.filePath, completed))
+      for (const key of completedKeys) this.pending.delete(key);
     for (const reading of readings) {
       if (!reading.key) continue;
       const key = `${minute}:${reading.key}`;

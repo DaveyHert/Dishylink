@@ -1363,6 +1363,13 @@
       "historianDown": {
         "ok": "Enregistreur d'historique en cours",
         "firing": "L'enregistreur d'historique est arrêté — les alertes en direct fonctionnent toujours, mais rien n'est enregistré"
+      },
+      "historyNotSaved": {
+        "ok": "L'historique est de nouveau sauvegardé",
+        "firing": "Dishylink ne peut pas sauvegarder votre historique",
+        "refused": "Quelque chose bloque les modifications de <file>{{file}}</file>. Le fichier est peut-être verrouillé, ou un logiciel de sécurité empêche Dishylink de le modifier. Tout ce qui est nouveau sera perdu à la fermeture de Dishylink.",
+        "diskFull": "Votre disque est plein. Libérez de l'espace et la sauvegarde reprendra d'elle-même. D'ici là, tout ce qui est nouveau sera perdu à la fermeture de Dishylink.",
+        "showFile": "Afficher le fichier"
       }
     }
   },

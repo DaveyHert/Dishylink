@@ -25,6 +25,7 @@ interface Snapshot {
 
 export class DeviceGroupStore {
   private groups: DeviceGroup[] = [];
+  private unsaved = false;
 
   constructor(private readonly filePath: string) {
     mkdirSync(dirname(filePath), { recursive: true });
@@ -47,9 +48,16 @@ export class DeviceGroupStore {
         version: VERSION,
         groups: this.groups,
       } satisfies Snapshot);
+      this.unsaved = false;
     } catch {
       // a failed write costs the group change on a restart, not the recorder
+      this.unsaved = true;
     }
+  }
+
+  /** Try again after a save that failed. */
+  saveIfPending(): void {
+    if (this.unsaved) this.persist();
   }
 
   all(): DeviceGroup[] {

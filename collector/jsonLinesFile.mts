@@ -29,9 +29,12 @@ import {
   readSync,
   renameSync,
   rmSync,
+  statSync,
+  truncateSync,
   writeFileSync,
 } from "node:fs";
 import { dirname } from "node:path";
+import { recordSave } from "./saveFailures.mts";
 
 /** Create the directory a store's file lives in. Called from constructors, so a
  *  first run on a clean machine writes into a path that already exists. */
@@ -65,6 +68,27 @@ export function readJsonLines<Row>(filePath: string, isValidRow?: (row: Row) => 
   return rows;
 }
 
+/** Files that were there but could not be read, so what they hold is not in memory. */
+const unread = new Set<string>();
+
+/**
+ * The log's rows for a store that holds them all in memory. A file that is there but
+ * cannot be read gives none, and is moved aside before anything replaces it.
+ */
+export function loadJsonLines<Row>(filePath: string, isValidRow?: (row: Row) => boolean): Row[] {
+  try {
+    return readJsonLines(filePath, isValidRow);
+  } catch (error) {
+    unread.add(filePath);
+    warnNotRead(filePath, error);
+    return [];
+  }
+}
+
+function warnNotRead(filePath: string, error: unknown): void {
+  console.warn(`[historian] ${filePath} not read: ${(error as Error).message}`);
+}
+
 const HEAD_BYTES = 8 * 1024;
 const TAIL_CHUNK_BYTES = 64 * 1024;
 const NEWLINE = 0x0a;
@@ -81,8 +105,8 @@ const NEWLINE = 0x0a;
  * byte rather than on decoded text, since a chunk can begin inside a character.
  */
 export function* readJsonLinesNewestFirst<Row>(filePath: string): Generator<Row> {
-  if (!existsSync(filePath)) return;
-  const file = openSync(filePath, "r");
+  const file = openToRead(filePath);
+  if (file === null) return;
   try {
     let position = fstatSync(file).size;
     // The front of the line whose start lies in a chunk not read yet.
@@ -105,8 +129,21 @@ export function* readJsonLinesNewestFirst<Row>(filePath: string): Generator<Row>
       partial = bytes.subarray(0, lineEnd);
     }
     yield* parseRow<Row>(partial.toString("utf8"));
+  } catch (error) {
+    warnNotRead(filePath, error);
   } finally {
     closeSync(file);
+  }
+}
+
+/** Null when there is no file, or it cannot be opened. */
+function openToRead(filePath: string): number | null {
+  if (!existsSync(filePath)) return null;
+  try {
+    return openSync(filePath, "r");
+  } catch (error) {
+    warnNotRead(filePath, error);
+    return null;
   }
 }
 
@@ -149,14 +186,17 @@ export function newestMinute(filePath: string): number {
 /** The oldest minute in a minute log, or null when its head holds no row — the one
  *  thing compaction has to know before it is worth reading the rest. */
 export function oldestMinute(filePath: string): number | null {
-  if (!existsSync(filePath)) return null;
-  const file = openSync(filePath, "r");
+  const file = openToRead(filePath);
+  if (file === null) return null;
   try {
     const head = Buffer.alloc(HEAD_BYTES);
     const length = readSync(file, head, 0, HEAD_BYTES, 0);
     // A line cut off by the end of the read fails to parse, like any torn one.
     for (const line of head.toString("utf8", 0, length).split("\n"))
       for (const row of parseRow<{ minute: number }>(line)) return row.minute;
+    return null;
+  } catch (error) {
+    warnNotRead(filePath, error);
     return null;
   } finally {
     closeSync(file);
@@ -184,7 +224,47 @@ export function writeJsonLinesAtomically<Row>(filePath: string, rows: readonly R
  *  should not touch the disk at all. */
 export function appendJsonLines<Row>(filePath: string, rows: readonly Row[]): void {
   if (rows.length === 0) return;
-  appendFileSync(filePath, rows.map((row) => JSON.stringify(row)).join("\n") + "\n");
+  const lines = rows.map((row) => JSON.stringify(row)).join("\n") + "\n";
+  recordSave(filePath, () => appendFileSync(filePath, lines));
+}
+
+/**
+ * The two writes above for a store that can keep its rows and save them later. They
+ * report a failure instead of throwing it: the recorder runs inside the desktop app,
+ * where an uncaught error from one locked file or a full disk ends the whole app.
+ */
+export function trySaveJsonLines<Row>(filePath: string, rows: readonly Row[]): boolean {
+  try {
+    writeJsonLinesAtomically(filePath, rows);
+    return true;
+  } catch (error) {
+    warnNotSaved(filePath, error);
+    return false;
+  }
+}
+
+/** Adds every row or none, so a caller can offer the same rows again. */
+export function tryAppendJsonLines<Row>(filePath: string, rows: readonly Row[]): boolean {
+  if (rows.length === 0) return true;
+  let sizeBefore = 0;
+  try {
+    if (existsSync(filePath)) sizeBefore = statSync(filePath).size;
+    appendJsonLines(filePath, rows);
+    return true;
+  } catch (error) {
+    try {
+      // A full disk can take the first few rows and part of the next.
+      truncateSync(filePath, sizeBefore);
+    } catch {
+      // a file that cannot be written took nothing
+    }
+    warnNotSaved(filePath, error);
+    return false;
+  }
+}
+
+function warnNotSaved(filePath: string, error: unknown): void {
+  console.warn(`[historian] ${filePath} not saved: ${(error as Error).message}`);
 }
 
 /**
@@ -200,15 +280,21 @@ export function writeJsonAtomically(filePath: string, value: unknown): void {
  *  other store needs for its next append. */
 function replaceFileAtomically(filePath: string, contents: string): void {
   const temporaryPath = `${filePath}.tmp`;
-  try {
-    writeFileSync(temporaryPath, contents);
-    renameSync(temporaryPath, filePath);
-  } catch (error) {
+  recordSave(filePath, () => {
     try {
-      rmSync(temporaryPath, { force: true });
-    } catch {
-      // the failure worth reporting is the one that led here
+      writeFileSync(temporaryPath, contents);
+      if (unread.has(filePath)) {
+        renameSync(filePath, `${filePath}.failed`);
+        unread.delete(filePath);
+      }
+      renameSync(temporaryPath, filePath);
+    } catch (error) {
+      try {
+        rmSync(temporaryPath, { force: true });
+      } catch {
+        // the failure worth reporting is the one that led here
+      }
+      throw error;
     }
-    throw error;
-  }
+  });
 }

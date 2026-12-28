@@ -1356,6 +1356,13 @@
       "historianDown": {
         "ok": "Verlaufsrekorder läuft",
         "firing": "Verlaufsrekorder ist ausgefallen – Live-Warnungen funktionieren weiter, aber nichts wird aufgezeichnet"
+      },
+      "historyNotSaved": {
+        "ok": "Der Verlauf wird wieder gespeichert",
+        "firing": "Dishylink kann Ihren Verlauf nicht speichern",
+        "refused": "Etwas blockiert Änderungen an <file>{{file}}</file>. Die Datei ist möglicherweise gesperrt, oder eine Sicherheitssoftware hindert Dishylink daran. Alles Neue geht verloren, wenn Dishylink beendet wird.",
+        "diskFull": "Ihr Speicherplatz ist voll. Geben Sie etwas Platz frei, dann wird automatisch wieder gespeichert. Bis dahin geht alles Neue verloren, wenn Dishylink beendet wird.",
+        "showFile": "Datei anzeigen"
       }
     }
   },

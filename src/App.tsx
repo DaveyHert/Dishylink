@@ -20,6 +20,7 @@ import {
 import { armAlertSoundOnFirstGesture } from "./lib/alertSound";
 import { TopBar } from "./components/dashboard/TopBar";
 import { AppToolbar } from "./components/toolbar/AppToolbar";
+import { UnsavedHistoryDialog } from "./components/alerts/UnsavedHistoryDialog";
 import { DashboardView } from "./components/dashboard/DashboardView";
 import { windowTail } from "./lib/telemetryWindow";
 import { SatelliteView } from "./components/satellite/SatelliteView";
@@ -169,10 +170,15 @@ export default function App() {
               onOpenSatelliteView={openSkyView}
               onExpandTerminal={() => setOpenPanel("terminal")}
               onOpenDevice={openNetworkDevice}
+              holdPrompts={deviceAlerts.unsavedHistory !== null}
             />
           </motion.div>
         )}
       </AnimatePresence>
+
+      {deviceAlerts.unsavedHistory && (
+        <UnsavedHistoryDialog unsaved={deviceAlerts.unsavedHistory} />
+      )}
 
       {/* Terminal modal */}
       {openPanel === "terminal" && status && (

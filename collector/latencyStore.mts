@@ -12,13 +12,13 @@
 // minutes is ~525k lines; the rollup answers "how was March?" with one.
 
 import {
-  appendJsonLines,
   ensureParentDirectory,
   newestMinute,
   oldestMinute,
   readJsonLines,
   readMinuteRange,
-  writeJsonLinesAtomically,
+  tryAppendJsonLines,
+  trySaveJsonLines,
 } from "./jsonLinesFile.mts";
 import {
   foldLatencyMinutesToMonths,
@@ -63,6 +63,17 @@ export class LatencyStore {
     // Nothing has expired on all but one day a year, and the oldest row says so.
     const oldest = oldestMinute(this.filePath);
     if (oldest !== null && oldest >= cutoffSec) return 0;
+    try {
+      return this.foldExpired(cutoffSec);
+    } catch (error) {
+      // A log that cannot be read is left as it is: folding without the archived
+      // months in hand would archive them twice.
+      console.warn(`[historian] ${this.filePath} not compacted: ${(error as Error).message}`);
+      return 0;
+    }
+  }
+
+  private foldExpired(cutoffSec: number): number {
     const all = this.readAll();
     const kept = all.filter((bucket) => bucket.minute >= cutoffSec);
     const expired = all.filter((bucket) => bucket.minute < cutoffSec);
@@ -76,13 +87,12 @@ export class LatencyStore {
       (bucket) => !archived.has(latencyMonthKeyOf(bucket.minute)),
     );
     const folded = foldLatencyMinutesToMonths(notYetArchived);
-    appendJsonLines(
+    // The minutes go only once their months are safely archived.
+    const archivedNow = tryAppendJsonLines(
       this.monthlyPath,
       [...folded.values()].sort((a, b) => a.month - b.month),
     );
-
-    writeJsonLinesAtomically(this.filePath, kept);
-    return expired.length;
+    return archivedNow && trySaveJsonLines(this.filePath, kept) ? expired.length : 0;
   }
 
   /** Archived monthly summaries, oldest first. Cheap: one row per month. */
@@ -95,9 +105,11 @@ export class LatencyStore {
     return this.maxWrittenMinute;
   }
 
-  append(bucket: LatencyMinuteBucket): void {
-    appendJsonLines(this.filePath, [bucket]);
+  /** False when it could not be saved, and the caller should offer it again. */
+  append(bucket: LatencyMinuteBucket): boolean {
+    if (!tryAppendJsonLines(this.filePath, [bucket])) return false;
     if (bucket.minute > this.maxWrittenMinute) this.maxWrittenMinute = bucket.minute;
+    return true;
   }
 
   private readAll(): LatencyMinuteBucket[] {

@@ -1363,6 +1363,13 @@
       "historianDown": {
         "ok": "Gravador de histórico em execução",
         "firing": "O gravador de histórico está fora — os alertas ao vivo continuam funcionando, mas nada está sendo registrado"
+      },
+      "historyNotSaved": {
+        "ok": "O histórico voltou a ser salvo",
+        "firing": "O Dishylink não consegue salvar seu histórico",
+        "refused": "Algo está bloqueando alterações em <file>{{file}}</file>. O arquivo pode estar bloqueado, ou um programa de segurança pode estar impedindo o Dishylink. Tudo o que for novo será perdido quando o Dishylink for fechado.",
+        "diskFull": "Seu disco está cheio. Libere espaço e o salvamento volta sozinho. Até lá, tudo o que for novo será perdido quando o Dishylink for fechado.",
+        "showFile": "Mostrar arquivo"
       }
     }
   },

@@ -23,6 +23,9 @@ interface Window {
     platform: string;
     // The renderer has no shell access, so opening links crosses to main.
     openExternal: (url: string) => void;
+    // Reveals the history file that cannot be saved, in Finder or Explorer. Main
+    // knows which it is, so the window names no path.
+    showUnsavedFile?: () => void;
     // Tells main which interface language this window uses, so its tray menu
     // and notifications match.
     setLocale?: (locale: string) => void;

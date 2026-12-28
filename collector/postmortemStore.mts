@@ -8,11 +8,7 @@
 // after the events panel has rolled past the outage that produced it.
 
 import { readFileSync, writeFileSync } from "node:fs";
-import {
-  ensureParentDirectory,
-  readJsonLines,
-  writeJsonLinesAtomically,
-} from "./jsonLinesFile.mts";
+import { ensureParentDirectory, loadJsonLines, trySaveJsonLines } from "./jsonLinesFile.mts";
 import {
   initialReportHistorySinceMs,
   REPORT_RETENTION_MS as RETENTION_MS,
@@ -21,12 +17,13 @@ import {
 
 export class PostmortemStore {
   private reports = new Map<string, OutageReport>();
+  private unsaved = false;
   /** From when this log holds every report, kept beside it once decided. */
   readonly historySinceMs: number;
 
   constructor(private readonly filePath: string) {
     ensureParentDirectory(filePath);
-    for (const report of readJsonLines<OutageReport>(filePath)) {
+    for (const report of loadJsonLines<OutageReport>(filePath)) {
       this.reports.set(report.id, report);
     }
     const sincePath = filePath.replace(/\.ndjson$/, "") + "-since.json";
@@ -39,7 +36,12 @@ export class PostmortemStore {
     }
     if (since === null) {
       since = initialReportHistorySinceMs(Date.now(), this.reports.size > 0);
-      writeFileSync(sincePath, JSON.stringify({ sinceMs: since }), "utf8");
+      try {
+        writeFileSync(sincePath, JSON.stringify({ sinceMs: since }), "utf8");
+      } catch (error) {
+        // The next start decides it again.
+        console.warn(`[historian] ${sincePath} not saved: ${(error as Error).message}`);
+      }
     }
     this.historySinceMs = since;
   }
@@ -51,7 +53,12 @@ export class PostmortemStore {
     }
     // Oldest first on disk, so the log reads chronologically.
     const ordered = [...this.reports.values()].sort((a, b) => a.endMs - b.endMs);
-    writeJsonLinesAtomically(this.filePath, ordered);
+    this.unsaved = !trySaveJsonLines(this.filePath, ordered);
+  }
+
+  /** Try again after a save that failed. */
+  saveIfPending(): void {
+    if (this.unsaved) this.flush();
   }
 
   /**
