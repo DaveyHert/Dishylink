@@ -52,11 +52,15 @@ export const unlocalizePath = (pathname: string): string => {
   return isLocale(first) && first !== DEFAULT_LOCALE ? `/${rest.join("/")}` : pathname;
 };
 
+/** What reviews and coverage are written in, which takes in Italian. The site does not. */
+export type WrittenLanguage = Locale | "it";
+
 /** `translatedFrom` in the reviews data names a language in English. */
-export const LOCALE_BY_ENGLISH_NAME: Record<string, Locale> = {
+export const LOCALE_BY_ENGLISH_NAME: Record<string, WrittenLanguage> = {
   English: "en",
   Spanish: "es",
   French: "fr",
   German: "de",
   Portuguese: "pt",
+  Italian: "it",
 };

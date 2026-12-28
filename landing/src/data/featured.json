@@ -9,7 +9,7 @@
       "publisher": "DISHYtech",
       "author": null,
       "date": "2026-09-29",
-      "views": 55158,
+      "views": 61423,
       "seconds": 1451,
       "thumb": "yt-eSyFHaO211Q.webp",
       "avatar": "yt-eSyFHaO211Q-channel.webp"
@@ -28,17 +28,17 @@
       "avatar": "makeuseof-com-icon.webp"
     },
     {
-      "kind": "article",
-      "url": "https://windowsforum.com/news/dishylink-for-windows-10-11-starlink-desktop-monitoring-alerts-and-router-controls.448987/",
-      "title": "Dishylink for Windows 10 & 11: Starlink Desktop Monitoring, Alerts and Router Controls",
-      "language": null,
-      "publisher": "WindowsForum",
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=UDeBBmta-yo",
+      "title": "Starlink: you should know this brilliant app! | Dishylink",
+      "language": "German",
+      "publisher": "Gero D.",
       "author": null,
-      "date": "2026-10-18",
+      "date": "2026-12-28",
       "views": null,
-      "seconds": null,
-      "thumb": null,
-      "avatar": "windowsforum-com-icon.webp"
+      "seconds": 983,
+      "thumb": "yt-UDeBBmta-yo.webp",
+      "avatar": "yt-UDeBBmta-yo-channel.webp"
     },
     {
       "kind": "article",
@@ -54,6 +54,19 @@
       "avatar": "iprofesional-com-icon.webp"
     },
     {
+      "kind": "article",
+      "url": "https://windowsforum.com/news/dishylink-for-windows-10-11-starlink-desktop-monitoring-alerts-and-router-controls.448987/",
+      "title": "Dishylink for Windows 10 & 11: Starlink Desktop Monitoring, Alerts and Router Controls",
+      "language": null,
+      "publisher": "WindowsForum",
+      "author": null,
+      "date": "2026-10-18",
+      "views": null,
+      "seconds": null,
+      "thumb": null,
+      "avatar": "windowsforum-com-icon.webp"
+    },
+    {
       "kind": "video",
       "url": "https://www.youtube.com/watch?v=gfOi7aQ7iUw",
       "title": "This app changes everything for Starlink! See what it can do",
@@ -61,10 +74,36 @@
       "publisher": "Diego Dicas Tech",
       "author": null,
       "date": "2026-09-13",
-      "views": 38769,
+      "views": 41190,
       "seconds": 647,
       "thumb": "yt-gfOi7aQ7iUw.webp",
       "avatar": "yt-gfOi7aQ7iUw-channel.webp"
+    },
+    {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=xIVnd2yy5CU",
+      "title": "Starlink on PC, Part 1: the FREE app to control your dish (Dishylink)",
+      "language": "Italian",
+      "publisher": "Oscar's technical tutorials",
+      "author": null,
+      "date": "2026-12-05",
+      "views": null,
+      "seconds": 1204,
+      "thumb": "yt-xIVnd2yy5CU.webp",
+      "avatar": "yt-xIVnd2yy5CU-channel.webp"
+    },
+    {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=uPpFThAv1fw",
+      "title": "Starlink on PC, Part 2: how to install Dishylink + full demo",
+      "language": "Italian",
+      "publisher": "Oscar's technical tutorials",
+      "author": null,
+      "date": "2026-12-16",
+      "views": null,
+      "seconds": 2618,
+      "thumb": "yt-uPpFThAv1fw.webp",
+      "avatar": "yt-uPpFThAv1fw-channel.webp"
     },
     {
       "kind": "article",

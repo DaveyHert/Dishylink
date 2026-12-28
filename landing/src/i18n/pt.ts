@@ -270,6 +270,7 @@ export const pt: Dictionary = {
     fr: "francês",
     de: "alemão",
     pt: "português",
+    it: "italiano",
   },
 
   get: {

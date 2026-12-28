@@ -274,6 +274,7 @@ export const en = {
     fr: "French",
     de: "German",
     pt: "Portuguese",
+    it: "Italian",
   },
 
   get: {

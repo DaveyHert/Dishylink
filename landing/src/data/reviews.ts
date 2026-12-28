@@ -1,6 +1,11 @@
 import snapshot from "./reviews.json";
 import { STORES } from "../constants";
-import { DEFAULT_LOCALE, LOCALE_BY_ENGLISH_NAME, type Locale } from "../i18n/locales";
+import {
+  DEFAULT_LOCALE,
+  LOCALE_BY_ENGLISH_NAME,
+  type Locale,
+  type WrittenLanguage,
+} from "../i18n/locales";
 
 // Each language's translation of every review, by id. Written by hand alongside a
 // refresh; a review with no entry yet is shown in English.
@@ -53,7 +58,7 @@ export const reviews = snapshot.reviews as Review[];
 export function reviewIn(
   review: Review,
   locale: Locale,
-): { text: string; from?: Locale; original?: string } {
+): { text: string; from?: WrittenLanguage; original?: string } {
   const written = review.translatedFrom
     ? (LOCALE_BY_ENGLISH_NAME[review.translatedFrom] ?? DEFAULT_LOCALE)
     : DEFAULT_LOCALE;
