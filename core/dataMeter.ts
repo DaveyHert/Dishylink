@@ -142,9 +142,11 @@ const DAY_MS = 86_400_000;
  *  on a rule that never rolls is forever, and the history keeps the record. */
 export const METER_ALERT_HOLD_MS = 60_000;
 
-/** Local midnight on the day `atMs` falls in. */
-function startOfDay(atMs: number): number {
+/** Local midnight `dayOffset` days from the one `atMs` falls in. Stepped on the
+ *  calendar rather than by DAY_MS: a day the clocks change on is 23 or 25 hours. */
+function startOfDay(atMs: number, dayOffset = 0): number {
   const date = new Date(atMs);
+  date.setDate(date.getDate() + dayOffset);
   date.setHours(0, 0, 0, 0);
   return date.getTime();
 }
@@ -215,14 +217,11 @@ export function cycleFromParams(params: URLSearchParams, nowMs: number): MeterCy
 export function periodBounds(cycle: MeterCycle, atMs: number): { startMs: number; endMs: number } {
   switch (cycle.kind) {
     case "daily": {
-      const startMs = startOfDay(atMs);
-      return { startMs, endMs: startMs + DAY_MS };
+      return { startMs: startOfDay(atMs), endMs: startOfDay(atMs, 1) };
     }
     case "weekly": {
-      const today = startOfDay(atMs);
-      const back = (new Date(today).getDay() - cycle.weekday + 7) % 7;
-      const startMs = today - back * DAY_MS;
-      return { startMs, endMs: startMs + 7 * DAY_MS };
+      const back = (new Date(atMs).getDay() - cycle.weekday + 7) % 7;
+      return { startMs: startOfDay(atMs, -back), endMs: startOfDay(atMs, 7 - back) };
     }
     case "monthly": {
       const thisMonth = dayOfMonth(atMs, cycle.day);
@@ -734,8 +733,12 @@ export function upsertRule(
   if (announcementSubject(rule) !== announcementSubject(existing)) rule.reachedAtMs = undefined;
   // An allowance raised past what has been spent against it is no longer reached,
   // so that measure arms again. The other two answer for themselves: a countdown
-  // has just been restarted, and a window is not something an edit can open.
-  if ((options.chargedBytes ?? usageBytes(rule)) < rule.allocationBytes)
+  // has just been restarted, and a window is not something an edit can open. No
+  // allowance at all is the same: nothing is left for the old hold to answer to.
+  if (
+    rule.allocationBytes <= 0 ||
+    (options.chargedBytes ?? usageBytes(rule)) < rule.allocationBytes
+  )
     return { ...rule, actedThisCycle: false };
   return rule;
 }
