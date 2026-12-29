@@ -130,6 +130,7 @@ const blankReview = {
   url: "https://dishylink.com/review/",
   stars: 5,
   translatedFrom: "-",
+  country: "US",
 } as const;
 const leaveLinks = [
   ...reviewLinks,
@@ -298,6 +299,7 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
 </section>
 
 <script>
+  import { countryNames, flagPath } from "../countries";
   import { quoteSize, starFill } from "../reviewQuote";
 
   const root = document.querySelector<HTMLElement>("[data-reviews]");
@@ -583,6 +585,7 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
       text: string;
       name: string | null;
       platform: string;
+      country: string | null;
       /** ISO 639-1 code of the language it was written in; null until it is translated. */
       language: string | null;
       translations: Record<string, string>;
@@ -599,6 +602,7 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
     const blank = root.querySelector<HTMLTemplateElement>("[data-reviews-blank]");
     const faces: string[] = JSON.parse(root.dataset.faces ?? "[]");
     const languages: Record<string, string> = JSON.parse(root.dataset.languages ?? "{}");
+    const countryName = countryNames(root.dataset.language ?? "en");
 
     const setText = (quote: HTMLElement, text: string) => {
       quote.querySelector("blockquote")!.className = `font-serif text-pretty ${quoteSize(text)}`;
@@ -642,6 +646,11 @@ const storeList = new Intl.ListFormat(HTML_LANG[locale], { type: "disjunction" }
         translated.querySelector<HTMLElement>("[data-quote-toggle]")!.dataset.other = review.text;
       } else translated.remove();
       quote.querySelector("[data-quote-name]")!.textContent = name;
+      const flag = quote.querySelector<HTMLImageElement>("[data-quote-flag]")!;
+      if (review.country) {
+        flag.src = flagPath(review.country);
+        flag.alt = flag.title = countryName(review.country);
+      } else flag.remove();
       quote.querySelector("[data-quote-platform]")!.textContent =
         PLATFORM_LABELS[review.platform] ?? "Web";
       const logos = [...quote.querySelectorAll<HTMLElement>("[data-quote-logo]")];

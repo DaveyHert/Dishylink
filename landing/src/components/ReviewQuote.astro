@@ -3,7 +3,8 @@ import CoffeeIcon from "./CoffeeIcon.astro";
 import Icon from "./Icon.astro";
 import { SOURCES, type ReviewSource } from "../data/reviews";
 import { quoteSize } from "../reviewQuote";
-import { fill, useLocale } from "../i18n";
+import { countryNames, flagPath } from "../countries";
+import { fill, HTML_LANG, useLocale } from "../i18n";
 
 interface Props {
   review: {
@@ -16,13 +17,15 @@ interface Props {
     translatedFrom?: string;
     /** The reviewer's own words, when `text` is a translation of them. */
     original?: string;
+    country?: string | null;
   };
   active?: boolean;
   index?: number;
 }
 
 const { review, active = false, index } = Astro.props;
-const { t } = useLocale(Astro);
+const { locale, t } = useLocale(Astro);
+const country = review.country && countryNames(HTML_LANG[locale])(review.country);
 const source = SOURCES[review.source];
 const sourceLabel = review.source === "supporter" ? t.reviews.supporter : source.label;
 ---
@@ -52,6 +55,18 @@ const sourceLabel = review.source === "supporter" ? t.reviews.supporter : source
   </blockquote>
   <figcaption class="pointer-events-auto mt-4 flex w-fit flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-2">
     <span data-quote-name class="font-semibold text-ink">{review.name}</span>
+    {review.country && country && (
+      <img
+        data-quote-flag
+        src={flagPath(review.country)}
+        alt={country}
+        title={country}
+        width="16"
+        height="12"
+        loading="lazy"
+        class="h-3 w-4 rounded-[2px]"
+      />
+    )}
     <span class="text-ink-3" aria-hidden="true">·</span>
     {review.source === "site" ? (
       <span class="inline-flex items-center gap-1.5">

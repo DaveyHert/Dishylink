@@ -1,0 +1,276 @@
+---
+import { COUNTRIES, countryNames, flagPath } from "../countries";
+import { HTML_LANG, useLocale } from "../i18n";
+
+// A search box that is also the picker, as in Jobmate: type to filter, arrow keys to
+// move, Enter or click to pick. The code goes into a hidden input for the form to send.
+interface Props {
+  id: string;
+  name: string;
+}
+
+const { id, name } = Astro.props;
+const { locale, t } = useLocale(Astro);
+const language = HTML_LANG[locale];
+const countryName = countryNames(language);
+const options = [
+  { code: "", label: t.review.noCountry },
+  ...COUNTRIES.map((code) => ({ code, label: countryName(code) })).sort((a, b) =>
+    a.label.localeCompare(b.label, language),
+  ),
+];
+---
+
+<div data-country-picker class="relative">
+  <input type="hidden" name={name} data-country-value />
+  <div
+    data-country-field
+    class="flex cursor-text items-center gap-3 rounded-xl border border-rule bg-surface px-4 focus-within:border-ink-3"
+  >
+    <img data-country-flag hidden src="" alt="" width="20" height="15" class="h-[15px] w-5 flex-none rounded-[2px]" />
+    <input
+      id={id}
+      type="text"
+      role="combobox"
+      aria-autocomplete="list"
+      aria-expanded="false"
+      aria-controls={`${id}-list`}
+      autocomplete="off"
+      spellcheck="false"
+      placeholder={t.review.noCountry}
+      data-placeholder-closed={t.review.noCountry}
+      data-placeholder-open={t.review.searchCountry}
+      class="min-w-0 flex-1 bg-transparent py-3 text-ink placeholder:text-ink-3 focus:outline-none"
+    />
+    <svg
+      data-country-chevron
+      viewBox="0 0 16 16"
+      class="size-4 flex-none text-ink-3 transition-transform data-open:rotate-180"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.6"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m4 6 4 4 4-4" />
+    </svg>
+  </div>
+
+  <div
+    data-country-popup
+    hidden
+    class="absolute inset-x-0 top-full z-20 mt-1.5 rounded-xl border border-rule bg-surface p-1 shadow-xl"
+  >
+    <ul
+      id={`${id}-list`}
+      role="listbox"
+      aria-label={t.review.country}
+      class="relative max-h-64 overflow-y-auto overscroll-contain [scrollbar-color:var(--color-rule-2)_transparent] [scrollbar-width:thin]"
+    >
+      {
+        options.map(({ code, label }, index) => (
+          <li
+            id={`${id}-${index}`}
+            role="option"
+            aria-selected="false"
+            data-code={code}
+            data-label={label}
+            class="group flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-[15px] text-ink-2 aria-selected:font-semibold aria-selected:text-ink data-active:bg-rule data-active:text-ink"
+          >
+            {code ? (
+              <img
+                src={flagPath(code)}
+                alt=""
+                width="20"
+                height="15"
+                loading="lazy"
+                class="h-[15px] w-5 flex-none rounded-[2px]"
+              />
+            ) : (
+              <span class="w-5 flex-none text-center text-ink-3" aria-hidden="true">
+                –
+              </span>
+            )}
+            <span class="flex-1 truncate">{label}</span>
+            <svg
+              viewBox="0 0 16 16"
+              class="hidden size-4 flex-none group-aria-selected:block"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m3.5 8.5 3 3 6-7" />
+            </svg>
+          </li>
+        ))
+      }
+    </ul>
+    <p data-country-none hidden class="px-3 py-6 text-center text-sm text-ink-3">
+      {t.review.noResults}
+    </p>
+  </div>
+</div>
+
+<script>
+  import { flagPath } from "../countries";
+
+  // So "cote" finds Côte d'Ivoire.
+  const plain = (text: string) =>
+    text
+      .normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "")
+      .toLowerCase()
+      .trim();
+
+  for (const root of document.querySelectorAll<HTMLElement>("[data-country-picker]")) {
+    const find = <T extends Element>(selector: string) => root.querySelector<T>(selector)!;
+    const value = find<HTMLInputElement>("[data-country-value]");
+    const field = find<HTMLElement>("[data-country-field]");
+    const input = find<HTMLInputElement>("[role=combobox]");
+    const flag = find<HTMLImageElement>("[data-country-flag]");
+    const chevron = find<SVGElement>("[data-country-chevron]");
+    const popup = find<HTMLElement>("[data-country-popup]");
+    const list = find<HTMLUListElement>("[role=listbox]");
+    const none = find<HTMLElement>("[data-country-none]");
+    const options = [...root.querySelectorAll<HTMLLIElement>("[role=option]")];
+
+    let selected = options[0];
+    let active = options[0];
+    let touched = false;
+    const isOpen = () => !popup.hidden;
+    const shown = () => options.filter((option) => !option.hidden);
+
+    const activate = (option: HTMLLIElement | undefined, centre = false) => {
+      active.removeAttribute("data-active");
+      input.removeAttribute("aria-activedescendant");
+      if (!option) return;
+      active = option;
+      option.setAttribute("data-active", "");
+      input.setAttribute("aria-activedescendant", option.id);
+      if (centre) {
+        list.scrollTop = option.offsetTop + option.offsetHeight / 2 - list.clientHeight / 2;
+      }
+    };
+
+    const filter = () => {
+      const search = plain(input.value);
+      for (const option of options) {
+        option.hidden = !plain(option.dataset.label!).includes(search);
+      }
+      none.hidden = shown().length > 0;
+      list.hidden = !none.hidden;
+    };
+
+    const showSelected = () => {
+      const { code, label } = selected.dataset;
+      input.value = code ? label! : "";
+      flag.hidden = !code;
+      if (code) flag.src = flagPath(code);
+    };
+
+    const open = () => {
+      if (isOpen()) return;
+      input.value = "";
+      input.placeholder = input.dataset.placeholderOpen!;
+      popup.hidden = false;
+      chevron.setAttribute("data-open", "");
+      input.setAttribute("aria-expanded", "true");
+      filter();
+      activate(selected, true);
+    };
+
+    const close = () => {
+      if (!isOpen()) return;
+      popup.hidden = true;
+      chevron.removeAttribute("data-open");
+      input.setAttribute("aria-expanded", "false");
+      input.placeholder = input.dataset.placeholderClosed!;
+      activate(undefined);
+      showSelected();
+    };
+
+    const pick = (option: HTMLLIElement) => {
+      selected.setAttribute("aria-selected", "false");
+      selected = option;
+      selected.setAttribute("aria-selected", "true");
+      value.value = option.dataset.code!;
+      showSelected();
+    };
+    pick(selected);
+
+    field.addEventListener("click", () => {
+      input.focus();
+      open();
+    });
+    input.addEventListener("input", () => {
+      touched = true;
+      if (!isOpen()) {
+        const typed = input.value;
+        open();
+        input.value = typed;
+      }
+      filter();
+      const search = plain(input.value);
+      const visible = shown();
+      activate(
+        visible.find((option) => plain(option.dataset.label!).startsWith(search)) ?? visible[0],
+        true,
+      );
+    });
+    input.addEventListener("blur", close);
+    input.addEventListener("keydown", (event) => {
+      if (!isOpen()) {
+        if (event.key !== "ArrowDown" && event.key !== "Enter") return;
+        event.preventDefault();
+        open();
+        return;
+      }
+      const visible = shown();
+      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      if (step) {
+        event.preventDefault();
+        if (!visible.length) return;
+        const next = (visible.indexOf(active) + step + visible.length) % visible.length;
+        activate(visible[next], true);
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        if (!visible.includes(active)) return;
+        touched = true;
+        pick(active);
+        close();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        close();
+      }
+    });
+
+    // pointermove rather than mouseenter, which also fires when the list scrolls
+    // under a still cursor and would fight the arrow keys.
+    list.addEventListener("pointermove", (event) => {
+      const option = (event.target as Element).closest<HTMLLIElement>("[role=option]");
+      if (option && option !== active) activate(option);
+    });
+    // Keeps focus in the box, so the blur does not close the list before the click lands.
+    popup.addEventListener("mousedown", (event) => event.preventDefault());
+    list.addEventListener("click", (event) => {
+      const option = (event.target as Element).closest<HTMLLIElement>("[role=option]");
+      if (!option) return;
+      touched = true;
+      pick(option);
+      close();
+    });
+
+    // Where the visit came from, as a starting point they can change or clear.
+    fetch("/api/country")
+      .then((response) => response.json())
+      .then(({ country }: { country: string | null }) => {
+        const option = country && options.find((option) => option.dataset.code === country);
+        if (option && !touched && !isOpen()) pick(option);
+      })
+      .catch(() => {});
+  }
+</script>

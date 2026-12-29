@@ -181,7 +181,10 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
       <div class="min-w-0">
         <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2">
           <span data-stars role="img" class="tracking-[0.08em] text-gold"></span>
-          <span data-name class="font-semibold text-ink"></span>
+          <span class="flex items-center gap-2">
+            <span data-name class="font-semibold text-ink"></span>
+            <img data-flag src="" alt="" width="16" height="12" class="h-3 w-4 rounded-[2px]" />
+          </span>
           <span data-platform></span>
           <time data-time></time>
           <span data-copy hidden class="rounded-md bg-gold/15 px-2 py-0.5 text-ink">Duplicate</span>
@@ -255,6 +258,10 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
 </Base>
 
 <script>
+  import { countryNames, flagPath } from "../countries";
+
+  const countryName = countryNames("en");
+
   type Status = "pending" | "approved" | "rejected";
   interface Submission {
     id: number;
@@ -263,6 +270,7 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
     text: string;
     name: string | null;
     platform: string;
+    country: string | null;
     status: Status;
     /** ISO 639-1 code of the language it was written in; null until it is translated. */
     language: string | null;
@@ -425,6 +433,11 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
     stars.textContent = "★".repeat(review.stars) + "☆".repeat(5 - review.stars);
     stars.ariaLabel = `${review.stars} out of 5 stars`;
     find("[data-name]", element).textContent = name;
+    const flag = find<HTMLImageElement>("[data-flag]", element);
+    if (review.country) {
+      flag.src = flagPath(review.country);
+      flag.alt = flag.title = countryName(review.country);
+    } else flag.remove();
     find("[data-platform]", element).replaceChildren(platformTag(review.platform));
     const time = find<HTMLTimeElement>("[data-time]", element);
     time.dateTime = submittedAt(review).toISOString();

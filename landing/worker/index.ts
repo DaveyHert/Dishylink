@@ -1,6 +1,7 @@
 // Runs only for /api/*; every other path is served straight from the static
 // build (assets.run_worker_first in wrangler.jsonc).
 
+import { countryCode } from "../src/countries";
 import { cleanTranslations, translate, type Ai, type Translation } from "./translate";
 
 interface D1Result<T> {
@@ -103,9 +104,9 @@ async function submit(request: Request, env: Env, context: Context): Promise<Res
   if (!verdict.success) return json({ error: "Spam check failed. Reload and try again." }, 403);
 
   const { results } = await env.DB.prepare(
-    "INSERT INTO reviews (stars, text, name, platform) VALUES (?, ?, ?, ?) RETURNING id",
+    "INSERT INTO reviews (stars, text, name, platform, country) VALUES (?, ?, ?, ?, ?) RETURNING id",
   )
-    .bind(stars, text, name, platform)
+    .bind(stars, text, name, platform, countryCode(body.country))
     .all<{ id: number }>();
   // The review is in either way; one left untranslated is tried again when it is approved.
   context.waitUntil(
@@ -124,7 +125,7 @@ function publicName(name: string | null): string | null {
 
 async function approved(env: Env): Promise<Response> {
   const { results } = await env.DB.prepare(
-    "SELECT id, created_at, stars, text, name, platform, language, translations FROM reviews WHERE status = 'approved' ORDER BY created_at DESC",
+    "SELECT id, created_at, stars, text, name, platform, country, language, translations FROM reviews WHERE status = 'approved' ORDER BY created_at DESC",
   ).all<StoredTranslation & { name: string | null }>();
   return json({
     reviews: results.map((review) => ({
@@ -215,7 +216,7 @@ async function admin(
   if (!(await isAdmin(request, env))) return json({ error: "Not authorised." }, 403);
   if (request.method === "GET" && pathname === "/api/admin/reviews") {
     const { results } = await env.DB.prepare(
-      "SELECT id, created_at, stars, text, name, platform, status, language, translations FROM reviews ORDER BY created_at DESC, id DESC",
+      "SELECT id, created_at, stars, text, name, platform, country, status, language, translations FROM reviews ORDER BY created_at DESC, id DESC",
     ).all<StoredTranslation>();
     return json({ reviews: results.map(withTranslations) });
   }
@@ -262,6 +263,11 @@ export default {
     if (pathname === "/api/reviews") {
       if (request.method === "POST") return submit(request, env, context);
       if (request.method === "GET") return approved(env);
+    }
+    // Only fills in the form's country box; it is saved with a review if left there.
+    if (pathname === "/api/country" && request.method === "GET") {
+      const { cf } = request as Request & { cf?: { country?: string } };
+      return json({ country: countryCode(cf?.country) });
     }
     if (pathname === "/api/admin/reviews" || pathname === "/api/admin/translations") {
       return admin(request, env, context, pathname);

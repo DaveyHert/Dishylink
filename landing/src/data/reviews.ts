@@ -44,7 +44,8 @@ export interface Review {
   translatedFrom?: string;
   /** The reviewer's own words, when `text` is a translation of them. */
   original?: string;
-  /** ISO country code. Only Edge publishes one; every other source leaves it out. */
+  /** ISO country code. Edge publishes it; the others are set by hand where the reviewer
+   *  or the place they wrote says so, and left out where nothing does. */
   country?: string | null;
 }
 
