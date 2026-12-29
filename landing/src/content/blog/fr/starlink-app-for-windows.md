@@ -1,169 +1,121 @@
 ---
-title: "Application Starlink pour Windows : les meilleures façons de gérer votre antenne depuis un PC"
-description: "Dishylink est une application de bureau Starlink gratuite pour Windows 10 et 11. Voici ce qu'elle fait et comment elle se compare aux autres façons de gérer Starlink depuis un PC."
+title: "Application Starlink pour PC Windows : les meilleures façons de gérer votre antenne"
+description: "Il n'existe pas d'application Starlink officielle pour Windows 11 ou 10, alors nous en avons créé une gratuite. Voici comment télécharger Dishylink et les autres façons de gérer Starlink depuis un PC."
+hideSubtitle: true
 publishDate: 2026-11-10T08:00:00Z
+updatedDate: 2026-12-29T06:00:00Z
 cover: ../../../assets/blog/starlink-app-for-windows.jpg
-coverAlt: "Le panneau de latence de Dishylink à côté des mots « Starlink desktop app for Windows »."
+coverAlt: "Le tableau de bord de Dishylink sur un écran près d'une fenêtre, avec une antenne Starlink sur le toit et une ville à l'horizon."
 tags: [Windows]
-sourceHash: "2bffb213397b"
+sourceHash: "0e33c0454820"
 ---
 
-Il existe une application de bureau Starlink pour Windows. Elle s'appelle Dishylink, et elle est gratuite. Elle fonctionne sous Windows 10 et Windows 11 et affiche sur votre PC le débit, la latence, les pannes, l'utilisation des données et les appareils connectés de votre Starlink.
+Si vous avez Starlink et que vous travaillez sur un PC, vous connaissez sans doute la scène. Un appel se fige ou une page met une éternité à charger, alors vous arrêtez ce que vous faites, vous cherchez votre téléphone, vous ouvrez l'application Starlink et vous essayez de comprendre, sur un petit graphique, ce qui vient de se passer. Ça marche, mais c'est une drôle de façon de vérifier la connexion de votre ordinateur alors que vous êtes assis devant.
 
-SpaceX ne propose pas d'application Windows. L'application Starlink officielle n'est disponible que pour iPhone, iPad et Android. Ce guide explique comment utiliser Dishylink sous Windows et présente les autres façons de gérer Starlink depuis un ordinateur.
+La raison est simple : SpaceX ne propose l'application Starlink que pour iPhone, iPad et Android. Il n'existe pas d'application Starlink officielle pour Windows 11 ou Windows 10, et c'est pourquoi tant de gens en cherchent une et finissent sur de vieux fils de forum. C'est ce manque qui nous a amenés à créer [Dishylink](/fr/), une application de bureau Starlink gratuite qui fonctionne sur les deux.
 
-Dishylink est notre application. Les informations sur les pages de Starlink ont été vérifiées sur une antenne Starlink en novembre 2026.
+Ce n'est pourtant pas la seule façon de gérer Starlink depuis un PC. Votre antenne a sa propre petite page web, votre compte Starlink s'ouvre dans n'importe quel navigateur, et il existe quelques autres options pour ceux qui aiment bricoler. Nous commencerons par Dishylink, que nous connaissons le mieux, puis nous passerons aux autres en expliquant quand chacune a du sens.
 
-## En bref
+## Dishylink : une application de bureau Starlink complète pour votre PC Windows
 
-- L'application Starlink officielle n'est pas disponible pour Windows.
-- Dishylink est une application de bureau Starlink gratuite pour Windows 10 et 11. Elle fonctionne via votre réseau local et ne nécessite pas de compte Starlink.
-- Votre antenne dispose d'une page d'état basique à l'adresse `192.168.100.1`.
-- La facturation, les changements de forfait et l'assistance se gèrent sur starlink.com.
+Dishylink communique directement avec votre antenne et votre routeur par votre réseau domestique, vous n'avez donc aucun compte à créer avant de l'utiliser. En l'ouvrant, vous voyez ce que fait votre connexion à cet instant : les débits de téléchargement et d'envoi, la latence, la consommation, les pings réussis et la part du ciel qui est masquée.
 
-## 5 façons de gérer Starlink sous Windows
+![Dishylink sous Windows 11, avec des indicateurs en direct au-dessus des graphiques de débit, de latence et de consommation et une carte 3D des obstructions.](../../../assets/blog/dishylink-windows-dashboard.png)
 
-| Méthode                                    | De quoi s'agit-il                                        | Idéal pour                                            |
-| :----------------------------------------- | :------------------------------------------------------- | :---------------------------------------------------- |
-| 1. Dishylink                               | Une application de bureau gratuite pour Windows 10 et 11 | Surveillance, historique et contrôle                  |
-| 2. La page d'état de l'antenne             | Une page servie par votre antenne à `192.168.100.1`      | Vérifier que l'antenne est en ligne                   |
-| 3. Votre compte Starlink                   | starlink.com dans n'importe quel navigateur              | Facturation, forfait et assistance                    |
-| 4. L'application Android dans un émulateur | L'application mobile dans une fenêtre                    | Un réglage que seule l'application officielle propose |
-| 5. Les outils en ligne de commande         | Des scripts open source                                  | Créer vos propres tableaux de bord                    |
+### Consultez le débit, la latence et l'historique des pannes de votre Starlink
 
-## 1. Dishylink (recommandé)
+Ces chiffres en direct n'aident toutefois que pendant qu'un problème se produit, et la plupart sont terminés quand vous allez voir. L'antenne n'aide pas beaucoup non plus, car elle ne se souvient que des dernières minutes. C'est pourquoi Dishylink continue d'enregistrer en arrière-plan et constitue son propre historique des pannes. Si quelqu'un vous dit qu'Internet a coupé hier soir, vous pouvez remonter dans la journée, la semaine ou le mois et voir quand c'est arrivé et combien de temps cela a duré. Le panneau de disponibilité offre une vue plus large, avec un calendrier des 12 derniers mois qui montre si chaque jour a été bon ou mauvais.
 
-[Dishylink](/fr/) est une application de bureau gratuite et open source pour Windows. Elle se connecte directement à votre antenne et à votre routeur via votre réseau domestique. Elle ne nécessite aucun compte, et les données qu'elle enregistre restent sur votre PC.
+Savoir quand mène à la question suivante : à qui la faute ? Pour y répondre, Dishylink trace sur le même graphique le délai jusqu'à Starlink et le délai jusqu'à votre routeur. Si les deux lignes sont calmes et qu'une vidéo saccade quand même, le problème vient probablement du site que vous utilisez. Si la ligne du routeur bondit, le problème est chez vous, et vous rapprocher du routeur sera plus utile que contacter l'assistance.
 
-Une antenne Starlink ne conserve que les dernières minutes de son propre historique. Dishylink enregistre en continu, ce qui vous permet de consulter votre connexion par jour, semaine ou mois.
+![Le panneau de latence de Dishylink, qui compare la latence de Starlink et celle du routeur sur quinze minutes.](../../../assets/shots/latency-dark.png)
 
-### Ce qu'affiche Dishylink
+Quand vous préférez un simple chiffre à un graphique, un test de débit est aussi intégré. Il mesure le téléchargement, l'envoi et la latence à travers la liaison Starlink.
 
-- Les débits de téléchargement et d'envoi, la latence, la consommation, les pings réussis et l'obstruction du ciel, mis à jour en direct
-- L'historique enregistré de chacune de ces mesures, par jour, semaine et mois
-- La latence Starlink et la latence du routeur sur le même graphique, pour voir d'où vient un retard
-- Chaque appareil de votre réseau, avec sa bande Wi-Fi, la puissance de son signal et son utilisation des données sur le mois de facturation
-- Des alertes lorsque l'antenne ou le routeur ne répond plus, surchauffe ou est affecté par la météo
-- Votre carte des obstructions et une vue en direct des satellites au-dessus de vous
+![Le test de débit de Dishylink, avec le téléchargement, l’envoi et la latence mesurés avec Cloudflare.](../../../assets/shots/speedtest-dark.png)
 
-![Le panneau de latence de Dishylink, qui compare la latence Starlink et celle du routeur sur quinze minutes.](../../../assets/shots/latency-dark.png)
+### Vérifiez l'alignement et les obstructions de votre Starlink
 
-### Ce que vous pouvez contrôler
+Si c'est la ligne de Starlink qui bondit, il faut ensuite regarder l'antenne elle-même. Beaucoup d'antennes Starlink n'ont pas de moteurs, c'est donc à vous de bien les orienter, et une antenne parfaite en été peut être déplacée par le vent ou une échelle mal posée sans que personne ne s'en aperçoive. Le panneau d'alignement montre où pointe votre antenne et où elle voudrait pointer, en rotation comme en inclinaison. Si les deux ne correspondent pas, il vous dit de combien de degrés la tourner ou l'incliner et dans quel sens, et les cadrans bougent pendant que vous l'ajustez.
 
-- Fonte de la neige : automatique, toujours activée ou désactivée
-- Horaire de veille : éteindre l'antenne pendant une partie de chaque journée
-- Mises à jour logicielles : choisir la plage horaire des redémarrages de mise à jour, ou différer les mises à jour jusqu'à 3 jours
-- Maintenance : redémarrer l'antenne, réinitialiser la carte des obstructions, replier ou déployer les kits motorisés, et réinitialisation d'usine
-- Routeur : noms et bandes des réseaux Wi-Fi, DNS personnalisé, mode contournement, redémarrage et réinitialisation d'usine du routeur
-- Appareils : mettre en pause et reprendre n'importe quel appareil de votre réseau
+![Le panneau d’alignement de Dishylink, avec des cadrans de rotation et d’inclinaison qui montrent où pointe l’antenne et où elle devrait pointer.](../../../assets/shots/alignment-dark.png)
 
-![Les paramètres Starlink de Dishylink : fonte de la neige, horaire de veille, mises à jour logicielles et actions de maintenance.](../../../assets/shots/settings-starlink-dark.png)
+Une antenne bien orientée peut aussi avoir un arbre ou une cheminée devant elle. Pour cela, Dishylink dessine votre carte des obstructions sous la forme d'un dôme 3D du ciel, avec les zones masquées en rouge, afin que vous sachiez de quel côté est le problème avant de grimper pour le régler. La vue satellite en direct va encore plus loin et montre les satellites Starlink qui passent au-dessus de chez vous, ainsi que celui que votre antenne utilise probablement.
 
-### Règles réseau
+![La vue satellite en direct de Dishylink, avec des satellites traversant le ciel au-dessus d’un dôme 3D des obstructions et un faisceau vers le satellite probablement utilisé.](../../../assets/shots/satellite.png)
 
-- Des limites de données pour un appareil ou un groupe d'appareils
-- Des horaires qui n'autorisent un appareil en ligne que pendant certaines heures
-- Des minuteurs qui donnent accès à un appareil pendant une durée définie
+### Voyez quels appareils utilisent les données de votre Starlink
 
-![L'onglet Règles de l'écran Réseau de Dishylink, avec une limite de données, un horaire et un minuteur.](../../../assets/shots/network-rules-dark.png)
+Parfois, l'antenne est bien orientée, le ciel est dégagé et Internet reste lent. Dans ce cas, quelque chose chez vous utilise peut-être toute la connexion. Dishylink liste chaque appareil de votre réseau avec sa bande Wi-Fi, la puissance de son signal et les données qu'il a utilisées ce mois-ci, si bien que le coupable est généralement facile à repérer.
 
-### Fonctionnalités Windows
+![Le panneau d’utilisation des données de Dishylink, avec les totaux de téléchargement et d’envoi et l’utilisation par appareil.](../../../assets/shots/data-usage-dark.png)
 
-- Des notifications Windows pour les alertes, même lorsque la fenêtre de l'application est fermée
-- Les débits de téléchargement et d'envoi en direct dans un petit affichage qui reste au premier plan. Activez-le avec Afficher le débit dans la barre des tâches, dans le menu de l'icône de la zone de notification.
-- Fonctionne dans la zone de notification et continue d'enregistrer après la fermeture de la fenêtre
-- Peut se lancer au démarrage de Windows
-- Se met à jour automatiquement
+### Suivez la consommation électrique de votre Starlink
+
+Une antenne ne consomme pas que des données. Elle fonctionne jour et nuit, et si vous vivez hors réseau, voyagez en camping-car ou voulez simplement savoir ce qu'elle ajoute à votre facture d'électricité, sa consommation compte. L'antenne ne tient pas de total, alors Dishylink le fait pour vous. Vous voyez les watts à l'instant présent, la moyenne et l'énergie totale utilisée sur la journée, la semaine ou le mois en kWh, le chiffre qu'il vous faut pour calculer ce qu'elle coûte ou la taille de batterie nécessaire.
+
+![Le panneau de consommation de Dishylink, avec la consommation en direct et l’énergie utilisée au fil du temps.](../../../assets/shots/power-dark.png)
+
+### Modifiez les réglages de Starlink depuis votre PC
+
+Une fois que vous savez ce que fait votre antenne, vous voudrez sans doute changer quelque chose. Les réglages pour lesquels vous ouvririez normalement l'application du téléphone sont donc là aussi. Vous pouvez définir des heures de veille pour économiser de l'énergie la nuit, activer la fonte de la neige avant une nuit froide, choisir quand les mises à jour peuvent redémarrer l'antenne, ou la redémarrer depuis votre bureau. Le routeur a sa propre page, où vous pouvez changer les noms et les bandes de votre Wi-Fi, utiliser un DNS personnalisé ou passer en mode contournement.
+
+![Les réglages Starlink de Dishylink : fonte de la neige, horaire de veille, mises à jour logicielles et actions de maintenance.](../../../assets/shots/settings-starlink-dark.png)
+
+Quand vous avez trouvé l'appareil qui dévore vos données, vous pouvez aussi agir. Dishylink peut le mettre en pause immédiatement, ou vous pouvez créer une règle et ne plus y penser. Une règle peut plafonner les données d'un appareil, le limiter à certaines heures ou lui donner accès pendant une durée précise, ce qui est bien pratique pour une console de jeux les soirs d'école.
+
+![L’onglet Règles du réseau dans Dishylink, avec une limite de données, un horaire et un minuteur.](../../../assets/shots/network-rules-dark.png)
+
+Mettre des appareils en pause, créer des règles et modifier vos réseaux Wi-Fi passe par votre compte Starlink, c'est pourquoi Dishylink vous demande de vous connecter pour ces actions. Tout ce que vous avez lu avant, des débits en direct à l'historique, fonctionne sans compte.
+
+### Recevez des alertes de panne Starlink sous Windows
+
+Rien de tout cela n'exige de garder une fenêtre ouverte toute la journée. Quand vous fermez Dishylink, il passe dans la zone de notification et continue d'enregistrer. Si l'antenne se déconnecte, surchauffe ou subit le mauvais temps, vous recevez une notification Windows classique. Si vous aimez surveiller votre débit en travaillant, ouvrez le menu de la zone de notification et choisissez « Afficher le débit dans la barre des tâches » : un petit affichage en direct reste alors au-dessus de vos autres fenêtres. Dishylink peut aussi démarrer avec Windows et se met à jour tout seul, il n'y a donc presque plus rien à gérer une fois qu'il tourne.
 
 ### Comment installer Dishylink sous Windows
 
-1. [Téléchargez Dishylink pour Windows](/fr/#get). Choisissez le programme d'installation Universal, sauf si vous avez besoin de la version x64 ou ARM64.
-2. Lancez le programme d'installation.
-3. Connectez votre PC à votre réseau Starlink.
-4. Ouvrez Dishylink.
+L'installation prend quelques minutes :
 
-### Limites
+1. [Téléchargez Dishylink pour Windows](/fr/#get). L'installateur Universal convient à la plupart des gens.
+2. Lancez l'installateur.
+3. Vérifiez que votre PC est connecté à votre réseau Starlink, puis ouvrez Dishylink.
 
-- La première installation d'un nouveau kit Starlink nécessite toujours l'application Starlink officielle.
-- Certaines commandes, dont la mise en pause des appareils et les règles réseau, nécessitent de vous connecter à votre compte Starlink. La surveillance fonctionne sans compte.
+Si vous préférez savoir ce que vous installez, tout le projet est open source et vous pouvez lire le code sur [GitHub](https://github.com/DaveyHert/dishylink). Ce qu'il enregistre reste sur votre PC.
 
-## 2. La page d'état de l'antenne (192.168.100.1)
+Il y a une chose qu'il ne peut pas faire : configurer un kit Starlink tout neuf. Il vous faut encore l'application officielle sur un téléphone ou une tablette pour cette première configuration, et vous pourrez ensuite faire le reste depuis votre PC.
 
-Les antennes Starlink proposaient autrefois un portail web complet à cette adresse. Starlink l'a abandonné en 2024. Il n'en reste qu'une petite page de diagnostic.
+## Vérifiez votre antenne Starlink sur 192.168.100.1
 
-### Comment l'ouvrir
+Parfois, tout cela est plus que ce dont vous avez besoin. Si vous voulez seulement savoir si l'antenne est en ligne, vous pouvez le lui demander directement, car chaque antenne Starlink a sa propre petite page web. Connectez-vous à votre réseau Starlink, ouvrez n'importe quel navigateur et allez sur `http://192.168.100.1`.
 
-1. Connectez votre PC à votre réseau Starlink.
-2. Ouvrez un navigateur.
-3. Allez sur `http://192.168.100.1`.
+La page vous dit si l'antenne est en ligne, depuis combien de temps elle fonctionne, si elle est bien alignée et si quelque chose lui cache la vue. Elle a aussi un bouton pour la redémarrer. Mais cela s'arrête à peu près là. L'antenne avait autrefois une page bien plus complète, mais Starlink l'a retirée en 2024, et celle qui reste n'affiche ni débit, ni latence, ni historique, ni réglages Wi-Fi.
 
-### Ce qu'affiche la page
+Si elle ne se charge pas, c'est généralement que votre PC n'est pas vraiment sur le réseau Starlink, soit parce qu'un VPN est actif, soit parce qu'il a rejoint un autre réseau Wi-Fi. Ceux qui utilisent leur propre routeur avec Starlink en mode contournement devront peut-être aussi ajouter une route vers cette adresse avant que la page s'ouvre.
 
-Sur une antenne équipée du logiciel d'octobre 2026, la page affiche :
+## Gérez votre facture et votre forfait Starlink sur starlink.com
 
-- Si l'antenne est en ligne
-- Le temps de fonctionnement
-- L'alignement (rotation et inclinaison)
-- La carte des obstructions
-- La version logicielle
-- Un bouton Reboot
+Ni Dishylink ni la page de l'antenne ne peuvent changer ce que vous payez. Pour cela, connectez-vous à starlink.com, qui fonctionne dans n'importe quel navigateur et où vous trouverez votre forfait, vos factures, vos informations de paiement, vos commandes et l'assistance. C'est l'exact inverse des deux autres : le site sait tout de votre compte, mais il ne vous montrera pas ce que font votre antenne ou votre réseau domestique en ce moment.
 
-La page affiche aussi un message recommandant l'application Starlink pour plus de fonctionnalités.
+## Peut-on utiliser l'application Starlink officielle sous Windows ?
 
-### Ce que la page n'affiche pas
+Reste l'application officielle elle-même. Des programmes appelés émulateurs, comme BlueStacks, font tourner des applications Android sous Windows, et certains s'en servent pour ouvrir l'application Starlink sur un PC. Nous ne l'avons pas essayé nous-mêmes, et cela demande quelques compromis. Vous installez un gros programme pour une seule application, vous obtenez quand même un écran de téléphone dans une fenêtre, et l'émulateur doit être configuré pour que l'application puisse joindre votre antenne.
 
-- Le débit ou la latence
-- L'utilisation des données
-- L'historique
-- Les réglages Wi-Fi
+Si vous cherchez l'application, faites attention à l'endroit où vous la téléchargez. SpaceX ne publie pas d'installateur Starlink pour Windows, donc un site web qui en propose un ne vous donne pas l'original.
 
-Si vous utilisez votre propre routeur avec Starlink en mode contournement, vous devrez peut-être ajouter une route vers `192.168.100.1` sur ce routeur pour que la page s'ouvre.
+## Des outils en ligne de commande pour votre propre surveillance de Starlink
 
-## 3. Votre compte Starlink (starlink.com)
+À l'autre bout, il y a ceux qui préfèrent les chiffres bruts et font leurs propres graphiques. Pour eux, il existe [starlink-grpc-tools](https://github.com/sparky8512/starlink-grpc-tools), un ensemble de scripts Python open source qui lisent les mêmes données locales de l'antenne et les envoient vers un fichier texte ou une base de données comme InfluxDB ou SQLite. Il n'y a aucune interface, on les associe donc généralement à un outil comme Grafana. C'est un bon choix si vous avez déjà votre propre système de surveillance, et beaucoup de travail sinon.
 
-Vous pouvez vous connecter à votre compte Starlink sur starlink.com depuis n'importe quel navigateur sous Windows. Les pages du compte couvrent votre forfait, votre facturation et vos moyens de paiement, vos commandes et l'assistance.
+## Quelle application Starlink pour PC choisir ?
 
-Les pages du compte n'affichent aucune information en direct sur votre antenne ou votre réseau domestique.
+La plupart des gens finissent par en utiliser deux. Dishylink couvre le quotidien, c'est-à-dire surveiller la connexion, revenir sur les problèmes et changer des réglages, et starlink.com s'occupe des factures. Les autres servent à des moments précis :
 
-## 4. L'application Android dans un émulateur
+| Si vous voulez                                     | Utilisez                                   |
+| :------------------------------------------------- | :----------------------------------------- |
+| Voir votre débit, l'historique et les appareils    | Dishylink                                  |
+| Vérifier que l'antenne est en ligne                | `http://192.168.100.1`                     |
+| Changer de forfait ou retrouver une facture        | starlink.com                               |
+| Configurer un nouveau kit                          | L'application Starlink sur votre téléphone |
+| Envoyer les données vers votre propre surveillance | starlink-grpc-tools                        |
 
-Les émulateurs Android comme BlueStacks permettent d'exécuter des applications Android sous Windows. Certaines personnes utilisent un émulateur pour faire tourner l'application Starlink officielle sur un PC. Nous n'avons pas testé cette méthode.
-
-### Points à prendre en compte
-
-- L'application conserve sa mise en page de téléphone dans une fenêtre.
-- L'émulateur doit être configuré pour que l'application puisse joindre votre antenne sur le réseau local.
-- Un émulateur est un gros programme à installer pour une seule application.
-
-SpaceX ne publie pas de programme d'installation Starlink pour Windows. Méfiez-vous des sites qui en proposent un.
-
-## 5. Les outils en ligne de commande
-
-[starlink-grpc-tools](https://github.com/sparky8512/starlink-grpc-tools) est un ensemble de scripts Python open source qui lisent les données locales de l'antenne. Les scripts peuvent produire du texte ou du CSV, ou envoyer les données vers InfluxDB, SQLite, MQTT ou Prometheus.
-
-Ces outils n'ont pas d'interface graphique. Vous créez les graphiques vous-même, généralement avec Grafana. Cette option convient aux personnes qui gèrent déjà leur propre système de surveillance.
-
-## Quelle option choisir ?
-
-- Pour la surveillance et le contrôle au quotidien sur un PC, utilisez Dishylink.
-- Pour vérifier que l'antenne est en ligne, ouvrez `192.168.100.1`.
-- Pour la facturation, les changements de forfait et l'assistance, utilisez starlink.com.
-- Pour un réglage qui n'existe que dans l'application officielle, utilisez l'application Starlink sur un téléphone ou une tablette.
-
-## Questions fréquentes
-
-### Existe-t-il une application de bureau Starlink pour Windows ?
-
-Oui. Dishylink est une application de bureau gratuite pour Windows 10 et 11. L'application Starlink officielle de SpaceX n'est disponible que pour iPhone, iPad et Android.
-
-### Faut-il une application pour utiliser Starlink sur un PC ?
-
-Non. Un PC se connecte à Starlink en Wi-Fi ou en Ethernet comme à n'importe quel autre réseau. Une application n'est nécessaire que pour surveiller la connexion ou modifier les réglages.
-
-### Pourquoi 192.168.100.1 ne s'ouvre-t-il pas ?
-
-La page ne fonctionne que depuis votre réseau Starlink. Vérifiez que votre PC n'est pas connecté à un autre réseau Wi-Fi ou à un point d'accès mobile, et désactivez tout VPN. Si vous utilisez votre propre routeur avec Starlink en mode contournement, ce routeur a peut-être besoin d'une route vers l'adresse de l'antenne.
-
-### Dishylink est-il sûr à installer ?
-
-Dishylink est open source, et son code est disponible sur [GitHub](https://github.com/DaveyHert/dishylink). Il communique avec votre antenne et votre routeur sur votre propre réseau et n'envoie aucune télémétrie.
+Quel que soit votre choix, vous n'aurez pas à aller chercher votre téléphone la prochaine fois qu'un appel se fige.
