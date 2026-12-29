@@ -1,0 +1,36 @@
+---
+import SectionRule from "./SectionRule.astro";
+import PostPanel from "./PostPanel.astro";
+import { BLOG } from "../constants";
+import { listedPosts } from "../data/blog";
+import { localizePath, useLocale } from "../i18n";
+
+const { locale, t } = useLocale(Astro);
+const posts = (await listedPosts(locale)).slice(0, 3);
+---
+
+{
+  posts.length > 0 && (
+    <section id="blog">
+      <SectionRule />
+      <div class="mx-auto max-w-7xl px-5 py-24 lg:py-28">
+        <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <h2 class="text-section font-semibold text-balance">{t.blog.heading}</h2>
+          <a
+            href={localizePath(locale, BLOG)}
+            class="text-sm font-semibold text-ink-2 underline decoration-rule-2 underline-offset-4 transition-colors hover:text-ink"
+          >
+            {t.post.allArticles}
+          </a>
+        </div>
+        <ul class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {posts.map((post) => (
+            <li class="sm:last:max-lg:hidden">
+              <PostPanel post={post} heading="h3" />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )
+}

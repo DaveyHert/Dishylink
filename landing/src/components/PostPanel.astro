@@ -15,9 +15,10 @@ interface Props {
   post: Post;
   /** The lead panel: image beside the text, at display size. */
   featured?: boolean;
+  heading?: "h2" | "h3";
 }
 
-const { post, featured = false } = Astro.props;
+const { post, featured = false, heading: Heading = "h2" } = Astro.props;
 const { title, description, publishDate, cover, tags, draft } = post.data;
 const { locale, t } = useLocale(Astro);
 const topic = tags[0];
@@ -127,14 +128,14 @@ const DRAFT = "rounded-full border border-rule-2 px-2 py-0.5 text-ink-2";
               {draft && <span class={DRAFT}>{t.post.draft}</span>}
             </p>
           )}
-          <h2
+          <Heading
             class:list={[
               TITLE,
               "mt-3 text-[21px] leading-[1.28] font-medium tracking-[-0.02em]",
             ]}
           >
             {title}
-          </h2>
+          </Heading>
           <p class="mt-2.5 line-clamp-3 text-base leading-[1.55] text-ink-2">{description}</p>
         </div>
         <p class="mx-5 mt-5 flex items-center justify-between gap-3 border-t border-rule pt-3.5 pb-4 font-mono text-[11px] tracking-[0.14em] text-ink-2 uppercase">
