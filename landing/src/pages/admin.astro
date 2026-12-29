@@ -40,7 +40,7 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
 <Base title="Reviews" description="Approve reviews submitted on dishylink.com." path="/admin/" translated={false} fill>
   <Nav languages={false} />
 
-  <main class="mx-auto w-full max-w-5xl flex-1 px-5 pt-12 pb-32 sm:pt-16">
+  <main class="mx-auto w-full max-w-7xl flex-1 px-5 pt-12 pb-32 sm:pt-16">
     <div class="flex flex-wrap items-center gap-x-3 gap-y-4">
       <h1 data-view-heading class="mr-auto text-3xl font-semibold max-sm:w-full">Review queue</h1>
       <div class={segments} role="group" aria-label="Dashboard">
@@ -90,14 +90,13 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
             }
           </div>
         </div>
-        <div class="mt-4 grid gap-x-12 gap-y-6 lg:grid-cols-2">
+        <p data-period-count class="mt-4 font-display text-5xl font-medium tracking-[-0.04em] tabular-nums"></p>
+        <p data-downloads-since class="mt-3 text-sm text-ink-2"></p>
+        <div class="mt-10 grid gap-x-12 gap-y-10 lg:grid-cols-3">
           <div>
-            <p data-period-count class="font-display text-5xl font-medium tracking-[-0.04em] tabular-nums"></p>
-            <p data-downloads-since class="mt-3 text-sm text-ink-2"></p>
+            <h3 class="text-sm font-semibold">Files</h3>
+            <dl data-download-counts class="mt-4 grid gap-2"></dl>
           </div>
-          <dl data-download-counts class="grid content-start gap-2"></dl>
-        </div>
-        <div class="mt-10 grid gap-x-12 gap-y-10 lg:grid-cols-2">
           <div>
             <h3 class="text-sm font-semibold">Countries</h3>
             <dl data-country-counts class="mt-4 grid gap-2"></dl>
@@ -373,6 +372,7 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
     "instagram.com": "Instagram",
     "x.com": "X",
     "chatgpt.com": "ChatGPT",
+    "search.brave.com": "Brave Search",
   };
   /** Longer lists end in one line for the rest. */
   const MAX_ORIGINS = 10;
