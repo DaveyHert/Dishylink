@@ -97,6 +97,16 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
           </div>
           <dl data-download-counts class="grid content-start gap-2"></dl>
         </div>
+        <div class="mt-10 grid gap-x-12 gap-y-10 lg:grid-cols-2">
+          <div>
+            <h3 class="text-sm font-semibold">Countries</h3>
+            <dl data-country-counts class="mt-4 grid gap-2"></dl>
+          </div>
+          <div>
+            <h3 class="text-sm font-semibold">Came from</h3>
+            <dl data-source-counts class="mt-4 grid gap-2"></dl>
+          </div>
+        </div>
       </section>
     </div>
 
@@ -348,6 +358,24 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
 
   type Period = "today" | "week" | "month" | "total";
   type DownloadCount = Record<Period, number> & { platform: string; build: string; since: string };
+
+  type OriginCount = Record<Period, number> & { origin: string };
+
+  const SOURCE_NAMES: Record<string, string> = {
+    "youtube.com": "YouTube",
+    "google.com": "Google",
+    "reddit.com": "Reddit",
+    "github.com": "GitHub",
+    "bing.com": "Bing",
+    "duckduckgo.com": "DuckDuckGo",
+    "yahoo.com": "Yahoo",
+    "facebook.com": "Facebook",
+    "instagram.com": "Instagram",
+    "x.com": "X",
+    "chatgpt.com": "ChatGPT",
+  };
+  /** Longer lists end in one line for the rest. */
+  const MAX_ORIGINS = 10;
 
   const DOWNLOAD_NAMES: Record<string, string> = {
     "macos/arm64": "Mac ARM64",
@@ -852,6 +880,8 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
 
   const periodButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-period]")];
   let downloads: DownloadCount[] = [];
+  let countries: OriginCount[] = [];
+  let sources: OriginCount[] = [];
   let period: Period = "month";
 
   function downloadTag(platform: string, build: string): HTMLElement {
@@ -859,6 +889,50 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
     const name = DOWNLOAD_NAMES[`${platform}/${build}`];
     if (name) find("[data-platform-name]", element).textContent = name;
     return element;
+  }
+
+  function originLabel(name: string, country?: string): HTMLElement {
+    const label = document.createElement("span");
+    label.className = "flex items-center gap-2";
+    label.title = name;
+    if (country) {
+      const flag = document.createElement("img");
+      flag.src = flagPath(country);
+      flag.alt = "";
+      flag.className = "h-3 w-4 flex-none rounded-[2px]";
+      label.append(flag);
+    }
+    const text = document.createElement("span");
+    text.className = "truncate";
+    text.textContent = name;
+    label.append(text);
+    return label;
+  }
+
+  /** Clicks without an origin, and those from before origins were kept, make up the last line. */
+  function renderOrigins(
+    list: "country" | "source",
+    origins: OriginCount[],
+    total: number,
+    unknown: string,
+  ) {
+    const known = origins.filter((row) => row[period] > 0).sort((a, b) => b[period] - a[period]);
+    const clicks = (rows: OriginCount[]) => rows.reduce((sum, row) => sum + row[period], 0);
+    const rows = known.slice(0, MAX_ORIGINS).map(({ origin, [period]: count }) =>
+      wideBar(
+        list === "country"
+          ? originLabel(countryName(origin), origin)
+          : originLabel(SOURCE_NAMES[origin] ?? origin),
+        count,
+        total,
+      ),
+    );
+    const rest = known.slice(MAX_ORIGINS);
+    if (rest.length) rows.push(wideBar(`${rest.length} more`, clicks(rest), total));
+    const missing = total - clicks(known);
+    if (missing > 0) rows.push(wideBar(unknown, missing, total));
+    for (const row of rows) row.style.gridTemplateColumns = "11rem 1fr 3.5rem";
+    find(`[data-${list}-counts]`).replaceChildren(...rows);
   }
 
   function renderDownloads() {
@@ -881,6 +955,8 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
           wideBar(downloadTag(platform, build), clicks, sum(period)),
         ),
     );
+    renderOrigins("country", countries, sum(period), "Unknown");
+    renderOrigins("source", sources, sum(period), "Direct or unknown");
     const since = downloads.map((download) => download.since).sort()[0];
     find("[data-downloads-since]").textContent = since
       ? `Counting since ${new Date(since).toLocaleDateString("en", { dateStyle: "medium", timeZone: "UTC" })}`
@@ -902,7 +978,11 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
       find("[data-downloads]").toggleAttribute("data-ready", true);
       return;
     }
-    ({ downloads } = (await response.json()) as { downloads: DownloadCount[] });
+    ({ downloads, countries, sources } = (await response.json()) as {
+      downloads: DownloadCount[];
+      countries: OriginCount[];
+      sources: OriginCount[];
+    });
     renderDownloads();
   }
 

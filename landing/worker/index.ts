@@ -3,7 +3,7 @@
 
 import { countryCode } from "../src/countries";
 import { STORES } from "../src/constants";
-import { isDownloadBuild } from "../src/downloads";
+import { downloadSource, isDownloadBuild } from "../src/downloads";
 import { cleanTranslations, translate, type Ai, type Translation } from "./translate";
 
 interface D1Result<T> {
@@ -19,7 +19,7 @@ interface Context {
 }
 interface Env {
   AI: Ai;
-  DB: { prepare(sql: string): D1Statement };
+  DB: { prepare(sql: string): D1Statement; batch(statements: D1Statement[]): Promise<unknown> };
   ASSETS: { fetch(request: Request): Promise<Response> };
   TURNSTILE_SECRET: string;
   /** e.g. "dishylink.cloudflareaccess.com" */
@@ -137,34 +137,51 @@ async function approved(env: Env): Promise<Response> {
   });
 }
 
+/** The country Cloudflare places the visitor in. */
+const visitorCountry = (request: Request) =>
+  countryCode((request as Request & { cf?: { country?: string } }).cf?.country);
+
 async function countDownload(request: Request, env: Env): Promise<Response> {
   // Only a click on our own page counts, not a request sent from elsewhere.
   if (request.headers.get("sec-fetch-site") !== "same-origin") {
     return json({ error: "Not authorised." }, 403);
   }
-  const { platform, build } = ((await request.json().catch(() => null)) ?? {}) as {
+  const { platform, build, referrer } = ((await request.json().catch(() => null)) ?? {}) as {
     platform?: unknown;
     build?: unknown;
+    referrer?: unknown;
   };
   if (!isDownloadBuild(platform, build)) return json({ error: "Unknown download." }, 400);
-  await env.DB.prepare(
-    "INSERT INTO download_clicks (day, platform, build, clicks) VALUES (date('now'), ?, ?, 1) ON CONFLICT (day, platform, build) DO UPDATE SET clicks = clicks + 1",
-  )
-    .bind(platform, build)
-    .run();
+  await env.DB.batch([
+    env.DB.prepare(
+      "INSERT INTO download_clicks (day, platform, build, clicks) VALUES (date('now'), ?, ?, 1) ON CONFLICT (day, platform, build) DO UPDATE SET clicks = clicks + 1",
+    ).bind(platform, build),
+    env.DB.prepare(
+      "INSERT INTO download_origins (day, country, source, clicks) VALUES (date('now'), ?, ?, 1) ON CONFLICT (day, country, source) DO UPDATE SET clicks = clicks + 1",
+    ).bind(visitorCountry(request) ?? "", downloadSource(referrer)),
+  ]);
   return new Response(null, { status: 204 });
 }
 
+const CLICKS_BY_PERIOD = `
+  SUM(CASE WHEN day = date('now') THEN clicks ELSE 0 END) AS today,
+  SUM(CASE WHEN day > date('now', '-7 days') THEN clicks ELSE 0 END) AS week,
+  SUM(CASE WHEN day > date('now', '-30 days') THEN clicks ELSE 0 END) AS month,
+  SUM(clicks) AS total`;
+
 async function downloadCounts(env: Env): Promise<Response> {
-  const { results } = await env.DB.prepare(
-    `SELECT platform, build, MIN(day) AS since,
-      SUM(CASE WHEN day = date('now') THEN clicks ELSE 0 END) AS today,
-      SUM(CASE WHEN day > date('now', '-7 days') THEN clicks ELSE 0 END) AS week,
-      SUM(CASE WHEN day > date('now', '-30 days') THEN clicks ELSE 0 END) AS month,
-      SUM(clicks) AS total
-    FROM download_clicks GROUP BY platform, build`,
-  ).all();
-  return json({ downloads: results });
+  const [downloads, countries, sources] = await Promise.all(
+    [
+      `SELECT platform, build, MIN(day) AS since, ${CLICKS_BY_PERIOD} FROM download_clicks GROUP BY platform, build`,
+      `SELECT country AS origin, ${CLICKS_BY_PERIOD} FROM download_origins WHERE country != '' GROUP BY country`,
+      `SELECT source AS origin, ${CLICKS_BY_PERIOD} FROM download_origins WHERE source != '' GROUP BY source`,
+    ].map((sql) => env.DB.prepare(sql).all()),
+  );
+  return json({
+    downloads: downloads.results,
+    countries: countries.results,
+    sources: sources.results,
+  });
 }
 
 const listingId = (store: string) => STORES[store]?.split("/").at(-1);
@@ -342,8 +359,7 @@ export default {
     }
     // Only fills in the form's country box; it is saved with a review if left there.
     if (pathname === "/api/country" && request.method === "GET") {
-      const { cf } = request as Request & { cf?: { country?: string } };
-      return json({ country: countryCode(cf?.country) });
+      return json({ country: visitorCountry(request) });
     }
     if (pathname === "/api/downloads" && request.method === "POST") {
       return countDownload(request, env);

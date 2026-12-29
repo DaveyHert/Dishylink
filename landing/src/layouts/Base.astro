@@ -1,4 +1,5 @@
 ---
+import { REFERRER_KEY } from "../downloads";
 import "../styles/global.css";
 import Button from "../components/Button.astro";
 import Icon from "../components/Icon.astro";
@@ -125,6 +126,14 @@ const articleSchema = article && {
 <!doctype html>
 <html lang={lang} data-theme="dark">
   <head>
+    {/* Ahead of the language redirect, which would otherwise leave this site as its own referrer. */}
+    <script is:inline define:vars={{ key: REFERRER_KEY }}>
+      try {
+        if (sessionStorage.getItem(key) === null) {
+          sessionStorage.setItem(key, document.referrer && new URL(document.referrer).hostname);
+        }
+      } catch {}
+    </script>
     {
       translated && locale === "en" && (
         <script is:inline data-locales={LOCALES.join(" ")}>

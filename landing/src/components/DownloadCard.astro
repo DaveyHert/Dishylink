@@ -44,7 +44,7 @@ const CTA =
   "ml-auto aria-disabled:cursor-default aria-disabled:border-dashed aria-disabled:border-rule-2 aria-disabled:bg-transparent aria-disabled:text-ink-3 aria-disabled:hover:bg-transparent";
 ---
 
-<CardSurface data-download-card data-label-download={d.download} data-label-soon={d.soon}>
+<CardSurface data-download-card data-version={version} data-label-download={d.download} data-label-soon={d.soon}>
   <div class="relative z-10 grid md:grid-cols-[15.5rem_1fr]">
     <div
       class="border-b border-rule bg-ink/[0.02] p-5 md:border-r md:border-b-0 md:p-6 dark:bg-black/30"
@@ -143,6 +143,8 @@ const CTA =
 </CardSurface>
 
 <script>
+  import { REFERRER_KEY } from "../downloads";
+
   const card = document.querySelector<HTMLElement>("[data-download-card]");
   if (card) {
     const tabs = [...card.querySelectorAll<HTMLButtonElement>("[data-platform-tab]")];
@@ -224,12 +226,22 @@ const CTA =
       }
     }
 
+    /** Remembers each file of each version in this browser, so a visitor counts once for it. */
+    function firstClickOn(file: string): boolean {
+      const counted = (localStorage.getItem("counted-downloads") ?? "").split(" ");
+      if (counted.includes(file)) return false;
+      localStorage.setItem("counted-downloads", [...counted, file].join(" ").trim());
+      return true;
+    }
+
     for (const panel of panels) {
       const cta = panel.querySelector<HTMLAnchorElement>("[data-cta]");
-      cta?.addEventListener("click", () => {
-        if (!cta.hasAttribute("href")) return;
+      cta?.addEventListener("click", (event) => {
+        if (!cta.hasAttribute("href") || !event.isTrusted || navigator.webdriver) return;
+        const platform = panel.dataset.panel;
         const build = panel.querySelector<HTMLElement>('[data-option][aria-pressed="true"]')?.dataset.option;
-        const click = JSON.stringify({ platform: panel.dataset.panel, build });
+        if (!firstClickOn(`${card.dataset.version}/${platform}/${build}`)) return;
+        const click = JSON.stringify({ platform, build, referrer: sessionStorage.getItem(REFERRER_KEY) });
         // A beacon still arrives when the click takes the visitor off the page.
         navigator.sendBeacon("/api/downloads", new Blob([click], { type: "application/json" }));
       });
