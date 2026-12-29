@@ -169,6 +169,9 @@ async function downloadCounts(env: Env): Promise<Response> {
 
 const listingId = (store: string) => STORES[store]?.split("/").at(-1);
 
+/** From the developer dashboard on 2026-12-29. The public listing rounds down to the thousand. */
+const CHROME_USERS = 3544;
+
 /** Neither store lets a page on another site read it, so the dashboard asks through here. */
 async function storeUsers(): Promise<Response> {
   const read = (url: string) =>
@@ -201,7 +204,7 @@ async function storeUsers(): Promise<Response> {
     edgeUsers = undefined;
   }
   return json({
-    chrome: chromeUsers ? Number(chromeUsers) : null,
+    chrome: Math.max(CHROME_USERS, Number(chromeUsers ?? 0)),
     edge: typeof edgeUsers === "number" ? edgeUsers : null,
   });
 }
