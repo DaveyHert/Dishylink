@@ -72,6 +72,9 @@ async function fetchLatestRelease(): Promise<{ tag: string; assets: ReleaseAsset
   }
 }
 
+// GitHub answers 60 requests an hour from one address, and every language’s homepage asks.
+let latestRelease: ReturnType<typeof fetchLatestRelease> | undefined;
+
 function formatSize(bytes: number): string {
   return bytes >= 1024 * 1024 * 10
     ? `${Math.round(bytes / 1024 / 1024)} MB`
@@ -82,7 +85,10 @@ export async function downloadPlatforms(fallbackVersion: string): Promise<{
   version: string;
   platforms: DownloadPlatform[];
 }> {
-  const release = await fetchLatestRelease();
+  latestRelease ??= fetchLatestRelease();
+  const release = await latestRelease;
+  // A failed lookup is tried again by the next page rather than remembered.
+  if (!release) latestRelease = undefined;
   const version = release ? release.tag.replace(/^v/, "") : fallbackVersion;
   const assets = release?.assets ?? [];
 
