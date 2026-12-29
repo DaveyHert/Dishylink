@@ -402,6 +402,8 @@ export const fr: Dictionary = {
       macOS: "macOS",
       Browser: "Navigateur",
       Docker: "Docker",
+      Phone: "Téléphone",
+      Desktop: "Ordinateur",
       Satellites: "Satellites",
       News: "Actualités",
     },

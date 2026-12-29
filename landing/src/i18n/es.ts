@@ -399,6 +399,8 @@ export const es: Dictionary = {
       macOS: "macOS",
       Browser: "Navegador",
       Docker: "Docker",
+      Phone: "Teléfono",
+      Desktop: "Escritorio",
       Satellites: "Satélites",
       News: "Noticias",
     },

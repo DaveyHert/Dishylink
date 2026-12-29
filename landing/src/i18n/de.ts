@@ -400,6 +400,8 @@ export const de: Dictionary = {
       macOS: "macOS",
       Browser: "Browser",
       Docker: "Docker",
+      Phone: "Smartphone",
+      Desktop: "Desktop",
       Satellites: "Satelliten",
       News: "News",
     },

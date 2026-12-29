@@ -20,6 +20,8 @@ const TOPIC_COLOURS: Record<string, string> = {
   Browser: "#2dd4bf",
   Docker: "#38bdf8",
   Satellites: "#f59e42",
+  Phone: "#a3d65c",
+  Desktop: "#e8c547",
   News: "#fb7185",
 };
 

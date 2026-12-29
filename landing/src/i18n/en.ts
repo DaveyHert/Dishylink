@@ -402,6 +402,8 @@ export const en = {
       macOS: "macOS",
       Browser: "Browser",
       Docker: "Docker",
+      Phone: "Phone",
+      Desktop: "Desktop",
       Satellites: "Satellites",
       News: "News",
     } as Record<string, string>,
