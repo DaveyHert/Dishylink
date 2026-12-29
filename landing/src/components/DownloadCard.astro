@@ -224,6 +224,17 @@ const CTA =
       }
     }
 
+    for (const panel of panels) {
+      const cta = panel.querySelector<HTMLAnchorElement>("[data-cta]");
+      cta?.addEventListener("click", () => {
+        if (!cta.hasAttribute("href")) return;
+        const build = panel.querySelector<HTMLElement>('[data-option][aria-pressed="true"]')?.dataset.option;
+        const click = JSON.stringify({ platform: panel.dataset.panel, build });
+        // A beacon still arrives when the click takes the visitor off the page.
+        navigator.sendBeacon("/api/downloads", new Blob([click], { type: "application/json" }));
+      });
+    }
+
     // The hero's buttons scroll here and open the platform they name; #get-macos
     // and friends do the same as a shareable link.
     for (const link of document.querySelectorAll<HTMLElement>("[data-goto-platform]")) {

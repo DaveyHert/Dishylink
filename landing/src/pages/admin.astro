@@ -18,6 +18,19 @@ const shortcuts = [
   { keys: ["/"], label: "Search" },
   { keys: ["?"], label: "Show shortcuts" },
 ];
+const views = [
+  { view: "reviews", label: "Reviews" },
+  { view: "downloads", label: "Downloads" },
+];
+const periods = [
+  { period: "today", label: "Today" },
+  { period: "week", label: "7 days" },
+  { period: "month", label: "30 days" },
+  { period: "total", label: "All time" },
+];
+const segment =
+  "cursor-pointer rounded-full px-3 py-1 text-sm font-semibold whitespace-nowrap text-ink-2 transition-colors hover:text-ink aria-pressed:bg-surface aria-pressed:text-ink";
+const segments = "flex w-fit gap-0.5 rounded-full border border-rule p-0.5";
 const press = "transition-[background-color,border-color,color,scale] duration-150 active:scale-[0.97]";
 const approveStyle = `cursor-pointer rounded-full border border-transparent bg-ink px-4 py-1.5 text-sm font-semibold text-paper hover:bg-ink/85 ${press}`;
 const rejectStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 text-sm font-semibold hover:border-crit hover:text-crit ${press}`;
@@ -28,8 +41,17 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
   <Nav languages={false} />
 
   <main class="mx-auto w-full max-w-5xl flex-1 px-5 pt-12 pb-32 sm:pt-16">
-    <div class="flex items-center justify-between gap-4">
-      <h1 class="text-3xl font-semibold">Review queue</h1>
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-4">
+      <h1 data-view-heading class="mr-auto text-3xl font-semibold max-sm:w-full">Review queue</h1>
+      <div class={segments} role="group" aria-label="Dashboard">
+        {
+          views.map(({ view, label }) => (
+            <button type="button" data-view-button={view} aria-pressed={view === "reviews" ? "true" : "false"} class={segment}>
+              {label}
+            </button>
+          ))
+        }
+      </div>
       <a
         href="/cdn-cgi/access/logout"
         class="rounded-full border border-rule px-3 py-1.5 text-sm text-ink-2 transition-colors hover:border-ink-3 hover:text-ink"
@@ -37,6 +59,48 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
       >
     </div>
 
+    <div data-view="downloads" hidden>
+      <div data-totals class="mt-10 grid gap-x-12 gap-y-10 opacity-0 transition-opacity duration-200 data-ready:opacity-100 lg:grid-cols-2">
+        <section aria-labelledby="github-heading">
+          <h2 id="github-heading" class="text-sm font-semibold">Downloads from GitHub, all time</h2>
+          <p data-github-total class="mt-3 font-display text-5xl font-medium tracking-[-0.04em] tabular-nums"></p>
+          <dl data-github-counts class="mt-5 grid gap-2"></dl>
+        </section>
+        <section aria-labelledby="stores-heading">
+          <h2 id="stores-heading" class="text-sm font-semibold">Users in the browser stores now</h2>
+          <p data-store-total class="mt-3 font-display text-5xl font-medium tracking-[-0.04em] tabular-nums"></p>
+          <dl data-store-counts class="mt-5 grid gap-2"></dl>
+        </section>
+      </div>
+
+      <section
+        data-downloads
+        aria-labelledby="clicks-heading"
+        class="mt-12 border-t border-rule pt-10 opacity-0 transition-opacity duration-200 data-ready:opacity-100"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+          <h2 id="clicks-heading" class="text-sm font-semibold">Download clicks on dishylink.com</h2>
+          <div class={segments} role="group" aria-label="Period">
+            {
+              periods.map(({ period, label }) => (
+                <button type="button" data-period={period} aria-pressed="false" class={segment}>
+                  {label}
+                </button>
+              ))
+            }
+          </div>
+        </div>
+        <div class="mt-4 grid gap-x-12 gap-y-6 lg:grid-cols-2">
+          <div>
+            <p data-period-count class="font-display text-5xl font-medium tracking-[-0.04em] tabular-nums"></p>
+            <p data-downloads-since class="mt-3 text-sm text-ink-2"></p>
+          </div>
+          <dl data-download-counts class="grid content-start gap-2"></dl>
+        </div>
+      </section>
+    </div>
+
+    <div data-view="reviews">
     <section
       data-stats
       aria-label="Ratings"
@@ -135,6 +199,7 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
     <div data-empty class="py-24 text-center" role="status">
       <p data-empty-title class="text-xl font-semibold">Loading reviews…</p>
       <p data-empty-text class="mt-1.5 text-ink-2"></p>
+    </div>
     </div>
   </main>
 
@@ -259,6 +324,7 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
 
 <script>
   import { countryNames, flagPath } from "../countries";
+  import { DOWNLOAD_BUILDS } from "../downloads";
 
   const countryName = countryNames("en");
 
@@ -280,6 +346,17 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
   const languageName = (code: string) =>
     new Intl.DisplayNames("en", { type: "language" }).of(code) ?? code;
 
+  type Period = "today" | "week" | "month" | "total";
+  type DownloadCount = Record<Period, number> & { platform: string; build: string; since: string };
+
+  const DOWNLOAD_NAMES: Record<string, string> = {
+    "macos/arm64": "Mac ARM64",
+    "macos/x64": "Mac x64",
+    "windows/universal": "Windows Universal",
+    "windows/x64": "Windows x64",
+    "windows/arm64": "Windows ARM64",
+  };
+
   const PLATFORM_LABELS: Record<string, string> = {
     mac: "Mac",
     windows: "Windows",
@@ -300,6 +377,7 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
   const selectAll = find<HTMLInputElement>("[data-select-all]");
   const tabs = [...document.querySelectorAll<HTMLButtonElement>("[data-tab]")];
 
+  const openedOn = location.hash;
   let reviews: Submission[] = [];
   let loaded = false;
   let tab: Status = tabs.some((button) => button.dataset.tab === location.hash.slice(1))
@@ -661,6 +739,33 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
     render();
   }
 
+  type View = "reviews" | "downloads";
+  let view: View = "reviews";
+  let downloadsRequested = false;
+
+  function selectView(next: View) {
+    view = next;
+    for (const button of document.querySelectorAll<HTMLElement>("[data-view-button]")) {
+      button.ariaPressed = String(button.dataset.viewButton === next);
+    }
+    for (const panel of document.querySelectorAll<HTMLElement>("[data-view]")) {
+      panel.hidden = panel.dataset.view !== next;
+    }
+    find("[data-view-heading]").textContent = next === "reviews" ? "Review queue" : "Downloads";
+    selected.clear();
+    syncRows();
+    history.replaceState(null, "", `#${next === "reviews" ? tab : next}`);
+    if (next === "downloads" && !downloadsRequested) {
+      downloadsRequested = true;
+      void loadDownloads();
+      void loadTotals();
+    }
+  }
+
+  for (const button of document.querySelectorAll<HTMLElement>("[data-view-button]")) {
+    button.addEventListener("click", () => selectView(button.dataset.viewButton as View));
+  }
+
   for (const button of tabs) {
     button.addEventListener("click", () => selectTab(button.dataset.tab as Status));
   }
@@ -701,7 +806,8 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
   find("[data-toast-undo]").addEventListener("click", () => undo?.());
 
   document.addEventListener("keydown", (event) => {
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    // The keys act on reviews, so they do nothing while the reviews are out of sight.
+    if (view !== "reviews" || event.metaKey || event.ctrlKey || event.altKey) return;
     // Typing in a translation must never approve or reject anything.
     if (event.target instanceof HTMLTextAreaElement) return;
     if (event.key === "Escape") {
@@ -736,6 +842,132 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
     document.documentElement.style.setProperty("--nav-height", `${navbar.getBoundingClientRect().height}px`);
   }).observe(navbar);
 
+  /** A bar with room for counts in the tens of thousands; one that is unknown shows a dash. */
+  function wideBar(label: string | Node, count: number | null, total: number): HTMLElement {
+    const element = bar(label, count ?? 0, total, "bg-ink-2");
+    element.style.gridTemplateColumns = "9rem 1fr 3.5rem";
+    find("[data-count]", element).textContent = count === null ? "–" : count.toLocaleString("en");
+    return element;
+  }
+
+  const periodButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-period]")];
+  let downloads: DownloadCount[] = [];
+  let period: Period = "month";
+
+  function downloadTag(platform: string, build: string): HTMLElement {
+    const element = platformTag(platform === "macos" ? "mac" : platform === "web" ? build : platform);
+    const name = DOWNLOAD_NAMES[`${platform}/${build}`];
+    if (name) find("[data-platform-name]", element).textContent = name;
+    return element;
+  }
+
+  function renderDownloads() {
+    const sum = (key: Period) => downloads.reduce((total, download) => total + download[key], 0);
+    for (const button of periodButtons) {
+      button.ariaPressed = String(button.dataset.period === period);
+    }
+    find("[data-period-count]").textContent = sum(period).toLocaleString("en");
+    const clicksOn = (platform: string, build: string) =>
+      downloads.find((download) => download.platform === platform && download.build === build)?.[
+        period
+      ] ?? 0;
+    find("[data-download-counts]").replaceChildren(
+      ...Object.entries(DOWNLOAD_BUILDS)
+        .flatMap(([platform, builds]) =>
+          builds.map((build) => ({ platform, build, clicks: clicksOn(platform, build) })),
+        )
+        .sort((a, b) => b.clicks - a.clicks)
+        .map(({ platform, build, clicks }) =>
+          wideBar(downloadTag(platform, build), clicks, sum(period)),
+        ),
+    );
+    const since = downloads.map((download) => download.since).sort()[0];
+    find("[data-downloads-since]").textContent = since
+      ? `Counting since ${new Date(since).toLocaleDateString("en", { dateStyle: "medium", timeZone: "UTC" })}`
+      : "No clicks yet";
+    find("[data-downloads]").toggleAttribute("data-ready", true);
+  }
+
+  for (const button of periodButtons) {
+    button.addEventListener("click", () => {
+      period = button.dataset.period as Period;
+      renderDownloads();
+    });
+  }
+
+  async function loadDownloads() {
+    const response = await fetch("/api/admin/downloads").catch(() => null);
+    if (!response?.ok) {
+      find("[data-downloads-since]").textContent = "Couldn’t load the download clicks";
+      find("[data-downloads]").toggleAttribute("data-ready", true);
+      return;
+    }
+    ({ downloads } = (await response.json()) as { downloads: DownloadCount[] });
+    renderDownloads();
+  }
+
+  type Counted = { label: string | Node; count: number | null };
+
+  function fillTotals(kind: "github" | "store", rows: Counted[]) {
+    const known = rows.filter((row) => row.count !== null);
+    const total = known.reduce((sum, row) => sum + row.count!, 0);
+    find(`[data-${kind}-total]`).textContent = known.length ? total.toLocaleString("en") : "–";
+    find(`[data-${kind}-counts]`).replaceChildren(
+      ...rows.map(({ label, count }) => wideBar(label, count, total)),
+    );
+  }
+
+  const readJson = (url: string) =>
+    fetch(url)
+      .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null);
+
+  /** Installers and the extension files once offered there. The update files the app fetches by itself are left out. */
+  async function githubDownloads(): Promise<Counted[]> {
+    const releases = (await readJson(
+      "https://api.github.com/repos/DaveyHert/dishylink/releases?per_page=100",
+    )) as { assets: { name: string; download_count: number }[] }[] | null;
+    const downloads = (pattern: RegExp) =>
+      releases!
+        .flatMap((release) => release.assets)
+        .filter((asset) => pattern.test(asset.name))
+        .reduce((sum, asset) => sum + asset.download_count, 0);
+    // GitHub answers 60 requests an hour from one address, so the last counts stand in when it refuses.
+    const saved = localStorage.getItem("github-downloads");
+    const counts: Record<"windows" | "mac" | "extensions", number> | null = releases
+      ? {
+          windows: downloads(/\.exe$/),
+          mac: downloads(/\.dmg$/),
+          extensions: downloads(/(chrome|edge|firefox).*\.zip$/),
+        }
+      : saved && JSON.parse(saved);
+    if (releases) localStorage.setItem("github-downloads", JSON.stringify(counts));
+    const extensions = document.createElement("span");
+    extensions.textContent = "Extension files";
+    return [
+      { label: platformTag("windows"), count: counts?.windows ?? null },
+      { label: platformTag("mac"), count: counts?.mac ?? null },
+      { label: extensions, count: counts?.extensions ?? null },
+    ];
+  }
+
+  async function loadTotals() {
+    const [github, stores, firefox] = await Promise.all([
+      githubDownloads(),
+      readJson("/api/admin/stores") as Promise<{ chrome: number | null; edge: number | null } | null>,
+      readJson("https://addons.mozilla.org/api/v5/addons/addon/dishylink/") as Promise<{
+        average_daily_users: number;
+      } | null>,
+    ]);
+    fillTotals("github", github);
+    fillTotals("store", [
+      { label: platformTag("chrome"), count: stores?.chrome ?? null },
+      { label: platformTag("edge"), count: stores?.edge ?? null },
+      { label: platformTag("firefox"), count: firefox?.average_daily_users ?? null },
+    ]);
+    find("[data-totals]").toggleAttribute("data-ready", true);
+  }
+
   async function load() {
     const response = await fetch("/api/admin/reviews").catch(() => null);
     if (!response?.ok) {
@@ -750,4 +982,5 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
   }
 
   void load();
+  if (openedOn === "#downloads") selectView("downloads");
 </script>

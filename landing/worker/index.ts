@@ -2,6 +2,8 @@
 // build (assets.run_worker_first in wrangler.jsonc).
 
 import { countryCode } from "../src/countries";
+import { STORES } from "../src/constants";
+import { isDownloadBuild } from "../src/downloads";
 import { cleanTranslations, translate, type Ai, type Translation } from "./translate";
 
 interface D1Result<T> {
@@ -135,6 +137,75 @@ async function approved(env: Env): Promise<Response> {
   });
 }
 
+async function countDownload(request: Request, env: Env): Promise<Response> {
+  // Only a click on our own page counts, not a request sent from elsewhere.
+  if (request.headers.get("sec-fetch-site") !== "same-origin") {
+    return json({ error: "Not authorised." }, 403);
+  }
+  const { platform, build } = ((await request.json().catch(() => null)) ?? {}) as {
+    platform?: unknown;
+    build?: unknown;
+  };
+  if (!isDownloadBuild(platform, build)) return json({ error: "Unknown download." }, 400);
+  await env.DB.prepare(
+    "INSERT INTO download_clicks (day, platform, build, clicks) VALUES (date('now'), ?, ?, 1) ON CONFLICT (day, platform, build) DO UPDATE SET clicks = clicks + 1",
+  )
+    .bind(platform, build)
+    .run();
+  return new Response(null, { status: 204 });
+}
+
+async function downloadCounts(env: Env): Promise<Response> {
+  const { results } = await env.DB.prepare(
+    `SELECT platform, build, MIN(day) AS since,
+      SUM(CASE WHEN day = date('now') THEN clicks ELSE 0 END) AS today,
+      SUM(CASE WHEN day > date('now', '-7 days') THEN clicks ELSE 0 END) AS week,
+      SUM(CASE WHEN day > date('now', '-30 days') THEN clicks ELSE 0 END) AS month,
+      SUM(clicks) AS total
+    FROM download_clicks GROUP BY platform, build`,
+  ).all();
+  return json({ downloads: results });
+}
+
+const listingId = (store: string) => STORES[store]?.split("/").at(-1);
+
+/** Neither store lets a page on another site read it, so the dashboard asks through here. */
+async function storeUsers(): Promise<Response> {
+  const read = (url: string) =>
+    fetch(url, {
+      headers: { "user-agent": "Mozilla/5.0" },
+      cf: { cacheTtl: 3600, cacheEverything: true },
+    } as RequestInit).then((response) =>
+      response.ok ? response.text() : Promise.reject(new Error(`${url}: ${response.status}`)),
+    );
+  const chrome = listingId("chrome");
+  const [chromePage, edgeDetails] = await Promise.allSettled([
+    read(`https://chromewebstore.google.com/detail/${chrome}?hl=en`),
+    read(
+      `https://microsoftedge.microsoft.com/addons/getproductdetailsbycrxid/${listingId("edge")}`,
+    ),
+  ]);
+  // The Chrome Web Store has no API; the count follows the category in the listing's own data.
+  const chromeUsers =
+    chromePage.status === "fulfilled"
+      ? chromePage.value.match(
+          new RegExp(`"${chrome}","https[\\s\\S]{0,1500}?\\],\\d+,\\d+,(\\d+),`),
+        )?.[1]
+      : undefined;
+  let edgeUsers: unknown;
+  try {
+    if (edgeDetails.status === "fulfilled") {
+      edgeUsers = JSON.parse(edgeDetails.value).activeInstallCount;
+    }
+  } catch {
+    edgeUsers = undefined;
+  }
+  return json({
+    chrome: chromeUsers ? Number(chromeUsers) : null,
+    edge: typeof edgeUsers === "number" ? edgeUsers : null,
+  });
+}
+
 // Cloudflare Access already blocks unauthenticated requests at the edge; the
 // token is still checked here so a misconfigured Access policy fails closed.
 async function isAdmin(request: Request, env: Env): Promise<boolean> {
@@ -220,6 +291,8 @@ async function admin(
     ).all<StoredTranslation>();
     return json({ reviews: results.map(withTranslations) });
   }
+  if (request.method === "GET" && pathname === "/api/admin/downloads") return downloadCounts(env);
+  if (request.method === "GET" && pathname === "/api/admin/stores") return storeUsers();
   if (request.method === "POST") {
     // The Access cookie rides along on requests other sites make, so only our own page may write.
     if (request.headers.get("sec-fetch-site") !== "same-origin") {
@@ -269,7 +342,15 @@ export default {
       const { cf } = request as Request & { cf?: { country?: string } };
       return json({ country: countryCode(cf?.country) });
     }
-    if (pathname === "/api/admin/reviews" || pathname === "/api/admin/translations") {
+    if (pathname === "/api/downloads" && request.method === "POST") {
+      return countDownload(request, env);
+    }
+    if (
+      pathname === "/api/admin/reviews" ||
+      pathname === "/api/admin/translations" ||
+      pathname === "/api/admin/downloads" ||
+      pathname === "/api/admin/stores"
+    ) {
       return admin(request, env, context, pathname);
     }
     if (pathname.startsWith("/api/")) return json({ error: "Not found." }, 404);
