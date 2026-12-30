@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
+import { AnimatePresence } from "motion/react";
 import { ChevronRightIcon, LockIcon, PlusIcon, WifiIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { WifiLanNetworkJson } from "@core/dishClient";
 import { summarizeNetworks, type NetworkSummary, type NetworksUpdate } from "@core/routerNetworks";
-import { NetworkEditorDialog } from "./NetworkEditorDialog";
+import { NetworkEditorPage } from "./NetworkEditorPage";
 
 /** The bands a network is on, and the options the official app calls out on its row.
  *  The router's two 5 GHz radios are one band to anyone joining, so they get one tag. */
@@ -97,17 +98,19 @@ export function NetworksSection({
         </button>
       </div>
 
-      {editing !== null && (
-        <NetworkEditorDialog
-          network={editing === "new" ? null : editing}
-          networks={networks}
-          onClose={() => setEditing(null)}
-          onApply={async (update) => {
-            await onApply(update);
-            setEditing(null);
-          }}
-        />
-      )}
+      <AnimatePresence>
+        {editing !== null && (
+          <NetworkEditorPage
+            network={editing === "new" ? null : editing}
+            networks={networks}
+            onClose={() => setEditing(null)}
+            onApply={async (update) => {
+              await onApply(update);
+              setEditing(null);
+            }}
+          />
+        )}
+      </AnimatePresence>
     </>
   );
 }

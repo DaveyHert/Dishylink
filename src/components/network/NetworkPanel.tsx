@@ -4,7 +4,7 @@
 // This file is the router: it owns the tab, resolves `selectedKey` to a node or
 // a device, and hands off. The rows and both detail views live beside it.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import {
   CLIENTS_POLL_MS,
@@ -30,6 +30,7 @@ import { DetailsModal } from "../ui/details-modal";
 import { Loading } from "../ui/loading";
 import { Callout } from "../ui/callout";
 import { SegmentedControl } from "../ui/segmented-control";
+import { SlidePages } from "../ui/slide-pages";
 import { RouterIcon } from "../../assets/icons/RouterIcon";
 import { DeviceDetail } from "./DeviceDetail";
 import { RulesTab } from "./rules/RulesTab";
@@ -64,20 +65,22 @@ export function NetworkPanel({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const [selectedKey, setSelectedKey] = useState<string | null>(initialSelectedKey);
+  // A path, so back from a device opened through a node returns to the node.
+  const [path, setPath] = useState<string[]>(initialSelectedKey ? [initialSelectedKey] : []);
 
   return (
     <DetailsModal
       title={t("navigation.network")}
       size='wide'
       onClose={onClose}
-      onBack={selectedKey ? () => setSelectedKey(null) : undefined}
+      onBack={path.length > 0 ? () => setPath(path.slice(0, -1)) : undefined}
     >
       <NetworkPanelBody
         network={network}
         unreachable={unreachable}
-        selectedKey={selectedKey}
-        onSelect={setSelectedKey}
+        selectedKey={path.at(-1) ?? null}
+        depth={path.length}
+        onSelect={(entryKey) => setPath([...path, entryKey])}
       />
     </DetailsModal>
   );
@@ -87,6 +90,7 @@ function NetworkPanelBody({
   network,
   unreachable,
   selectedKey,
+  depth,
   onSelect,
 }: {
   network: RouterNetwork;
@@ -94,10 +98,13 @@ function NetworkPanelBody({
   /** Devices select by `clientEntryKey` (MAC alone is not unique — cloned-MAC
    *  devices share one); nodes select by their MAC. */
   selectedKey: string | null;
-  onSelect: (entryKey: string | null) => void;
+  depth: number;
+  onSelect: (entryKey: string) => void;
 }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<"connected" | "nodes" | "rules">("connected");
+  // Kept here because the list unmounts while a detail is open.
+  const listScroll = useRef(0);
   const [schedulingPause, setSchedulingPause] = useState(false);
   useOuiRegistry();
   // Radio temps come from the historian, not the router directly. Poll only
@@ -222,8 +229,13 @@ function NetworkPanelBody({
   const selectedNode = selectedKey
     ? nodes.find((node) => node.client?.macAddress === selectedKey)
     : null;
+  const selected = selectedKey
+    ? network.clients.find((client) => clientEntryKey(client) === selectedKey)
+    : null;
+
+  let detail: React.ReactNode = null;
   if (selectedNode) {
-    return (
+    detail = (
       <NodeDetail
         node={selectedNode}
         wifiConfig={network.wifiConfig}
@@ -234,13 +246,8 @@ function NetworkPanelBody({
         onRename={network.renameMeshNode}
       />
     );
-  }
-
-  const selected = selectedKey
-    ? network.clients.find((client) => clientEntryKey(client) === selectedKey)
-    : null;
-  if (selected) {
-    return (
+  } else if (selected) {
+    detail = (
       <DeviceDetail
         client={selected}
         rates={network.rates}
@@ -264,7 +271,7 @@ function NetworkPanelBody({
     );
   }
 
-  return (
+  const list = (
     <div>
       <SegmentedControl
         variant='glider'
@@ -307,6 +314,7 @@ function NetworkPanelBody({
           {/* Pauses already scheduled, switchable without leaving the list. */}
           <ScheduledPauseOverview deviceGroups={deviceGroups} />
           <ListSection
+            scrollRef={listScroll}
             actions={
               bulkPauseAvailable && sortedDevices.length > 0 ? (
                 <>
@@ -412,6 +420,16 @@ function NetworkPanelBody({
       {tab === "rules" && <RulesTab candidates={meterCandidates} />}
     </div>
   );
+
+  return (
+    <SlidePages
+      pageKey={detail && selectedKey ? selectedKey : "list"}
+      depth={detail ? depth : 0}
+      className='-mx-[22px] px-[22px]'
+    >
+      {detail ?? list}
+    </SlidePages>
+  );
 }
 
 function TabLabel({ text, count }: { text: string; count?: number }) {
@@ -427,13 +445,20 @@ function TabLabel({ text, count }: { text: string; count?: number }) {
 function ListSection({
   caption,
   actions,
+  scrollRef,
   children,
 }: {
   caption: string;
   /** Small controls at the caption's right, acting on the whole list. */
   actions?: React.ReactNode;
+  scrollRef?: React.RefObject<number>;
   children: React.ReactNode;
 }) {
+  const rowsRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (rowsRef.current && scrollRef) rowsRef.current.scrollTop = scrollRef.current;
+  }, [scrollRef]);
+
   return (
     <>
       <div
@@ -444,7 +469,13 @@ function ListSection({
         {/* Negative margin keeps the caption line its own height with the buttons in it. */}
         {actions && <span className='-my-1 flex flex-none items-center gap-1.5'>{actions}</span>}
       </div>
-      <div className='thin-scroll flex max-h-[660px] flex-col gap-1.5 overflow-y-auto'>
+      <div
+        ref={rowsRef}
+        onScroll={(event) => {
+          if (scrollRef) scrollRef.current = event.currentTarget.scrollTop;
+        }}
+        className='thin-scroll flex max-h-[660px] flex-col gap-1.5 overflow-y-auto'
+      >
         {children}
       </div>
     </>

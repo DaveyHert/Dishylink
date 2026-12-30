@@ -44,6 +44,7 @@ import {
 import { errorText } from "../../lib/errorText";
 import { SpinLoader } from "../loaders/SpinLoader";
 import { CloseButton } from "./settingsChrome";
+import { SettingsPage } from "./SettingsDialog";
 
 type Step = "form" | "confirmSave" | "confirmRemove";
 
@@ -151,7 +152,7 @@ const MODE_COPY: Record<
   },
 };
 
-export function NetworkEditorDialog({
+export function NetworkEditorPage({
   network,
   networks,
   onClose,
@@ -251,8 +252,8 @@ export function NetworkEditorDialog({
       await onApply({ kind: "networks", change, currentPasswords: supplied(entries) });
     } catch (applyError) {
       setError(errorText(applyError));
-      setStep("form");
     } finally {
+      setStep("form");
       setSaving(false);
     }
   };
@@ -275,269 +276,260 @@ export function NetworkEditorDialog({
   const title = adding ? t("networks.addTitle") : network.ssid;
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
-      <DialogContent
-        showCloseButton={false}
-        className='glass-panel thin-scroll max-h-[calc(100vh-4rem)] gap-4 overflow-y-auto sm:max-w-md'
-        overlayClassName='bg-black/30 backdrop-blur-[2px]'
-        {...(adding && step === "form" ? { "aria-describedby": undefined } : {})}
-      >
-        {step === "form" ? (
-          <>
-            <DialogHeader>
-              <div className='flex items-center justify-between gap-3'>
-                <DialogTitle className='text-[19px] leading-snug'>{title}</DialogTitle>
-                {!saving && <CloseButton onClick={onClose} />}
-              </div>
-              {!adding && (
-                <DialogDescription className='text-[13px] leading-relaxed'>
-                  {t("networks.editDescription")}
-                </DialogDescription>
-              )}
-            </DialogHeader>
+    <SettingsPage title={title} busy={saving} onBack={onClose}>
+      {!adding && (
+        <p className='text-[13px] leading-relaxed text-muted-foreground'>
+          {t("networks.editDescription")}
+        </p>
+      )}
 
-            <div className='flex flex-col gap-1.5'>
-              <label htmlFor='network-name' className='text-[12px] text-muted-foreground'>
-                {t("networks.name")}
-              </label>
-              <Input
-                id='network-name'
-                value={ssid}
-                disabled={saving}
-                spellCheck={false}
-                autoComplete='off'
-                aria-invalid={nameMessage ? true : undefined}
-                onChange={(event) => setSsid(event.target.value)}
-                className='h-9 text-[13px]'
-              />
-              {fieldError(nameMessage)}
+      <div className='flex flex-col gap-1.5'>
+        <label htmlFor='network-name' className='text-[12px] text-muted-foreground'>
+          {t("networks.name")}
+        </label>
+        <Input
+          id='network-name'
+          value={ssid}
+          disabled={saving}
+          spellCheck={false}
+          autoComplete='off'
+          aria-invalid={nameMessage ? true : undefined}
+          onChange={(event) => setSsid(event.target.value)}
+          className='h-9 text-[13px]'
+        />
+        {fieldError(nameMessage)}
+      </div>
+
+      <div className='flex flex-col gap-1.5'>
+        <PasswordField
+          id='network-password'
+          label={t("networks.password")}
+          value={password}
+          placeholder={t("networks.passwordPlaceholder")}
+          disabled={saving}
+          invalid={passwordMessage !== null}
+          onChange={setPassword}
+        />
+        {fieldError(passwordMessage)}
+      </div>
+
+      <ToggleRow
+        id='network-split'
+        label={t("networks.split")}
+        caption={t("networks.splitCaption")}
+        checked={split}
+        disabled={saving}
+        onChange={(checked) => {
+          setSplit(checked);
+          if (checked && splitSsid === "") setSplitSsid(`${ssid.trim()} 2.4`);
+        }}
+      />
+      {split && (
+        <div className='flex flex-col gap-1.5'>
+          <label htmlFor='network-split-name' className='text-[12px] text-muted-foreground'>
+            {t("networks.splitName")}
+          </label>
+          <Input
+            id='network-split-name'
+            value={splitSsid}
+            disabled={saving}
+            spellCheck={false}
+            autoComplete='off'
+            aria-invalid={splitMessage ? true : undefined}
+            onChange={(event) => setSplitSsid(event.target.value)}
+            className='h-9 text-[13px]'
+          />
+          {fieldError(splitMessage)}
+        </div>
+      )}
+
+      <ToggleRow
+        id='network-hidden'
+        label={t("networks.hidden")}
+        caption={t("networks.hiddenCaption")}
+        checked={hidden}
+        disabled={saving}
+        onChange={setHidden}
+      />
+      {hidden && (
+        <Callout iconSeverity='warn' icon='warning'>
+          {t("networks.hiddenWarning")}
+        </Callout>
+      )}
+
+      <div className='flex flex-col gap-1.5'>
+        <span className='flex items-center gap-1.5 text-[12px] text-muted-foreground'>
+          {t("networks.mode")}
+          <button
+            type='button'
+            aria-label={t("networks.modeHelpTitle")}
+            onClick={() => setModeHelpOpen(true)}
+            className='cursor-pointer rounded-full border-0 bg-transparent p-0 text-muted-foreground transition-colors hover:text-foreground'
+          >
+            <CircleHelpIcon className='size-3.5' />
+          </button>
+        </span>
+        <Select
+          value={mode}
+          disabled={saving}
+          onValueChange={(next) => setMode(next as NetworkMode)}
+        >
+          <SelectTrigger
+            size='sm'
+            aria-label={t("networks.mode")}
+            className='h-9 w-full text-[13px]'
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent className='w-(--radix-select-trigger-width)'>
+            {NETWORK_MODES.map((option) => (
+              <SelectItem
+                key={option}
+                value={option}
+                disabled={option !== "default" && !canLeaveDefault}
+                description={t(MODE_COPY[option].body)}
+                className='items-start py-2.5 text-[13px] font-medium'
+              >
+                {t(MODE_COPY[option].title)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {!canLeaveDefault && (
+          <span className='text-[11.5px] leading-snug text-muted-foreground'>
+            {t("networks.modeNeedsDefault")}
+          </span>
+        )}
+      </div>
+
+      <Dialog open={modeHelpOpen} onOpenChange={setModeHelpOpen}>
+        <DialogContent
+          showCloseButton={false}
+          className='glass-panel thin-scroll max-h-[calc(100vh-4rem)] gap-3 overflow-y-auto sm:max-w-md'
+          overlayClassName='bg-black/30 backdrop-blur-[2px]'
+        >
+          <DialogHeader>
+            <div className='flex items-center justify-between gap-3'>
+              <DialogTitle className='text-[19px] leading-snug'>
+                {t("networks.modeHelpTitle")}
+              </DialogTitle>
+              <CloseButton onClick={() => setModeHelpOpen(false)} />
             </div>
-
-            <div className='flex flex-col gap-1.5'>
-              <PasswordField
-                id='network-password'
-                label={t("networks.password")}
-                value={password}
-                placeholder={t("networks.passwordPlaceholder")}
-                disabled={saving}
-                invalid={passwordMessage !== null}
-                onChange={setPassword}
-              />
-              {fieldError(passwordMessage)}
-            </div>
-
-            <ToggleRow
-              id='network-split'
-              label={t("networks.split")}
-              caption={t("networks.splitCaption")}
-              checked={split}
-              disabled={saving}
-              onChange={(checked) => {
-                setSplit(checked);
-                if (checked && splitSsid === "") setSplitSsid(`${ssid.trim()} 2.4`);
-              }}
-            />
-            {split && (
-              <div className='flex flex-col gap-1.5'>
-                <label htmlFor='network-split-name' className='text-[12px] text-muted-foreground'>
-                  {t("networks.splitName")}
-                </label>
-                <Input
-                  id='network-split-name'
-                  value={splitSsid}
-                  disabled={saving}
-                  spellCheck={false}
-                  autoComplete='off'
-                  aria-invalid={splitMessage ? true : undefined}
-                  onChange={(event) => setSplitSsid(event.target.value)}
-                  className='h-9 text-[13px]'
-                />
-                {fieldError(splitMessage)}
-              </div>
-            )}
-
-            <ToggleRow
-              id='network-hidden'
-              label={t("networks.hidden")}
-              caption={t("networks.hiddenCaption")}
-              checked={hidden}
-              disabled={saving}
-              onChange={setHidden}
-            />
-            {hidden && (
-              <Callout iconSeverity='warn' icon='warning'>
-                {t("networks.hiddenWarning")}
-              </Callout>
-            )}
-
-            <div className='flex flex-col gap-1.5'>
-              <span className='flex items-center gap-1.5 text-[12px] text-muted-foreground'>
-                {t("networks.mode")}
-                <button
-                  type='button'
-                  aria-label={t("networks.modeHelpTitle")}
-                  onClick={() => setModeHelpOpen(true)}
-                  className='cursor-pointer rounded-full border-0 bg-transparent p-0 text-muted-foreground transition-colors hover:text-foreground'
-                >
-                  <CircleHelpIcon className='size-3.5' />
-                </button>
+            <DialogDescription className='text-[13.5px] leading-relaxed'>
+              {t("networks.modeHelpIntro")}
+            </DialogDescription>
+          </DialogHeader>
+          {NETWORK_MODES.map((option) => (
+            <div key={option} className='flex flex-col gap-1'>
+              <span className='text-[13.5px] font-semibold text-foreground'>
+                {t(MODE_COPY[option].title)}
               </span>
-              <Select
-                value={mode}
-                disabled={saving}
-                onValueChange={(next) => setMode(next as NetworkMode)}
-              >
-                <SelectTrigger
-                  size='sm'
-                  aria-label={t("networks.mode")}
-                  className='h-9 w-full text-[13px]'
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className='w-(--radix-select-trigger-width)'>
-                  {NETWORK_MODES.map((option) => (
-                    <SelectItem
-                      key={option}
-                      value={option}
-                      disabled={option !== "default" && !canLeaveDefault}
-                      description={t(MODE_COPY[option].body)}
-                      className='items-start py-2.5 text-[13px] font-medium'
-                    >
-                      {t(MODE_COPY[option].title)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {!canLeaveDefault && (
-                <span className='text-[11.5px] leading-snug text-muted-foreground'>
-                  {t("networks.modeNeedsDefault")}
-                </span>
-              )}
+              <p className='text-[13px] leading-relaxed text-ink-secondary'>
+                {t(MODE_COPY[option].help)}
+              </p>
             </div>
+          ))}
+        </DialogContent>
+      </Dialog>
 
-            <Dialog open={modeHelpOpen} onOpenChange={setModeHelpOpen}>
-              <DialogContent
-                showCloseButton={false}
-                className='glass-panel thin-scroll max-h-[calc(100vh-4rem)] gap-3 overflow-y-auto sm:max-w-md'
-                overlayClassName='bg-black/30 backdrop-blur-[2px]'
-              >
-                <DialogHeader>
-                  <div className='flex items-center justify-between gap-3'>
-                    <DialogTitle className='text-[19px] leading-snug'>
-                      {t("networks.modeHelpTitle")}
-                    </DialogTitle>
-                    <CloseButton onClick={() => setModeHelpOpen(false)} />
-                  </div>
-                  <DialogDescription className='text-[13.5px] leading-relaxed'>
-                    {t("networks.modeHelpIntro")}
-                  </DialogDescription>
-                </DialogHeader>
-                {NETWORK_MODES.map((option) => (
-                  <div key={option} className='flex flex-col gap-1'>
-                    <span className='text-[13.5px] font-semibold text-foreground'>
-                      {t(MODE_COPY[option].title)}
-                    </span>
-                    <p className='text-[13px] leading-relaxed text-ink-secondary'>
-                      {t(MODE_COPY[option].help)}
-                    </p>
-                  </div>
-                ))}
-              </DialogContent>
-            </Dialog>
-
-            {!adding && (
-              <div className='flex flex-col gap-1.5'>
-                <span className='text-[12px] text-muted-foreground'>{t("networks.subnet")}</span>
-                <Select value={subnet} disabled={saving} onValueChange={setSubnet}>
-                  <SelectTrigger
-                    size='sm'
-                    aria-label={t("networks.subnet")}
-                    className='h-9 w-full font-mono text-[12.5px] tabular-nums'
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {subnets.map((preset) => (
-                      <SelectItem
-                        key={preset}
-                        value={preset}
-                        className='font-mono text-[12px] [&_[data-slot=select-item-indicator]]:hidden'
-                      >
-                        {preset}
-                        {preset === network.subnet && (
-                          <span className='ml-2 font-sans text-[11px] text-muted-foreground'>
-                            {t("networks.current")}
-                          </span>
-                        )}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <span className='text-[11.5px] leading-snug text-muted-foreground'>
-                  {t("networks.subnetCaption")}
-                </span>
-              </div>
-            )}
-
-            {needed.length > 0 && (
-              <div className='flex flex-col gap-3 rounded-lg border border-hairline p-3'>
-                <div>
-                  <span className='text-[12.5px] font-semibold text-foreground'>
-                    {t("networks.otherNetworks")}
-                  </span>
-                  <p className='mt-0.5 text-[11.5px] leading-snug text-muted-foreground'>
-                    {t("networks.otherNetworksCaption")}
-                  </p>
-                </div>
-                {needed.map((entry) => {
-                  const key = passwordKey(entry.domain, entry.ssid);
-                  const value = currentPasswords[key] ?? "";
-                  const message = shown(currentRefusal(entry), value, "remove");
-                  return (
-                    <div key={key} className='flex flex-col gap-1.5'>
-                      <PasswordField
-                        id={currentPasswordId(entry)}
-                        label={t("networks.currentPasswordFor", { ssid: entry.ssid })}
-                        value={value}
-                        disabled={saving}
-                        invalid={message !== null}
-                        onChange={(next) =>
-                          setCurrentPasswords((previous) => ({ ...previous, [key]: next }))
-                        }
-                      />
-                      {fieldError(message)}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {error && <Callout tone='error'>{error}</Callout>}
-
-            <DialogFooter className='mt-1 gap-2 sm:justify-between'>
-              {!adding && !network.main ? (
-                <Button
-                  variant='outline'
-                  className='cursor-pointer text-destructive hover:text-destructive'
-                  disabled={saving}
-                  onClick={() => attempt("remove")}
+      {!adding && (
+        <div className='flex flex-col gap-1.5'>
+          <span className='text-[12px] text-muted-foreground'>{t("networks.subnet")}</span>
+          <Select value={subnet} disabled={saving} onValueChange={setSubnet}>
+            <SelectTrigger
+              size='sm'
+              aria-label={t("networks.subnet")}
+              className='h-9 w-full font-mono text-[12.5px] tabular-nums'
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {subnets.map((preset) => (
+                <SelectItem
+                  key={preset}
+                  value={preset}
+                  className='font-mono text-[12px] [&_[data-slot=select-item-indicator]]:hidden'
                 >
-                  {t("networks.remove")}
-                </Button>
-              ) : (
-                <span />
-              )}
-              <Button
-                className='cursor-pointer sm:min-w-28'
-                disabled={saving}
-                onClick={() => attempt("save")}
-              >
-                {t("common.save")}
-              </Button>
-            </DialogFooter>
-          </>
+                  {preset}
+                  {preset === network.subnet && (
+                    <span className='ml-2 font-sans text-[11px] text-muted-foreground'>
+                      {t("networks.current")}
+                    </span>
+                  )}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <span className='text-[11.5px] leading-snug text-muted-foreground'>
+            {t("networks.subnetCaption")}
+          </span>
+        </div>
+      )}
+
+      {needed.length > 0 && (
+        <div className='flex flex-col gap-3 rounded-lg border border-hairline p-3'>
+          <div>
+            <span className='text-[12.5px] font-semibold text-foreground'>
+              {t("networks.otherNetworks")}
+            </span>
+            <p className='mt-0.5 text-[11.5px] leading-snug text-muted-foreground'>
+              {t("networks.otherNetworksCaption")}
+            </p>
+          </div>
+          {needed.map((entry) => {
+            const key = passwordKey(entry.domain, entry.ssid);
+            const value = currentPasswords[key] ?? "";
+            const message = shown(currentRefusal(entry), value, "remove");
+            return (
+              <div key={key} className='flex flex-col gap-1.5'>
+                <PasswordField
+                  id={currentPasswordId(entry)}
+                  label={t("networks.currentPasswordFor", { ssid: entry.ssid })}
+                  value={value}
+                  disabled={saving}
+                  invalid={message !== null}
+                  onChange={(next) =>
+                    setCurrentPasswords((previous) => ({ ...previous, [key]: next }))
+                  }
+                />
+                {fieldError(message)}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {error && <Callout tone='error'>{error}</Callout>}
+
+      <DialogFooter className='mt-1 gap-2 sm:justify-between'>
+        {!adding && !network.main ? (
+          <Button
+            variant='outline'
+            className='cursor-pointer text-destructive hover:text-destructive'
+            disabled={saving}
+            onClick={() => attempt("remove")}
+          >
+            {t("networks.remove")}
+          </Button>
         ) : (
-          <>
+          <span />
+        )}
+        <Button
+          className='cursor-pointer sm:min-w-28'
+          disabled={saving}
+          onClick={() => attempt("save")}
+        >
+          {t("common.save")}
+        </Button>
+      </DialogFooter>
+
+      {step !== "form" && (
+        <Dialog open onOpenChange={(open) => !open && !saving && setStep("form")}>
+          <DialogContent
+            showCloseButton={false}
+            className='glass-panel gap-4 sm:max-w-md'
+            overlayClassName='bg-black/30 backdrop-blur-[2px]'
+          >
             <DialogHeader>
               <DialogTitle className='text-[19px] leading-snug'>
                 {step === "confirmRemove"
@@ -580,9 +572,9 @@ export function NetworkEditorDialog({
                 )}
               </Button>
             </DialogFooter>
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
+          </DialogContent>
+        </Dialog>
+      )}
+    </SettingsPage>
   );
 }

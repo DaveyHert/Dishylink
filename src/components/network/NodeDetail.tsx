@@ -36,7 +36,7 @@ export function NodeDetail({
   self: SelfIdentity;
   /** Drill from a node straight into one of its clients, as the app does.
    *  Receives the client row's `clientEntryKey`. */
-  onSelect: (entryKey: string | null) => void;
+  onSelect: (entryKey: string) => void;
   onRename?: (deviceId: string, displayName: string) => Promise<void>;
 }) {
   const { t } = useTranslation();
