@@ -32,9 +32,6 @@ load. Two rules follow from that:
   status poll in the recorder. If you genuinely need a new one, raise an issue
   first so it can be discussed before anyone's link goes down.
 
-Custom DNS, bypass mode and content filtering are deliberately not exposed: a
-bad write there can take the WiFi down until a physical reset.
-
 ## Running it
 
 ```bash

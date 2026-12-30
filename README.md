@@ -116,6 +116,8 @@ below as requiring an optional Starlink account connection:
   connected account.
 - **Router address**: point Dishylink at a router that isn't on the default
   address.
+- **Content filtering**: the Starlink app's filter for malware, or malware and
+  adult content, for the whole network. Needs a connected account.
 - **Custom DNS**: point the router at your own resolvers.
 - **Bypass mode**: put the router into bridge mode for your own networking gear.
 - **Connected devices**: pause or unpause another device while it is connected.
@@ -130,9 +132,6 @@ below as requiring an optional Starlink account connection:
   app settings is the only identity it has, and it refuses to pause anything
   until you have picked one.
 - **Copy debug data**: diagnostics + status + config as JSON, for bug reports.
-
-Content filtering is deliberately _not_ exposed: a bad write there can take the
-WiFi down until a physical reset.
 
 ### Network rules
 

@@ -49,7 +49,7 @@ export function NetworksSection({
 
   return (
     <>
-      <div className='flex flex-col'>
+      <div data-networks-list className='flex flex-col'>
         {summaries.map((network) => (
           <button
             key={network.domain}

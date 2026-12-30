@@ -10,6 +10,7 @@ import type { RouterUnreachable } from "../../lib/routerDiagnosis";
 import { Badge } from "@/components/ui/badge";
 import { CollapsibleSection, DangerAction, SectionLabel, SettingRow } from "./settingsChrome";
 import { RouterAddressRow } from "./RouterAddressRow";
+import { ContentFilterSection } from "./ContentFilterSection";
 import { CustomDnsSection } from "./CustomDnsSection";
 import { NetworksSection } from "./NetworksSection";
 import { ApplyingNetworkSettings } from "./ApplyingNetworkSettings";
@@ -89,6 +90,10 @@ export function RouterSettingsTab({
   // the router to answer here in the first place.
   const configKnown = wifiConfig !== null && (answering || viaAccount);
   const showDns = configKnown && !wifiConfig?.customDnsDisabled;
+  const saveNameservers = async (nameservers: string[]) => {
+    await applyRouterConfigUpdate({ kind: "customDns", nameservers });
+    onConfigChanged();
+  };
 
   // Held here rather than beside the network list: the reload takes this
   // machine's WiFi down with it, and the list unmounts while the router is silent.
@@ -180,6 +185,13 @@ export function RouterSettingsTab({
               setNetworksCheck({ phase: "applying", change });
             }}
           />
+          {showDns && (
+            <ContentFilterSection
+              config={wifiConfig}
+              disabled={!accountConnected}
+              onSave={saveNameservers}
+            />
+          )}
 
           {meshNodes.length > 0 && (
             <>
@@ -273,10 +285,7 @@ export function RouterSettingsTab({
             <CustomDnsSection
               nameservers={wifiConfig?.nameservers ?? []}
               disabled={!accountConnected}
-              onSave={async (nameservers) => {
-                await applyRouterConfigUpdate({ kind: "customDns", nameservers });
-                onConfigChanged();
-              }}
+              onSave={saveNameservers}
             />
           </>
         )}

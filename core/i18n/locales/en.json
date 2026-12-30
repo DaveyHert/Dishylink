@@ -495,6 +495,16 @@
     "message": "The dashboard hit a display error and couldn’t recover on its own.",
     "reload": "Reload"
   },
+  "contentFilter": {
+    "title": "Content filtering",
+    "description": "Add a layer of protection to your network by blocking websites that are known to be malicious or contain adult content. Devices that use a VPN or their own DNS settings aren't filtered.",
+    "off": "No filtering",
+    "malware": "Malware",
+    "malwareBody": "Filter known malicious content.",
+    "malwareAndAdult": "Malware and adult content",
+    "malwareAndAdultBody": "Filter known adult or malicious content.",
+    "replaces": "This replaces your custom DNS servers."
+  },
   "dns": {
     "title": "Custom DNS",
     "tip": "Custom DNS lets you specify IPv4 or IPv6 addresses of one or more alternate DNS servers to be used for lookups instead of the Starlink defaults. A server that doesn't answer stops lookups for every device on the network.",
