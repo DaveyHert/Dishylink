@@ -4,7 +4,7 @@
 // trip fires once per cycle and not once per poll, and that a cycle rolls — and
 // releases the pause it applied — for a device that is not there to be polled.
 
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   countdownLeftMs,
   listChanged,
@@ -97,6 +97,60 @@ describe("periodBounds", () => {
 
   it("never rolls a one-off allowance", () => {
     expect(periodBounds({ kind: "once" }, T0).endMs).toBe(Number.POSITIVE_INFINITY);
+  });
+});
+
+// New York in 2026: clocks go back on November 1 and forward on March 8.
+describe("a cycle the clocks change in", () => {
+  const zone = process.env.TZ;
+  beforeEach(() => {
+    process.env.TZ = "America/New_York";
+  });
+  afterEach(() => {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  });
+
+  const midnight = (month: number, day: number) => new Date(2026, month, day).getTime();
+  const HOUR = 3_600_000;
+
+  it("ends a daily cycle at the next local midnight", () => {
+    const longDay = periodBounds({ kind: "daily" }, new Date(2026, 10, 1, 23, 30).getTime());
+    expect(longDay).toEqual({ startMs: midnight(10, 1), endMs: midnight(10, 2) });
+    expect(longDay.endMs - longDay.startMs).toBe(25 * HOUR);
+
+    const shortDay = periodBounds({ kind: "daily" }, new Date(2026, 2, 8, 12).getTime());
+    expect(shortDay).toEqual({ startMs: midnight(2, 8), endMs: midnight(2, 9) });
+    expect(shortDay.endMs - shortDay.startMs).toBe(23 * HOUR);
+  });
+
+  it("starts and ends a weekly cycle at local midnight", () => {
+    const cycle: MeterCycle = { kind: "weekly", weekday: 3 };
+    expect(periodBounds(cycle, new Date(2026, 10, 3, 12).getTime())).toEqual({
+      startMs: midnight(9, 28),
+      endMs: midnight(10, 4),
+    });
+    expect(periodBounds(cycle, new Date(2026, 2, 10, 12).getTime())).toEqual({
+      startMs: midnight(2, 4),
+      endMs: midnight(2, 11),
+    });
+  });
+
+  it("keeps counting through the extra hour", () => {
+    const lateMs = new Date(2026, 10, 1, 23, 10).getTime();
+    let rules = [
+      createRule({
+        clientKey: KEY,
+        allocationBytes: 20 * GB,
+        cycle: { kind: "daily" },
+        lifetimeRx: 0,
+        lifetimeTx: 0,
+        nowMs: midnight(10, 1) + HOUR,
+      }),
+    ];
+    for (let poll = 1; poll <= 3; poll++)
+      rules = evaluateMeters(rules, read(poll * GB), lateMs + poll * 60_000).rules;
+    expect(usageBytes(rules[0])).toBe(3 * GB);
   });
 });
 
@@ -569,6 +623,24 @@ describe("a rule keeping a timetable", () => {
     const restarted = restartCycle(shut, T0);
     expect(restarted.windowBlocked).toBe(true);
     expect(ruleHoldsDevice(restarted)).toBe(true);
+  });
+
+  it("lets go of a spent allowance when a timetable replaces it", () => {
+    const limited = rule({}, { kind: "monthly", day: 1 });
+    const spent = evaluateMeters([limited], read(21 * GB), T0).rules[0];
+    expect(ruleHoldsDevice(spent)).toBe(true);
+
+    const edited = upsertRule(spent, {
+      clientKey: KEY,
+      allocationBytes: 0,
+      cycle: { kind: "monthly", day: 1 },
+      lifetimeRx: 21 * GB,
+      lifetimeTx: 0,
+      nowMs: OPENS,
+      schedule: timetable,
+    });
+    expect(edited.windowBlocked).toBe(false);
+    expect(ruleHoldsDevice(edited)).toBe(false);
   });
 });
 
