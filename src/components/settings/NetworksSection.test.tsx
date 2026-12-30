@@ -7,6 +7,7 @@ import { page } from "vitest/browser";
 import type { WifiLanNetworkJson } from "@core/dishClient";
 import { LocalizedError } from "@core/i18n/errors";
 import { NetworksSection } from "./NetworksSection";
+import { SettingsDialog } from "./SettingsDialog";
 
 afterEach(cleanup);
 
@@ -37,7 +38,11 @@ const ADDED: WifiLanNetworkJson = {
 
 function mount(networks: WifiLanNetworkJson[] = [MAIN, ADDED], disabled = false) {
   const onApply = vi.fn().mockResolvedValue(undefined);
-  render(<NetworksSection networks={networks} disabled={disabled} onApply={onApply} />);
+  render(
+    <SettingsDialog onClose={() => {}}>
+      <NetworksSection networks={networks} disabled={disabled} onApply={onApply} />
+    </SettingsDialog>,
+  );
   return { onApply };
 }
 

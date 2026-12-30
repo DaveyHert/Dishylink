@@ -111,7 +111,7 @@ export function DeviceRow({
   client: WifiClientJson;
   self: SelfIdentity;
   /** Receives the row's `clientEntryKey`, which NetworkPanel resolves back. */
-  onSelect: (entryKey: string | null) => void;
+  onSelect: (entryKey: string) => void;
 }) {
   const { t } = useTranslation();
   const isSelf = matchesSelf(client, self);

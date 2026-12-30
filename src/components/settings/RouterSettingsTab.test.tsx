@@ -11,6 +11,7 @@ import { page } from "vitest/browser";
 import type { WifiNetworkConfigJson } from "@core/dishClient";
 import type { RouterUnreachable } from "../../lib/routerDiagnosis";
 import { RouterSettingsTab } from "./RouterSettingsTab";
+import { SettingsDialog } from "./SettingsDialog";
 
 const applyRouterConfigUpdate = vi.fn().mockResolvedValue(undefined);
 const loadDish = vi.fn();
@@ -154,11 +155,13 @@ describe("RouterSettingsTab networks change", () => {
       unreachable: null,
       onConfigChanged,
     };
-    const { rerender } = await render(
-      <RouterSettingsTab {...props} wifiConfig={configNamed("StarL X")} />,
+    const inSettings = (wifiConfig: WifiNetworkConfigJson | null) => (
+      <SettingsDialog onClose={() => {}}>
+        <RouterSettingsTab {...props} wifiConfig={wifiConfig} />
+      </SettingsDialog>
     );
-    return (wifiConfig: WifiNetworkConfigJson | null) =>
-      rerender(<RouterSettingsTab {...props} wifiConfig={wifiConfig} />);
+    const { rerender } = await render(inSettings(configNamed("StarL X")));
+    return (wifiConfig: WifiNetworkConfigJson | null) => rerender(inSettings(wifiConfig));
   }
 
   async function renameTo(name: string) {
