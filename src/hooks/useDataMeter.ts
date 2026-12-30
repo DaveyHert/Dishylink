@@ -4,7 +4,7 @@
 // edits it, not on the router's cadence, and the card that shows it is open far
 // less often than the network panel behind it.
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { announcementSubject, type MeterCycle, type MeterRule } from "@core/dataMeter";
 import type { PauseState } from "@core/devicePause";
 import { formatScheduleParam, type Schedule } from "@core/schedule";
@@ -61,9 +61,9 @@ export interface DataMeter {
   pauseEnforceable: boolean;
   loading: boolean;
   error: string | null;
-  save: (terms: DeviceRuleTerms) => Promise<void>;
-  restart: () => Promise<void>;
-  remove: () => Promise<void>;
+  save: (terms: DeviceRuleTerms) => Promise<boolean | void>;
+  restart: () => Promise<boolean | void>;
+  remove: () => Promise<boolean | void>;
   /** Read this rule again now, for a write made outside this hook. */
   reload: () => Promise<void>;
 }
@@ -110,13 +110,30 @@ function deviceRulePath(clientKey: string, terms: DeviceRuleTerms): string {
 }
 
 export function useDataMeter(clientKey: string | null): DataMeter {
-  const [rules, setRules] = useState<MeterRuleView[]>([]);
-  const [pauseEnforceable, setPauseEnforceable] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [state, setState] = useState<{
+    key: string | null;
+    rules: MeterRuleView[];
+    pauseEnforceable: boolean;
+    loading: boolean;
+    error: string | null;
+  }>({
+    key: clientKey,
+    rules: [],
+    pauseEnforceable: false,
+    loading: clientKey !== null,
+    error: null,
+  });
+  const activeKeyRef = useRef<string | null>(clientKey);
+  const loadGenRef = useRef(0);
+
+  useEffect(() => {
+    activeKeyRef.current = clientKey;
+    loadGenRef.current += 1;
+  }, [clientKey]);
 
   const load = useCallback(async () => {
     if (!clientKey) return;
+    const gen = ++loadGenRef.current;
     try {
       const response = await apiRequest(
         `/api/clients/meters?client=${encodeURIComponent(clientKey)}`,
@@ -126,13 +143,23 @@ export function useDataMeter(clientKey: string | null): DataMeter {
         rules?: MeterRuleView[];
         pauseEnforceable?: boolean;
       };
-      setRules(body.rules ?? []);
-      setPauseEnforceable(body.pauseEnforceable === true);
-      setError(null);
+      if (activeKeyRef.current !== clientKey || loadGenRef.current !== gen) return;
+      setState({
+        key: clientKey,
+        rules: body.rules ?? [],
+        pauseEnforceable: body.pauseEnforceable === true,
+        loading: false,
+        error: null,
+      });
     } catch {
-      setError(i18n.t("errors.recorderNotAnsweringLimits"));
-    } finally {
-      setLoading(false);
+      if (activeKeyRef.current !== clientKey || loadGenRef.current !== gen) return;
+      setState((current) => ({
+        key: clientKey,
+        rules: current.key === clientKey ? current.rules : [],
+        pauseEnforceable: current.key === clientKey ? current.pauseEnforceable : false,
+        loading: false,
+        error: i18n.t("errors.recorderNotAnsweringLimits"),
+      }));
     }
   }, [clientKey]);
 
@@ -150,27 +177,40 @@ export function useDataMeter(clientKey: string | null): DataMeter {
   }, [load]);
 
   const write = useCallback(
-    async (path: string, method = "POST") => {
+    async (path: string, method = "POST"): Promise<boolean> => {
+      let ok = false;
       try {
         const response = await apiRequest(path, { method });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        setError(null);
+        ok = true;
       } catch {
-        setError(i18n.t("rules.recorderRefused"));
-      } finally {
-        await load();
+        // Reported below after load(), so a succeeding read does not wipe it.
       }
+      await load();
+      if (activeKeyRef.current === clientKey) {
+        setState((current) => ({
+          ...current,
+          key: clientKey,
+          error: ok ? null : i18n.t("rules.recorderRefused"),
+        }));
+      }
+      return ok;
     },
-    [load],
+    [clientKey, load],
   );
 
   const save: DataMeter["save"] = useCallback(
     async (terms) => {
-      if (!clientKey) return;
-      await write(deviceRulePath(clientKey, terms));
+      if (!clientKey) return false;
+      return write(deviceRulePath(clientKey, terms));
     },
     [clientKey, write],
   );
+
+  const rules = state.key === clientKey ? state.rules : [];
+  const pauseEnforceable = state.key === clientKey ? state.pauseEnforceable : false;
+  const loading = state.key === clientKey ? state.loading : clientKey !== null;
+  const error = state.key === clientKey ? state.error : null;
 
   // The rule the card is showing, not every rule the device answers to: the
   // figures beside this button belong to one of them, and the others are other
@@ -178,18 +218,18 @@ export function useDataMeter(clientKey: string | null): DataMeter {
   const leading = leadingRule(rules);
   const leadingGroupId = leading?.groupId;
   const restart = useCallback(async () => {
-    if (!clientKey) return;
+    if (!clientKey) return false;
     const query = new URLSearchParams(
       leadingGroupId === undefined
         ? { client: clientKey }
         : { group: leadingGroupId, client: clientKey },
     );
-    await write(`/api/clients/meters/reset?${query.toString()}`);
+    return write(`/api/clients/meters/reset?${query.toString()}`);
   }, [clientKey, leadingGroupId, write]);
 
   const remove = useCallback(async () => {
-    if (!clientKey) return;
-    await write(`/api/clients/meters?client=${encodeURIComponent(clientKey)}`, "DELETE");
+    if (!clientKey) return false;
+    return write(`/api/clients/meters?client=${encodeURIComponent(clientKey)}`, "DELETE");
   }, [clientKey, write]);
 
   return {
@@ -239,9 +279,11 @@ export async function saveDeviceRule(clientKey: string, terms: DeviceRuleTerms):
  *  alone — each of those is a rule in its own right, deleted through its group.
  *  Unmetering the device altogether is `DataMeter.remove`, which does both. */
 export async function removeDeviceRule(clientKey: string): Promise<void> {
-  await apiRequest(`/api/clients/meters?client=${encodeURIComponent(clientKey)}&scope=own`, {
-    method: "DELETE",
-  }).catch(() => {});
+  const response = await apiRequest(
+    `/api/clients/meters?client=${encodeURIComponent(clientKey)}&scope=own`,
+    { method: "DELETE" },
+  );
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
 }
 
 let meterIndicators = new Map<string, MeterIndicator>();
@@ -307,12 +349,11 @@ async function loadMeteredKeys(): Promise<void> {
     const trippedMoved =
       trippedSignature(nextTripped, nextEnforceable) !==
       trippedSignature(trippedMeters, metersEnforceable);
-    if (!indicatorsMoved && !trippedMoved) return;
+    const enforceableMoved = nextEnforceable !== metersEnforceable;
+    if (!indicatorsMoved && !trippedMoved && !enforceableMoved) return;
     if (indicatorsMoved) meterIndicators = nextIndicators;
-    if (trippedMoved) {
-      trippedMeters = nextTripped;
-      metersEnforceable = nextEnforceable;
-    }
+    if (trippedMoved) trippedMeters = nextTripped;
+    if (enforceableMoved) metersEnforceable = nextEnforceable;
     for (const listener of meteredListeners) listener();
   } catch {
     // The panel behind these marks reports a silent recorder on its own.

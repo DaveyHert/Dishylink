@@ -103,6 +103,15 @@ export function SlideToConfirm({
     else moveTo(0);
   };
 
+  // A cancelled pointer (focus loss, OS gesture, touch interruption) is never
+  // a deliberate release — always snap back without firing.
+  const cancelDrag = () => {
+    if (dragOrigin.current === null) return;
+    dragOrigin.current = null;
+    setDragging(false);
+    moveTo(0);
+  };
+
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (locked) return;
     const forward = direction === "right" ? "ArrowRight" : "ArrowLeft";
@@ -182,7 +191,7 @@ export function SlideToConfirm({
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={endDrag}
-        onPointerCancel={endDrag}
+        onPointerCancel={cancelDrag}
         onKeyDown={handleKeyDown}
         className={cn(
           "absolute inset-y-[3px] flex items-center justify-center rounded-full",

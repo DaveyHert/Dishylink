@@ -10,7 +10,7 @@
 import { chmodSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { createCloudHandler } from "../cloud/starlinkCloudHandler.ts";
-import { resilientFetch } from "../cloud/resilientFetch.ts";
+import { forgetAllHosts, resilientFetch } from "../cloud/resilientFetch.ts";
 import { DishClient, ROUTER_LAN_HANDLE_URL } from "../core/dishClient.ts";
 import { buildRouterConfigRequest, readRouterConfigContext } from "../core/routerConfigUpdate.ts";
 
@@ -44,6 +44,7 @@ const loadRouter = () =>
 
 const handler = createCloudHandler({
   fetch: resilientFetch,
+  forgetHosts: forgetAllHosts,
   readCookie,
   writeCookie: (cookie: string) => {
     writeFileSync(COOKIE_FILE, cookie, { encoding: "utf8", mode: 0o600 });

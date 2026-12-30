@@ -43,4 +43,46 @@ describe("a reply that is not a message", () => {
     expect(error.httpStatus).toBeUndefined();
     expect(routerFailureKind(error)).toBe("answered");
   });
+
+  it("rejects a truncated frame instead of returning partial payload bytes", async () => {
+    const truncated = new Uint8Array([0, 0, 0, 0, 10, 1, 2, 3]);
+    const error = await failure(truncated, { headers: { "grpc-status": "0" } });
+    expect(error).toBeInstanceOf(GrpcWebError);
+    expect(error.grpcStatus).toBe(2);
+    expect(error.message).toContain("truncated");
+  });
+
+  it("rejects trailing bytes shorter than a 5-byte frame header", async () => {
+    const data = frame(0x00, new Uint8Array([1, 2]));
+    const withTrailing = new Uint8Array(data.length + 2);
+    withTrailing.set(data);
+    withTrailing.set([0xde, 0xad], data.length);
+    const error = await failure(withTrailing, { headers: { "grpc-status": "0" } });
+    expect(error).toBeInstanceOf(GrpcWebError);
+    expect(error.grpcStatus).toBe(2);
+    expect(error.message).toContain("truncated");
+  });
+
+  it("rejects compressed gRPC-Web frames rather than passing compressed bytes to protobuf", async () => {
+    const compressed = frame(0x01, new Uint8Array([1, 2, 3]));
+    const error = await failure(compressed, { headers: { "grpc-status": "0" } });
+    expect(error).toBeInstanceOf(GrpcWebError);
+    expect(error.grpcStatus).toBe(12);
+    expect(error.message).toContain("compressed");
+  });
+
+  it("rejects a data frame with no grpc-status in headers or trailers", async () => {
+    const dataOnly = frame(0x00, new Uint8Array([1, 2, 3]));
+    const error = await failure(dataOnly);
+    expect(error).toBeInstanceOf(GrpcWebError);
+    expect(error.httpStatus).toBe(200);
+  });
+
+  it("falls back to raw text when grpc-message has malformed percent-encoding", async () => {
+    const error = await failure("", {
+      headers: { "grpc-status": "13", "grpc-message": "bad%ZZescape" },
+    });
+    expect(error.grpcStatus).toBe(13);
+    expect(error.message).toContain("bad%ZZescape");
+  });
 });

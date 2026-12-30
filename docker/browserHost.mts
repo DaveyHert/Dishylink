@@ -29,7 +29,7 @@ import {
 } from "../core/hostNetworkIdentity.ts";
 import type { RouterClientUpdate } from "../core/routerClientUpdate.ts";
 import { CollectorBusyError } from "../collector/collectorLock.mts";
-import { isLocalOrigin } from "../collector/localOrigin.mts";
+import { isLocalHostHeader, isLocalOrigin } from "../collector/localOrigin.mts";
 import {
   createFileCloudHandler,
   dispatchCloudRequest,
@@ -48,12 +48,17 @@ const DISH_URL_OVERRIDE = process.env.DISH_URL ?? null;
 const ROUTER_URL_OVERRIDE = process.env.ROUTER_URL ?? null;
 const CELESTRAK_ORIGIN = "https://celestrak.org";
 const SPEEDTEST_ORIGIN = "https://speed.cloudflare.com";
+const ALLOWED_GRPC_PATH = "/SpaceX.API.Device.Device/Handle";
+const ALLOWED_CELESTRAK_PATH = "/NORAD/elements/supplemental/sup-gp.php?FILE=starlink&FORMAT=tle";
+const MAX_BODY_BYTES = 1024 * 1024;
+const MAX_SPEEDTEST_BODY_BYTES = 32 * 1024 * 1024;
 
 const SKIP_RESPONSE_HEADERS = new Set([
   "content-length",
   "content-encoding",
   "transfer-encoding",
   "connection",
+  "set-cookie",
 ]);
 
 const MIME: Record<string, string> = {
@@ -77,11 +82,24 @@ function originOf(handleUrl: string): string {
   return `${url.protocol}//${url.host}`;
 }
 
-function readBody(request: IncomingMessage): Promise<Buffer> {
+function readBody(request: IncomingMessage, maxBytes = MAX_BODY_BYTES): Promise<Buffer> {
   return new Promise((resolveBody, reject) => {
     const chunks: Buffer[] = [];
-    request.on("data", (chunk: Buffer) => chunks.push(chunk));
-    request.on("end", () => resolveBody(Buffer.concat(chunks)));
+    let total = 0;
+    let rejected = false;
+    request.on("data", (chunk: Buffer) => {
+      if (rejected) return;
+      total += chunk.length;
+      if (total > maxBytes) {
+        rejected = true;
+        reject(new Error("request body too large"));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    request.on("end", () => {
+      if (!rejected) resolveBody(Buffer.concat(chunks));
+    });
     request.on("error", reject);
   });
 }
@@ -110,6 +128,7 @@ async function proxyTo(
   body: Buffer | undefined,
   timeoutMs: number,
   onLanBytes?: (bytes: { receivedBytes: number; sentBytes: number }) => void,
+  forceContentType?: string,
 ): Promise<void> {
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   const requestHeaders = forwardableHeaders(request);
@@ -117,11 +136,13 @@ async function proxyTo(
     method: request.method,
     headers: requestHeaders,
     body: hasBody ? (body as BodyInit) : undefined,
+    redirect: "manual",
     signal: AbortSignal.timeout(timeoutMs),
   });
   upstream.headers.forEach((value, name) => {
-    if (!SKIP_RESPONSE_HEADERS.has(name)) response.setHeader(name, value);
+    if (!SKIP_RESPONSE_HEADERS.has(name.toLowerCase())) response.setHeader(name, value);
   });
+  if (forceContentType) response.setHeader("content-type", forceContentType);
   response.statusCode = upstream.status;
   const responseBody = Buffer.from(await upstream.arrayBuffer());
   onLanBytes?.({
@@ -152,8 +173,13 @@ function sendText(response: ServerResponse, status: number, message: string): vo
   response.end(message);
 }
 
-function safeFile(urlPath: string): string | null {
-  const decoded = decodeURIComponent(urlPath.split("?")[0] ?? "/");
+function safeFile(urlPath: string): string | null | "malformed" {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(urlPath.split("?")[0] ?? "/");
+  } catch {
+    return "malformed";
+  }
   const relative = decoded === "/" ? "index.html" : decoded.replace(/^\/+/, "");
   const resolved = resolve(DIST, relative);
   const root = DIST.endsWith(sep) ? DIST : DIST + sep;
@@ -172,6 +198,10 @@ function serveFile(filePath: string, response: ServerResponse): void {
 
 function serveStatic(urlPath: string, response: ServerResponse): void {
   const filePath = safeFile(urlPath);
+  if (filePath === "malformed") {
+    sendText(response, 400, "bad request");
+    return;
+  }
   if (filePath && existsSync(filePath) && statSync(filePath).isFile()) {
     serveFile(filePath, response);
     return;
@@ -261,11 +291,12 @@ const cloudHandler = createFileCloudHandler({
 });
 
 // Pausing the device this dashboard runs on cuts off the connection needed to
-// undo it. Enforced here as well as in the control that renders it.
+// undo it. Enforced here as well as in the control that renders it. Unpausing
+// carries no lockout risk and must always succeed even if self-device is unset.
 const guardedCloudHandler = {
   ...cloudHandler,
   updateClient: async (update: RouterClientUpdate) => {
-    if (update?.kind !== "pause") return cloudHandler.updateClient(update);
+    if (update?.kind !== "pause" || !update.paused) return cloudHandler.updateClient(update);
     const selfClientId = readSelfDevice();
     if (selfClientId === null)
       return {
@@ -318,10 +349,11 @@ try {
   console.error(`[browser-host] recorder not started: ${(error as Error).message}`);
 }
 
-// Published on every interface, so Origin is the only check left on a write that
-// reaches as far as deleting the usage history or repointing the router. Stricter
-// than the recorder's own rule on purpose: an absent Origin passes there, as a
-// non-browser client, and here it is a caller declining to be identified.
+// Published on every interface inside the container, so Origin is the only check
+// left on a write that reaches as far as deleting usage history, mutating the
+// dish/router, or repointing the proxy. Stricter than the standalone recorder's
+// rule: an absent Origin is refused here so non-browser callers on a LAN cannot
+// write anonymously.
 function writeRefused(request: IncomingMessage, response: ServerResponse): boolean {
   const method = request.method ?? "GET";
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return false;
@@ -329,6 +361,15 @@ function writeRefused(request: IncomingMessage, response: ServerResponse): boole
   if (origin && isLocalOrigin(origin)) return false;
   sendJson(response, 403, { error: "local_origin_required" });
   return true;
+}
+
+function parseJsonBody<T>(raw: Buffer, response: ServerResponse): T | null {
+  try {
+    return JSON.parse(raw.toString("utf8") || "{}") as T;
+  } catch {
+    sendJson(response, 400, { error: "invalid_json" });
+    return null;
+  }
 }
 
 function serveRecorder(request: IncomingMessage, response: ServerResponse): void {
@@ -345,20 +386,27 @@ export async function handleBrowserRequest(
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {
+  if (!isLocalHostHeader(request.headers.host)) {
+    sendJson(response, 403, { error: "local_host_required" });
+    return;
+  }
   const url = request.url ?? "/";
   const route = classifyBrowserPath(url);
   try {
     switch (route.kind) {
       case "cloud":
-        await dispatchCloudRequest(request, response, guardedCloudHandler);
+        if (writeRefused(request, response)) return;
+        await dispatchCloudRequest(request, response, guardedCloudHandler, isLocalOrigin);
         return;
       case "self-device": {
         if (writeRefused(request, response)) return;
         if (request.method === "POST") {
-          const { clientId } = JSON.parse((await readBody(request)).toString() || "{}") as {
-            clientId?: number | null;
-          };
-          writeSelfDevice(clientId ?? null);
+          const body = parseJsonBody<{ clientId?: number | null }>(
+            await readBody(request),
+            response,
+          );
+          if (!body) return;
+          writeSelfDevice(body.clientId ?? null);
           sendJson(response, 200, { clientId: readSelfDevice() });
           return;
         }
@@ -378,9 +426,9 @@ export async function handleBrowserRequest(
           response.end();
           return;
         }
-        const { address } = JSON.parse((await readBody(request)).toString() || "{}") as {
-          address?: string | null;
-        };
+        const body = parseJsonBody<{ address?: string | null }>(await readBody(request), response);
+        if (!body) return;
+        const { address } = body;
         if (address === null || address === undefined || address === "") {
           try {
             rmSync(ROUTER_ADDRESS_FILE);
@@ -410,9 +458,9 @@ export async function handleBrowserRequest(
           response.end();
           return;
         }
-        const { address } = JSON.parse((await readBody(request)).toString() || "{}") as {
-          address?: string | null;
-        };
+        const body = parseJsonBody<{ address?: string | null }>(await readBody(request), response);
+        if (!body) return;
+        const { address } = body;
         if (address === null || address === undefined || address === "") {
           try {
             rmSync(DISH_ADDRESS_FILE);
@@ -440,22 +488,43 @@ export async function handleBrowserRequest(
       case "api":
         serveRecorder(request, response);
         return;
-      case "dish":
+      case "dish": {
+        if (writeRefused(request, response)) return;
+        const path = route.path.split("?")[0];
+        if (request.method !== "POST" || path !== ALLOWED_GRPC_PATH) {
+          sendText(response, 404, "not found");
+          return;
+        }
         await proxyTo(
-          dishOrigin() + route.path,
+          dishOrigin() + path,
           request,
           response,
           await readBody(request),
           10_000,
           chargeLanBytes,
+          "application/grpc-web+proto",
         );
         return;
+      }
       case "router": {
-        const path = route.path;
+        if (writeRefused(request, response)) return;
+        const path = route.path.split("?")[0];
+        if (request.method !== "POST" || path !== ALLOWED_GRPC_PATH) {
+          sendText(response, 404, "not found");
+          return;
+        }
         const body = await readBody(request);
         if (ROUTER_URL_OVERRIDE) {
           const origin = originOf(ROUTER_URL_OVERRIDE);
-          await proxyTo(origin + path, request, response, body, 10_000, chargeLanBytes);
+          await proxyTo(
+            origin + path,
+            request,
+            response,
+            body,
+            10_000,
+            chargeLanBytes,
+            "application/grpc-web+proto",
+          );
           return;
         }
         const upstream = await routerOrigins.run(
@@ -463,17 +532,16 @@ export async function handleBrowserRequest(
             fetch(origin + path, {
               method: request.method,
               headers: forwardableHeaders(request),
-              body:
-                request.method === "GET" || request.method === "HEAD"
-                  ? undefined
-                  : (body as BodyInit),
+              body: body as BodyInit,
+              redirect: "manual",
               signal: AbortSignal.timeout(timeoutMs),
             }),
           10_000,
         );
         upstream.headers.forEach((value, name) => {
-          if (!SKIP_RESPONSE_HEADERS.has(name)) response.setHeader(name, value);
+          if (!SKIP_RESPONSE_HEADERS.has(name.toLowerCase())) response.setHeader(name, value);
         });
+        response.setHeader("content-type", "application/grpc-web+proto");
         response.statusCode = upstream.status;
         const responseBody = Buffer.from(await upstream.arrayBuffer());
         chargeLanBytes({
@@ -484,23 +552,41 @@ export async function handleBrowserRequest(
         return;
       }
       case "celestrak":
+        if (request.method !== "GET" || route.path !== ALLOWED_CELESTRAK_PATH) {
+          sendText(response, 404, "not found");
+          return;
+        }
         await proxyTo(
           CELESTRAK_ORIGIN + route.path,
           request,
           response,
-          await readBody(request),
+          undefined,
           30_000,
+          undefined,
+          "text/plain; charset=utf-8",
         );
         return;
-      case "speedtest":
+      case "speedtest": {
+        if (writeRefused(request, response)) return;
+        const basePath = route.path.split("?")[0];
+        const allowed =
+          (request.method === "GET" && basePath === "/__down") ||
+          (request.method === "POST" && basePath === "/__up");
+        if (!allowed) {
+          sendText(response, 404, "not found");
+          return;
+        }
         await proxyTo(
           SPEEDTEST_ORIGIN + route.path,
           request,
           response,
-          await readBody(request),
+          request.method === "POST" ? await readBody(request, MAX_SPEEDTEST_BODY_BYTES) : undefined,
           60_000,
+          undefined,
+          "application/octet-stream",
         );
         return;
+      }
       case "static":
         serveStatic(url, response);
         return;

@@ -1,7 +1,7 @@
 // Router information, WiFi networks and maintenance: the Router half of the
 // settings panel.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Callout } from "@/components/ui/callout";
 import { Loading } from "@/components/ui/loading";
@@ -71,6 +71,7 @@ export function RouterSettingsTab({
   const { t } = useTranslation();
   const meshNodes = Object.values(wifiConfig?.meshConfigs ?? {});
   const [addresses, setAddresses] = useRouterAddressState();
+  const factoryResetViaAccountRef = useRef(false);
   // The DNS and network writes have no local path, so the controls are disabled up
   // front rather than failing at the moment Save is pressed.
   const account = useCloudAccount(true);
@@ -255,10 +256,16 @@ export function RouterSettingsTab({
         confirmLabel={t("settings.factoryResetRouter")}
         warning={t("settings.factoryResetRouterWarning")}
         disabled={!answering && !accountConnected}
+        onArm={() => {
+          // Freeze the target transport when the user arms the reset so a LAN
+          // blip mid-confirmation cannot silently redirect a local reset to the
+          // account's cloud router (which may belong to another kit).
+          factoryResetViaAccountRef.current = !answering;
+        }}
         onRun={async () => {
           // A bypassed router is off the LAN, which is exactly when a reset is
           // wanted: the account reaches it there and nothing local does.
-          if (!answering) {
+          if (factoryResetViaAccountRef.current) {
             await applyRouterConfigUpdate({ kind: "factoryReset" });
             return t("settings.factoryResetRouterSentViaAccount");
           }

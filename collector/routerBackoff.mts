@@ -37,11 +37,12 @@ export class RouterBackoff {
    */
   mayAsk(nowMs: number, presence: RouterPresence | null): boolean {
     if (this.silentSinceMs === null) return true;
+    if (nowMs < this.silentSinceMs) this.silentSinceMs = nowMs;
     const silentForMs = nowMs - this.silentSinceMs;
     if (silentForMs >= BRIEF_SILENCE_MS) {
       const expected = routerSilenceExpected(presence) && silentForMs >= EXPECTED_AFTER_MS;
       const waitMs = expected ? EXPECTED_RETRY_MS : SILENT_RETRY_MS;
-      if (nowMs - this.lastAskedMs < waitMs) return false;
+      if (nowMs >= this.lastAskedMs && nowMs - this.lastAskedMs < waitMs) return false;
     }
     this.lastAskedMs = nowMs;
     return true;

@@ -11,9 +11,8 @@
 // read together on every poll and a device held by a rule that did not survive
 // the same write is exactly the state neither of them should ever be in.
 
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { dirname } from "node:path";
-import { writeJsonAtomically } from "./jsonLinesFile.mts";
+import { existsSync, readFileSync } from "node:fs";
+import { ensureParentDirectory, markUnread, writeJsonAtomically } from "./jsonLinesFile.mts";
 import {
   announcementSubject,
   chargedBytes,
@@ -33,8 +32,10 @@ import {
 } from "../core/dataMeter.ts";
 import {
   clearSettledOverrides,
+  enforcingRuleKeys,
   forgetSettled,
   notePause,
+  resolvePauseKeys,
   type DevicePause,
   type DevicePauses,
   type PauseState,
@@ -91,9 +92,10 @@ export class MeterStore {
    *  process's, so the flush is judged by the same clock that drives the poll. */
   private countersWrittenMs = 0;
   private unsaved = false;
+  private readOnlyFutureVersion = false;
 
   constructor(private readonly filePath: string) {
-    mkdirSync(dirname(filePath), { recursive: true });
+    ensureParentDirectory(filePath);
     this.restore();
   }
 
@@ -101,18 +103,37 @@ export class MeterStore {
     if (!existsSync(this.filePath)) return;
     try {
       const stored = JSON.parse(readFileSync(this.filePath, "utf8")) as Snapshot;
-      if (!Array.isArray(stored?.rules) || stored.version > VERSION) return;
+      if (
+        stored &&
+        typeof stored === "object" &&
+        typeof stored.version === "number" &&
+        stored.version > VERSION
+      ) {
+        this.readOnlyFutureVersion = true;
+        return;
+      }
+      if (!Array.isArray(stored?.rules)) {
+        markUnread(this.filePath);
+        return;
+      }
       const lifted = liftPauses(stored.rules as StoredRule[]);
       this.rules = lifted.rules.map(restoredRule);
+      const rawPauses = Array.isArray(stored.pauses) ? stored.pauses : lifted.pauses;
       this.blocks = new Map(
-        (stored.pauses ?? lifted.pauses).map((pause) => [pause.clientKey, pause]),
+        rawPauses
+          .filter((pause): pause is DevicePause =>
+            Boolean(pause && typeof pause.clientKey === "string"),
+          )
+          .map((pause) => [pause.clientKey, pause]),
       );
     } catch {
-      // unreadable snapshot: start with no rules rather than refuse to boot
+      // unreadable snapshot: preserve the damaged file rather than clobbering it
+      markUnread(this.filePath);
     }
   }
 
   private persist(): void {
+    if (this.readOnlyFutureVersion) return;
     try {
       writeJsonAtomically(this.filePath, {
         version: VERSION,
@@ -175,16 +196,19 @@ export class MeterStore {
     return { dropped, reannounced };
   }
 
-  /** Move rules onto the identities their devices answer to now. True when any
-   *  rule moved. */
+  /** Move rules and pause records onto the identities their devices answer to
+   *  now. True when anything moved. */
   resolve(resolver: IdentityResolver): boolean {
     const kept = resolveRuleKeys(this.rules, resolver);
-    const changed = listChanged(kept, this.rules);
-    if (changed) {
+    const resolvedBlocks = resolvePauseKeys(this.blocks, resolver);
+    const rulesChanged = listChanged(kept, this.rules);
+    const blocksChanged = resolvedBlocks !== this.blocks;
+    if (rulesChanged || blocksChanged) {
       this.rules = kept;
+      this.blocks = resolvedBlocks;
       this.persist();
     }
-    return changed;
+    return rulesChanged || blocksChanged;
   }
 
   /**
@@ -249,13 +273,17 @@ export class MeterStore {
   }
 
   /** The device was freed by hand while rules still held it. Their latches stay
-   *  set, so this is what stops the next poll pausing it straight back. */
+   *  set, so this is what stops the next poll pausing it straight back. Scoped
+   *  to the rules holding it now so a different rule (such as a bedtime
+   *  schedule or a new timer) still enforces as normal. */
   noteReleasedByHand(clientKey: string, atMs: number): void {
+    const overriddenRules = enforcingRuleKeys(this.rules, clientKey);
     this.notePause(clientKey, {
       state: "none",
       attempted: "release",
       checkedMs: atMs,
       overridden: true,
+      ...(overriddenRules.length > 0 ? { overriddenRules } : {}),
     });
   }
 

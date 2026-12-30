@@ -17,6 +17,7 @@ import type {
 import type { SatelliteFeed } from "../../hooks/useSatellites";
 import type { ObserverLocation } from "../../lib/satellites";
 import { useObstructionSnapshots } from "../../hooks/useObstructionSnapshots";
+import { dishModelFor } from "../../lib/dishMesh";
 import { useLiveSurvey, snapshotSurvey } from "./skySurvey";
 import { ObstructionTimeLapse } from "../obstruction/ObstructionTimeLapse";
 import { ObstructionKey, ObstructionStats } from "../obstruction/ObstructionKey";
@@ -112,6 +113,9 @@ export function SatelliteView({
   const [scrubIndex, setScrubIndex] = useState<number | null>(null); // null = live
 
   const live = useLiveSurvey(obstructionMap, status);
+  const dishModel = dishModelFor(status);
+  const boresightAzimuthDeg = status?.boresightAzimuthDeg ?? 0;
+  const boresightElevationDeg = status?.boresightElevationDeg ?? 90;
   const viewingHistory = scrubIndex !== null && scrubIndex < snapshots.length;
   const survey = useMemo(
     () =>
@@ -119,7 +123,7 @@ export function SatelliteView({
         ? snapshotSurvey(
             snapshots[scrubIndex],
             obstructionMap?.maxThetaDeg ?? 80,
-            status,
+            { dishModel, boresightAzimuthDeg, boresightElevationDeg },
             obstructionMap?.mapReferenceFrame,
           )
         : live,
@@ -129,7 +133,9 @@ export function SatelliteView({
       snapshots,
       obstructionMap?.maxThetaDeg,
       obstructionMap?.mapReferenceFrame,
-      status,
+      dishModel,
+      boresightAzimuthDeg,
+      boresightElevationDeg,
       live,
     ],
   );

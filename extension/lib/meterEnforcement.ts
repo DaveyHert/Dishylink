@@ -18,11 +18,13 @@ import {
 import {
   blocksLanded,
   clearSettledOverrides,
+  enforcingRuleKeys,
   forgetSettled,
   notePause,
   pausesOwed,
   releasedByHand,
   releasesOwed,
+  resolvePauseKeys,
   type DevicePause,
   type DevicePauses,
   type PauseState,
@@ -82,6 +84,11 @@ export async function runMeters(
   });
   await retireProjectedOut(store, odometer, groups, resolved, onLiveKeys, now);
   const { rules, transitions } = evaluateMeters(onLiveKeys, lifetimes, now);
+  // Persist evaluated rules BEFORE awaiting network pause writes so a dashboard
+  // rule edit/delete made while settleDeviceBlocks is in flight is not clobbered
+  // by an outdated pre-network rule snapshot.
+  await store.writeMeterRules(rules);
+
   const signedIn = host.signedIn();
   const groupById = new Map(groups.map((group) => [group.groupId, group]));
   // Members of a shared allowance are every one of them held, and the group
@@ -90,9 +97,12 @@ export async function runMeters(
     meterAlert(transition, deviceName(odometer, transition.clientKey), signedIn, groupById),
   );
 
-  // Before anything is written: a device someone already unpaused owes no write,
-  // and this record of holding it is the stale half.
-  let pauses: DevicePauses = new Map(storedPauses.map((pause) => [pause.clientKey, pause]));
+  // Before anything is written: re-key pause records alongside rules, and check
+  // whether a device was unpaused by hand so this record stays in step.
+  let pauses: DevicePauses = resolvePauseKeys(
+    new Map(storedPauses.map((pause) => [pause.clientKey, pause])),
+    roster,
+  );
   // First, because until a block is known to have landed the reading below cannot
   // be read at all: a roster that has not caught up with the write yet and one
   // that has caught up with a person's release look exactly alike.
@@ -101,7 +111,8 @@ export async function runMeters(
     const { clientKey: _key, ...rest } = held;
     pauses = notePause(pauses, clientKey, { ...rest, confirmedMs: now });
   }
-  for (const clientKey of releasedByHand(pauses, blocked))
+  for (const clientKey of releasedByHand(pauses, blocked)) {
+    const overriddenRules = enforcingRuleKeys(rules, clientKey);
     // Overruled, not merely unblocked: the rules go on holding it, and the next
     // drain would otherwise pause it straight back.
     pauses = notePause(pauses, clientKey, {
@@ -109,14 +120,16 @@ export async function runMeters(
       attempted: "release",
       checkedMs: now,
       overridden: true,
+      ...(overriddenRules.length > 0 ? { overriddenRules } : {}),
     });
+  }
   // An override outlives nothing: once the rules behind it have let go, the next
   // limit this device reaches is enforced as normal.
   pauses = clearSettledOverrides(pauses, rules);
   pauses = await settleDeviceBlocks(host, rules, pauses, signedIn, now);
 
-  await store.writeMeterRules(rules);
-  await store.writeDevicePauses([...forgetSettled(pauses, rules).values()]);
+  const latestRules = await store.readMeterRules();
+  await store.writeDevicePauses([...forgetSettled(pauses, latestRules).values()]);
   if (announcements.length > 0) await store.applyAlertTransitions(announcements, now);
   const announcing = rules.filter((rule) => rule.reachedAtMs !== undefined);
   const seen = new Set<string>();

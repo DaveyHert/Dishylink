@@ -24,6 +24,7 @@ import { subscribeCloudSession } from "../lib/cloudHost";
 import { setRouterClientName } from "../lib/routerClientUpdate";
 import { setMeshNodeName } from "../lib/routerConfigUpdate";
 import { subscribeRouterStatus } from "../lib/routerStatusFeed";
+import { subscribeRouterAddressChange } from "./useRouterAddress";
 import {
   CloudNotConnectedError,
   fetchCloudRouterClients,
@@ -303,6 +304,7 @@ export function useRouterNetwork(active: boolean): RouterNetwork {
   /** Bumped on connect/disconnect, so a fallback that gave up for want of a
    *  session starts again the moment there is one. */
   const [cloudSession, setCloudSession] = useState(0);
+  const [routerAddressEpoch, setRouterAddressEpoch] = useState(0);
   const [throughputHistory, setThroughputHistory] = useState<Map<string, TelemetrySample[]>>(
     new Map(),
   );
@@ -311,6 +313,8 @@ export function useRouterNetwork(active: boolean): RouterNetwork {
   const [totals, setTotals] = useState<Map<string, ClientUsageTotal>>(new Map());
   const [routerStatus, setRouterStatus] = useState<WifiStatusJson | null>(null);
   const ratesRef = useRef<Map<string, ThroughputRates>>(new Map());
+  const clientsSourceRef = useRef<"lan" | "cloud" | null>(null);
+  const wifiConfigViaAccountRef = useRef(false);
   /** Newest sample already merged, so each tail asks only for what is new. */
   const lastSampleMsRef = useRef(0);
   const historyRef = useRef<Map<string, TelemetrySample[]>>(new Map());
@@ -318,6 +322,26 @@ export function useRouterNetwork(active: boolean): RouterNetwork {
   /** Set while the poll effect is live, so a caller outside it can ask for a
    *  re-read without holding the router client itself. */
   const readConfigRef = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    clientsSourceRef.current = clientsSource;
+  }, [clientsSource]);
+  useEffect(() => {
+    wifiConfigViaAccountRef.current = wifiConfigViaAccount;
+  }, [wifiConfigViaAccount]);
+
+  useEffect(
+    () =>
+      subscribeRouterAddressChange(() => {
+        setClients([]);
+        setWifiConfig(null);
+        setRouterReachable(null);
+        setClientsSource(null);
+        setWifiConfigViaAccount(false);
+        setRouterAddressEpoch((epoch) => epoch + 1);
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (!active) return;
@@ -328,7 +352,10 @@ export function useRouterNetwork(active: boolean): RouterNetwork {
 
     (async () => {
       try {
-        clientRef.current ??= DishClient.load("router");
+        clientRef.current ??= DishClient.load("router").catch((error) => {
+          clientRef.current = null;
+          throw error;
+        });
         const routerClient = await clientRef.current;
         if (disposed) return;
         // Seed once from the historian before the first poll appends to it.
@@ -497,14 +524,31 @@ export function useRouterNetwork(active: boolean): RouterNetwork {
       lastSampleMsRef.current = 0;
       setThroughputHistory(new Map());
     };
-  }, [active]);
+  }, [active, routerAddressEpoch]);
 
   useEffect(() => {
     if (!active) return;
     return subscribeRouterStatus((snapshot) => setRouterStatus(snapshot.status));
   }, [active]);
 
-  useEffect(() => subscribeCloudSession(() => setCloudSession((count) => count + 1)), []);
+  useEffect(
+    () =>
+      subscribeCloudSession(() => {
+        setCloudSession((count) => count + 1);
+        setAccountRosterError(null);
+        // Drop data that came from the previous account session immediately on
+        // sign-out or account switch; LAN-sourced data belongs to the local router.
+        if (clientsSourceRef.current === "cloud") {
+          setClients([]);
+          setClientsSource(null);
+        }
+        if (wifiConfigViaAccountRef.current) {
+          setWifiConfig(null);
+          setWifiConfigViaAccount(false);
+        }
+      }),
+    [],
+  );
 
   /**
    * Read the roster through the account while the LAN cannot serve it.
@@ -565,17 +609,29 @@ export function useRouterNetwork(active: boolean): RouterNetwork {
   useEffect(() => {
     if (!active || routerReachable !== false) return;
     let disposed = false;
+    let inFlight = false;
     let timerId = 0;
 
     // Retried until one read lands, then left alone. A single attempt would
     // leave the settings that show this empty for the rest of an outage that
     // began while the account happened to be out of reach.
     const read = async () => {
-      const config = await fetchCloudRouterConfig().catch(() => null);
-      if (disposed || !config) return;
-      setWifiConfig(config);
-      setWifiConfigViaAccount(true);
-      window.clearInterval(timerId);
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const config = await fetchCloudRouterConfig();
+        if (disposed || !config) return;
+        setWifiConfig(config);
+        setWifiConfigViaAccount(true);
+        window.clearInterval(timerId);
+      } catch (error) {
+        if (disposed) return;
+        if (error instanceof CloudNotConnectedError) {
+          window.clearInterval(timerId);
+        }
+      } finally {
+        inFlight = false;
+      }
     };
 
     void read();
@@ -627,16 +683,16 @@ export function useRouterNetwork(active: boolean): RouterNetwork {
   }, []);
 
   const refreshConfig = useCallback(() => {
-    // Re-read from whatever is actually serving this roster: the LAN reader is
+    // Re-read from whatever is actually serving this config: the LAN reader is
     // silent in exactly the case the fallback exists for.
-    if (clientsSource === "cloud") {
+    if (clientsSource === "cloud" || wifiConfigViaAccount) {
       void fetchCloudRouterConfig()
         .then((config) => config && setWifiConfig(config))
         .catch(() => {});
       return;
     }
     readConfigRef.current();
-  }, [clientsSource]);
+  }, [clientsSource, wifiConfigViaAccount]);
 
   return {
     clients,

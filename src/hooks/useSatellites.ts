@@ -188,7 +188,9 @@ export function useSatellites(
         timerIds.push(window.setInterval(updateStats, STATS_UPDATE_MS));
         timerIds.push(
           window.setInterval(() => {
-            void tracker.coarsePass().then(updateForecast);
+            void tracker.coarsePass().then(() => {
+              if (!disposed) updateForecast();
+            });
           }, COARSE_PASS_MS),
         );
       } catch (error) {

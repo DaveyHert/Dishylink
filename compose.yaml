@@ -15,7 +15,9 @@ services:
       context: .
     image: dishylink:local
     ports:
-      - "8080:8080"
+      # Bound to loopback by default because the browser host has no login of its own.
+      # To reach it from another device on a trusted LAN, change this to "8080:8080".
+      - "127.0.0.1:8080:8080"
     volumes:
       # A pasted starlink.com session lives here too (STARLINK_COOKIE_FILE),
       # so it already survives a restart with no separate mount needed.

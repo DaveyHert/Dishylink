@@ -12,7 +12,7 @@ import { resolve } from "node:path";
 import type { Plugin } from "vite";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createCloudHandler } from "../cloud/starlinkCloudHandler.ts";
-import { resilientFetch } from "../cloud/resilientFetch.ts";
+import { forgetAllHosts, resilientFetch } from "../cloud/resilientFetch.ts";
 import { CollectorBusyError } from "../collector/collectorLock.mts";
 import { DishClient, ROUTER_LAN_HANDLE_URL } from "../core/dishClient.ts";
 import type { DishConfigJson } from "../core/dishClient.ts";
@@ -72,6 +72,8 @@ function sendJson(res: ServerResponse, status: number, payload: unknown) {
   res.end(JSON.stringify(payload));
 }
 
+const MAX_JSON_BODY_BYTES = 1024 * 1024;
+
 // A text/plain POST is a CORS simple request: no preflight, so a page on any site
 // lands the write without ever reading the reply. Loopback binding is no defence,
 // the request comes from a browser on this machine.
@@ -79,17 +81,32 @@ function isLocalOrigin(origin?: string): boolean {
   if (!origin) return true;
   try {
     const { hostname } = new URL(origin);
-    return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
+    const bare = hostname.replace(/^\[|\]$/g, "");
+    return bare === "localhost" || bare === "127.0.0.1" || bare === "::1";
   } catch {
     return false;
   }
 }
 
-function readBody(req: IncomingMessage): Promise<string> {
+function readBody(req: IncomingMessage, maxBytes = MAX_JSON_BODY_BYTES): Promise<string> {
   return new Promise((resolveBody, reject) => {
     let data = "";
-    req.on("data", (chunk) => (data += chunk));
-    req.on("end", () => resolveBody(data));
+    let totalBytes = 0;
+    let rejected = false;
+    req.on("data", (chunk: Buffer | string) => {
+      if (rejected) return;
+      const size = typeof chunk === "string" ? Buffer.byteLength(chunk) : chunk.length;
+      totalBytes += size;
+      if (totalBytes > maxBytes) {
+        rejected = true;
+        reject(new Error("request body too large"));
+        return;
+      }
+      data += typeof chunk === "string" ? chunk : chunk.toString("utf8");
+    });
+    req.on("end", () => {
+      if (!rejected) resolveBody(data);
+    });
     req.on("error", reject);
   });
 }
@@ -129,6 +146,7 @@ export function createFileCloudHandler(options: FileCloudHandlerOptions = {}) {
   };
   return createCloudHandler({
     fetch: resilientFetch,
+    forgetHosts: forgetAllHosts,
     ...store,
     prepareDeviceUpdate: async (update, targetId, callGateway) =>
       prepareRouterClientUpdate(await loadRouter(), update, targetId, callGateway, identity()),
@@ -151,8 +169,9 @@ export async function dispatchCloudRequest(
   req: IncomingMessage,
   res: ServerResponse,
   handler: ReturnType<typeof createCloudHandler>,
+  originAllowed: (origin?: string) => boolean = isLocalOrigin,
 ): Promise<void> {
-  if (!isLocalOrigin(req.headers.origin)) return sendJson(res, 403, { error: "forbidden_origin" });
+  if (!originAllowed(req.headers.origin)) return sendJson(res, 403, { error: "forbidden_origin" });
   const route = (req.url ?? "").split("?")[0];
 
   // Connect / disconnect the session pasted from the UI.

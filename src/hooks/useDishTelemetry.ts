@@ -11,6 +11,7 @@ import {
 } from "@core/dishClient";
 import { GrpcWebError } from "@core/grpcWeb";
 import { subscribeRouterStatus } from "../lib/routerStatusFeed";
+import { subscribeDishAddressChange } from "./useDishAddress";
 import { apiRequest } from "../lib/apiHost";
 import {
   TelemetryAccumulator,
@@ -90,7 +91,26 @@ export function useDishTelemetry(): DishTelemetry {
   const [obstructionMap, setObstructionMap] = useState<DishObstructionMapJson | null>(null);
   const [dishLocation, setDishLocation] = useState<DishLocationJson | null>(null);
   const [locationDenied, setLocationDenied] = useState(false);
+  const [dishEpoch, setDishEpoch] = useState(0);
   const accumulatorRef = useRef(new TelemetryAccumulator(SAMPLE_RETENTION_MS));
+
+  useEffect(
+    () =>
+      subscribeDishAddressChange(() => {
+        accumulatorRef.current = new TelemetryAccumulator(SAMPLE_RETENTION_MS);
+        setConnectionState("connecting");
+        setDeviceInfo(null);
+        setStatus(null);
+        setLastStatusAtMs(null);
+        setSamples([]);
+        setOutageEvents([]);
+        setObstructionMap(null);
+        setDishLocation(null);
+        setLocationDenied(false);
+        setDishEpoch((epoch) => epoch + 1);
+      }),
+    [],
+  );
 
   // Debounce offline: it trips only after the link has stayed unanswered for
   // STALE_AFTER_MS, and clears on reconnect — a blip's timer is cleared before it
@@ -219,6 +239,7 @@ export function useDishTelemetry(): DishTelemetry {
           .then((info) => !disposed && setDeviceInfo(info))
           .catch(() => {});
         await Promise.all([pollStatus(), pollHistory(), pollObstructionMap(), pollLocation()]);
+        if (disposed) return;
         timerIds.push(window.setInterval(pollStatus, STATUS_POLL_MS));
         timerIds.push(window.setInterval(pollHistory, HISTORY_POLL_MS));
         timerIds.push(window.setInterval(pollObstructionMap, OBSTRUCTION_POLL_MS));
@@ -233,7 +254,7 @@ export function useDishTelemetry(): DishTelemetry {
       unsubscribeRouterStatus();
       timerIds.forEach((timerId) => window.clearInterval(timerId));
     };
-  }, []);
+  }, [dishEpoch]);
 
   return {
     connectionState,

@@ -14,7 +14,7 @@
 // prevents. Nothing here holds state between calls; a rule carries everything
 // that has to survive, because on one of those hosts nothing else can.
 
-import { scheduleActive, scheduleSegment, type Schedule } from "./schedule";
+import { blockedAt, scheduleActive, scheduleSegment, type Schedule } from "./schedule";
 
 /**
  * Whether a reconciled list differs from the one it was built from.
@@ -435,7 +435,10 @@ export function evaluateMeters(
       rule.observedTx = reading.lifetimeTx;
     }
 
-    if (scheduleActive(rule.schedule) && nowMs >= (rule.windowEndMs ?? 0)) {
+    if (
+      scheduleActive(rule.schedule) &&
+      (nowMs >= (rule.windowEndMs ?? 0) || blockedAt(rule.schedule, nowMs) !== windowShut(rule))
+    ) {
       const segment = scheduleSegment(rule.schedule, nowMs);
       rule = {
         ...rule,
@@ -505,7 +508,10 @@ export function evaluateMeters(
 
     // Off the stamp, not the pause: a watch-only rule and one whose write failed
     // announce the same way, so they have to stop announcing the same way.
-    if (rule.reachedAtMs !== undefined && nowMs - rule.reachedAtMs >= METER_ALERT_HOLD_MS) {
+    if (
+      rule.reachedAtMs !== undefined &&
+      (nowMs < rule.reachedAtMs || nowMs - rule.reachedAtMs >= METER_ALERT_HOLD_MS)
+    ) {
       rule = { ...rule, reachedAtMs: undefined };
       transitions.push({
         kind: "expired",
@@ -738,8 +744,14 @@ export function upsertRule(
   if (
     rule.allocationBytes <= 0 ||
     (options.chargedBytes ?? usageBytes(rule)) < rule.allocationBytes
-  )
-    return { ...rule, actedThisCycle: false };
+  ) {
+    rule.actedThisCycle = false;
+  }
+  // If neither announcing measure is still tripped after the edit, clear any
+  // lingering alert stamp so stale wording does not hang on for 60 s.
+  if (!rule.actedThisCycle && rule.countdownActed !== true) {
+    rule.reachedAtMs = undefined;
+  }
   return rule;
 }
 

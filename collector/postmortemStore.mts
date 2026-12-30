@@ -7,8 +7,13 @@
 // self-contained, shareable artifact, so it stays reachable (and copyable) long
 // after the events panel has rolled past the outage that produced it.
 
-import { readFileSync, writeFileSync } from "node:fs";
-import { ensureParentDirectory, loadJsonLines, trySaveJsonLines } from "./jsonLinesFile.mts";
+import { readFileSync } from "node:fs";
+import {
+  ensureParentDirectory,
+  loadJsonLines,
+  trySaveJsonLines,
+  writeJsonAtomically,
+} from "./jsonLinesFile.mts";
 import {
   initialReportHistorySinceMs,
   REPORT_RETENTION_MS as RETENTION_MS,
@@ -23,7 +28,11 @@ export class PostmortemStore {
 
   constructor(private readonly filePath: string) {
     ensureParentDirectory(filePath);
-    for (const report of loadJsonLines<OutageReport>(filePath)) {
+    for (const report of loadJsonLines<OutageReport>(
+      filePath,
+      (row) =>
+        typeof row.id === "string" && typeof row.endMs === "number" && Number.isFinite(row.endMs),
+    )) {
       this.reports.set(report.id, report);
     }
     const sincePath = filePath.replace(/\.ndjson$/, "") + "-since.json";
@@ -37,7 +46,7 @@ export class PostmortemStore {
     if (since === null) {
       since = initialReportHistorySinceMs(Date.now(), this.reports.size > 0);
       try {
-        writeFileSync(sincePath, JSON.stringify({ sinceMs: since }), "utf8");
+        writeJsonAtomically(sincePath, { sinceMs: since });
       } catch (error) {
         // The next start decides it again.
         console.warn(`[historian] ${sincePath} not saved: ${(error as Error).message}`);

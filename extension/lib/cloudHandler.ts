@@ -67,7 +67,9 @@ const cloudHandler = createCloudHandler({
   readCookie: () => ourCookie,
   writeCookie: (cookie) => {
     ourCookie = cookie;
-    void browser.storage.local.set({ [SESSION_KEY]: cookie });
+    // Persist only a boolean connection flag rather than raw session cookies in
+    // plaintext chrome.storage.local; the live jar holds the actual tokens.
+    void browser.storage.local.set({ [SESSION_KEY]: true });
   },
   clearCookie: () => {
     ourCookie = null;
@@ -99,20 +101,30 @@ async function jarCookies(): Promise<{ name: string; value: string }[]> {
   return browser.cookies.getAll({ domain: "starlink.com" });
 }
 
-/** The browser's current starlink.com session as a header string — read once, at
- *  connect, to take our own copy of it. */
-async function captureSession(): Promise<string> {
-  return (await jarCookies()).map((cookie) => `${cookie.name}=${cookie.value}`).join("; ");
+/** The browser's current starlink.com session as a header string — read from the
+ *  browser's live cookie jar. Returns null when no cookies exist. */
+async function captureSession(): Promise<string | null> {
+  const joined = (await jarCookies()).map((cookie) => `${cookie.name}=${cookie.value}`).join("; ");
+  return joined.trim() || null;
 }
 
-/** Mirror our connection state into the sync cookie. The stored copy is what marks
+/** Mirror our connection state into the sync cookie. The stored flag is what marks
  *  us connected and is all disconnect clears; while connected, the jar's current
  *  cookies are used verbatim, so a rotated token is always carried and the full
  *  set (the account host issues more than one Access.V1) is never mangled. Reading
  *  the jar never mutates it, so this stays non-destructive. */
 async function loadOurCookie(): Promise<void> {
-  const stored = (await browser.storage.local.get(SESSION_KEY))[SESSION_KEY] as string | undefined;
-  ourCookie = stored ? await captureSession() : null;
+  if (!browser?.storage?.local) return;
+  const stored = (await browser.storage.local.get(SESSION_KEY))[SESSION_KEY];
+  if (!stored) {
+    ourCookie = null;
+    return;
+  }
+  // Migrate legacy plaintext cookie values to a boolean flag in place.
+  if (typeof stored === "string") {
+    void browser.storage.local.set({ [SESSION_KEY]: true });
+  }
+  ourCookie = await captureSession();
 }
 
 // A cross-site fetch from the service worker has the starlink.com cookies withheld
@@ -120,30 +132,53 @@ async function loadOurCookie(): Promise<void> {
 // empty. A session rule appends our session at the network layer — append, not
 // set, is the only op DNR allows on Cookie, and appending onto an empty header
 // yields exactly it. Scoped to the worker's own requests (tabIds:[-1] — no owning
-// tab), so it never touches the user's real starlink.com tabs.
+// tab, plus initiatorDomains when supported), so it never touches the user's real
+// starlink.com tabs or other extensions.
 const COOKIE_RULE_ID = 1;
 
 async function setCookieRule(cookie: string | null): Promise<void> {
-  await browser.declarativeNetRequest.updateSessionRules({
-    removeRuleIds: [COOKIE_RULE_ID],
-    addRules: cookie
+  if (!browser?.declarativeNetRequest) return;
+  const runtimeId = browser.runtime?.id;
+  const baseCondition = {
+    requestDomains: ["starlink.com"],
+    resourceTypes: ["xmlhttprequest" as const],
+    tabIds: [-1],
+  };
+  const buildRules = (withInitiator: boolean) =>
+    cookie
       ? [
           {
             id: COOKIE_RULE_ID,
             priority: 1,
             action: {
-              type: "modifyHeaders",
-              requestHeaders: [{ header: "Cookie", operation: "append", value: cookie }],
+              type: "modifyHeaders" as const,
+              requestHeaders: [{ header: "Cookie", operation: "append" as const, value: cookie }],
             },
-            condition: {
-              requestDomains: ["starlink.com"],
-              resourceTypes: ["xmlhttprequest"],
-              tabIds: [-1],
-            },
+            condition:
+              withInitiator && runtimeId
+                ? { ...baseCondition, initiatorDomains: [runtimeId] }
+                : baseCondition,
           },
         ]
-      : [],
-  });
+      : [];
+  try {
+    await browser.declarativeNetRequest.updateSessionRules({
+      removeRuleIds: [COOKIE_RULE_ID],
+      addRules: buildRules(true),
+    });
+  } catch {
+    await browser.declarativeNetRequest.updateSessionRules({
+      removeRuleIds: [COOKIE_RULE_ID],
+      addRules: buildRules(false),
+    });
+  }
+}
+
+/** Hydrate the worker's session and DNR cookie rule from browser storage/jar. */
+export async function hydrateCloudSession(): Promise<boolean> {
+  await loadOurCookie();
+  await setCookieRule(ourCookie);
+  return ourCookie !== null;
 }
 
 /** Whether a session is held, so a surface can say up front whether a data limit
@@ -160,28 +195,32 @@ export async function handleCloudRequest(request: CloudRequest): Promise<CloudRe
   // needed to undo it, and the only thing that knows which device that is, is the
   // one the user named. Enforced here as well as in the control that renders it.
   if (route === "/cloud/device" && request.method === "POST") {
+    await hydrateCloudSession();
     const update = request.body as RouterClientUpdate;
     if (update?.kind === "rename") return cloudHandler.updateClient(update);
     if (update?.kind !== "pause")
       return { status: 501, body: { error: "unsupported_on_extension" } };
-    const selfClientId = await loadSelfDeviceClientId();
-    if (selfClientId === null)
-      return {
-        status: 409,
-        body: {
-          error: "self_device_unknown",
-          // A catalog key: the dashboard words it in the user's language.
-          message: "errors.selfDeviceUnknown",
-        },
-      };
-    if (update.clientId === selfClientId)
-      return {
-        status: 409,
-        body: {
-          error: "self_pause_refused",
-          message: "errors.selfPauseRefused",
-        },
-      };
+    // Unpausing can never lock this device out; only pausing needs the self-device guard.
+    if (update.paused) {
+      const selfClientId = await loadSelfDeviceClientId();
+      if (selfClientId === null)
+        return {
+          status: 409,
+          body: {
+            error: "self_device_unknown",
+            // A catalog key: the dashboard words it in the user's language.
+            message: "errors.selfDeviceUnknown",
+          },
+        };
+      if (update.clientId === selfClientId)
+        return {
+          status: 409,
+          body: {
+            error: "self_pause_refused",
+            message: "errors.selfPauseRefused",
+          },
+        };
+    }
     return cloudHandler.updateClient(update);
   }
 
@@ -189,12 +228,14 @@ export async function handleCloudRequest(request: CloudRequest): Promise<CloudRe
   // sleep schedule, update window, and defer-updates apply to the dish as a
   // whole, not to whichever device happens to be running the extension.
   if (route === "/cloud/dish-config" && request.method === "POST") {
+    await hydrateCloudSession();
     return cloudHandler.updateDishConfig(request.body as DishConfigJson);
   }
 
   // Custom DNS is router-wide, not per-client, so it carries none of the
   // self-target hazard that makes pausing unsafe on this host.
   if (route === "/cloud/router-config" && request.method === "POST") {
+    await hydrateCloudSession();
     return cloudHandler.updateRouterConfig(request.body as RouterConfigUpdate);
   }
 
@@ -207,16 +248,19 @@ export async function handleCloudRequest(request: CloudRequest): Promise<CloudRe
       // is not reliably applied to the very next request, which read the empty jar
       // and failed. The account read runs with the rule long settled.
       const captured = await captureSession();
-      if (!/Starlink\.Com\.Sso=/.test(captured)) {
+      if (!captured || !/Starlink\.Com\.Sso=/.test(captured)) {
         return { status: 428, body: { error: "not_connected" } };
       }
+      // Drop any cached account/service-line/controller ids from a previous account.
+      cloudHandler.disconnect();
       ourCookie = captured;
-      await browser.storage.local.set({ [SESSION_KEY]: captured });
+      await browser.storage.local.set({ [SESSION_KEY]: true });
       await setCookieRule(captured);
       return { status: 200, body: { ok: true } };
     }
     if (request.method === "DELETE") {
       const result = cloudHandler.disconnect();
+      await browser.storage.local.remove(SESSION_KEY);
       await setCookieRule(null);
       return result;
     }
@@ -224,8 +268,7 @@ export async function handleCloudRequest(request: CloudRequest): Promise<CloudRe
     return { status: ourCookie ? 200 : 428, body: {} };
   }
 
-  await loadOurCookie();
-  await setCookieRule(ourCookie);
+  await hydrateCloudSession();
   let reply = await cloudHandler.handle(route);
 
   // A session captured the instant it appears can carry a token that authorizes the
@@ -239,8 +282,7 @@ export async function handleCloudRequest(request: CloudRequest): Promise<CloudRe
     reply.status === 200 &&
     (reply.body as { identity?: unknown }).identity === null
   ) {
-    await loadOurCookie();
-    await setCookieRule(ourCookie);
+    await hydrateCloudSession();
     reply = await cloudHandler.handle(route);
   }
 

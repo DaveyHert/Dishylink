@@ -19,7 +19,7 @@ export const SUPPORT_LINKS = {
   requestFeature: "https://buymeacoffee.com/daveyhert/e/591024",
   contact: "mailto:hello@dishylink.com",
   x: "https://x.com/daveyhert",
-  linkedin: "http://linkedin.com/in/daveyhert/",
+  linkedin: "https://linkedin.com/in/daveyhert/",
   privacyPolicy: `${REPO}/blob/master/PRIVACY.md`,
   disclaimer: `${REPO}/blob/master/DISCLAIMER.md`,
   jobmateFromSupportMenu: `${JOBMATE}&utm_content=support_menu`,

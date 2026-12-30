@@ -19,25 +19,48 @@ import { dialRouter } from "../core/routerDial";
 import { createRouterOrigins } from "../core/routerEndpoint";
 import { DEV_ROUTER_ADDRESS_FILE, readDevRouterAddress } from "../collector/devRouterAddress.mts";
 
+import { isLocalOrigin } from "../collector/localOrigin.mts";
+
+const MAX_PROXY_BODY_BYTES = 1024 * 1024;
+const ALLOWED_GRPC_PATH = "/SpaceX.API.Device.Device/Handle";
+
 /** Set by the response itself, or meaningless once fetch has decoded the body. */
 export const SKIP_RESPONSE_HEADERS = new Set([
   "content-length",
   "content-encoding",
   "transfer-encoding",
   "connection",
+  "set-cookie",
 ]);
 
-export function readBody(request: IncomingMessage): Promise<Buffer> {
+export function readBody(
+  request: IncomingMessage,
+  maxBytes = MAX_PROXY_BODY_BYTES,
+): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
-    request.on("data", (chunk: Buffer) => chunks.push(chunk));
-    request.on("end", () => resolve(Buffer.concat(chunks)));
+    let total = 0;
+    let rejected = false;
+    request.on("data", (chunk: Buffer) => {
+      if (rejected) return;
+      total += chunk.length;
+      if (total > maxBytes) {
+        rejected = true;
+        reject(new Error("request body too large"));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    request.on("end", () => {
+      if (!rejected) resolve(Buffer.concat(chunks));
+    });
     request.on("error", reject);
   });
 }
 
 /** The dish drops requests carrying a browser Referer/Origin it does not know,
- *  and the router is the same service — so neither is forwarded. */
+ *  and the router is the same service — so neither is forwarded. Cookies and
+ *  Authorization headers are stripped so localhost credentials never leak to LAN boxes. */
 export function forwardableHeaders(request: IncomingMessage): Headers {
   const headers = new Headers();
   for (const [name, value] of Object.entries(request.headers)) {
@@ -45,6 +68,7 @@ export function forwardableHeaders(request: IncomingMessage): Headers {
     const lower = name.toLowerCase();
     if (lower === "referer" || lower === "origin" || lower === "host") continue;
     if (lower === "connection" || lower === "content-length") continue;
+    if (lower === "cookie" || lower === "authorization") continue;
     headers.set(lower, Array.isArray(value) ? value.join(", ") : value);
   }
   return headers;
@@ -80,9 +104,22 @@ export function routerProxy(): Plugin {
           };
           if (req.method === "GET") return answer();
           if (req.method === "POST") {
-            const { address } = JSON.parse((await readBody(req)).toString("utf8") || "{}") as {
-              address?: string | null;
-            };
+            if (!isLocalOrigin(req.headers.origin)) {
+              res.statusCode = 403;
+              res.setHeader("content-type", "application/json");
+              return res.end(JSON.stringify({ error: "forbidden_origin" }));
+            }
+            let parsed: { address?: string | null };
+            try {
+              parsed = JSON.parse((await readBody(req)).toString("utf8") || "{}") as {
+                address?: string | null;
+              };
+            } catch {
+              res.statusCode = 400;
+              res.setHeader("content-type", "application/json");
+              return res.end(JSON.stringify({ error: "invalid_json" }));
+            }
+            const { address } = parsed;
             if (address === null || address === undefined || address === "") {
               rmSync(DEV_ROUTER_ADDRESS_FILE, { force: true });
               return answer();
@@ -101,26 +138,37 @@ export function routerProxy(): Plugin {
         }
 
         if (!url.startsWith("/router/")) return next();
+        if (!isLocalOrigin(req.headers.origin)) {
+          res.statusCode = 403;
+          res.setHeader("content-type", "application/json");
+          return res.end(JSON.stringify({ error: "forbidden_origin" }));
+        }
 
-        const path = url.slice("/router".length);
+        const path = url.slice("/router".length).split("?")[0];
+        if (req.method !== "POST" || path !== ALLOWED_GRPC_PATH) {
+          res.statusCode = 404;
+          res.setHeader("content-type", "text/plain");
+          return res.end("not found");
+        }
         const headers = forwardableHeaders(req);
-        const hasBody = req.method !== "GET" && req.method !== "HEAD";
-        const body = hasBody ? await readBody(req) : undefined;
 
         try {
+          const body = await readBody(req);
           const upstream = await origins.run(
             (origin, timeoutMs) =>
               fetch(origin + path, {
                 method: req.method,
                 headers,
-                body: body as BodyInit | undefined,
+                body: body as BodyInit,
+                redirect: "manual",
                 signal: AbortSignal.timeout(timeoutMs),
               }),
             10_000,
           );
           upstream.headers.forEach((value, name) => {
-            if (!SKIP_RESPONSE_HEADERS.has(name)) res.setHeader(name, value);
+            if (!SKIP_RESPONSE_HEADERS.has(name.toLowerCase())) res.setHeader(name, value);
           });
+          res.setHeader("content-type", "application/grpc-web+proto");
           res.statusCode = upstream.status;
           res.end(Buffer.from(await upstream.arrayBuffer()));
         } catch (error) {

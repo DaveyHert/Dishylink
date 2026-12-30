@@ -30,7 +30,13 @@ export class ThermalStore {
 
   constructor(private readonly filePath: string) {
     ensureParentDirectory(filePath);
-    this.episodes = loadJsonLines<ThermalEpisode>(filePath);
+    this.episodes = loadJsonLines<ThermalEpisode>(
+      filePath,
+      (row) =>
+        typeof row.alertKey === "string" &&
+        typeof row.startMs === "number" &&
+        Number.isFinite(row.startMs),
+    );
   }
 
   private flush(): void {

@@ -95,14 +95,24 @@ async function submit(request: Request, env: Env, context: Context): Promise<Res
     return json({ error: `Write up to ${MAX_TEXT} characters.` }, 400);
   }
 
-  const verdict = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-    method: "POST",
-    body: new URLSearchParams({
-      secret: env.TURNSTILE_SECRET,
-      response: String(body.turnstile ?? ""),
-      remoteip: request.headers.get("cf-connecting-ip") ?? "",
-    }),
-  }).then((r) => r.json() as Promise<{ success: boolean }>);
+  let verdict: { success?: boolean };
+  try {
+    const turnstileResponse = await fetch(
+      "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+      {
+        method: "POST",
+        body: new URLSearchParams({
+          secret: env.TURNSTILE_SECRET,
+          response: String(body.turnstile ?? ""),
+          remoteip: request.headers.get("cf-connecting-ip") ?? "",
+        }),
+      },
+    );
+    if (!turnstileResponse.ok) return json({ error: "Spam check unavailable. Try again." }, 502);
+    verdict = (await turnstileResponse.json()) as { success?: boolean };
+  } catch {
+    return json({ error: "Spam check unavailable. Try again." }, 502);
+  }
   if (!verdict.success) return json({ error: "Spam check failed. Reload and try again." }, 403);
 
   const { results } = await env.DB.prepare(
@@ -236,42 +246,55 @@ async function isAdmin(request: Request, env: Env): Promise<boolean> {
   const token = request.headers.get("cf-access-jwt-assertion");
   if (!token || !env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return false;
 
-  const [head, payload, signature] = token.split(".");
+  const parts = token.split(".");
+  if (parts.length !== 3) return false;
+  const [head, payload, signature] = parts;
   if (!head || !payload || !signature) return false;
   const decode = (part: string) =>
     Uint8Array.from(atob(part.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
-  const header = JSON.parse(new TextDecoder().decode(decode(head))) as { kid?: string };
-  const claims = JSON.parse(new TextDecoder().decode(decode(payload))) as {
-    aud?: string | string[];
-    exp?: number;
-    iss?: string;
-  };
+  try {
+    const header = JSON.parse(new TextDecoder().decode(decode(head))) as { kid?: unknown };
+    if (typeof header.kid !== "string" || !header.kid) return false;
+    const claims = JSON.parse(new TextDecoder().decode(decode(payload))) as {
+      aud?: string | string[];
+      exp?: unknown;
+      nbf?: unknown;
+      iss?: unknown;
+    };
 
-  const { keys } = (await fetch(`https://${env.ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`).then(
-    (r) => r.json(),
-  )) as { keys: (JsonWebKey & { kid: string })[] };
-  const jwk = keys.find((k) => k.kid === header.kid);
-  if (!jwk) return false;
-  const key = await crypto.subtle.importKey(
-    "jwk",
-    jwk,
-    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-    false,
-    ["verify"],
-  );
-  const valid = await crypto.subtle.verify(
-    "RSASSA-PKCS1-v1_5",
-    key,
-    decode(signature),
-    new TextEncoder().encode(`${head}.${payload}`),
-  );
-  const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
-  return (
-    valid &&
-    audiences.includes(env.ACCESS_AUD) &&
-    claims.iss === `https://${env.ACCESS_TEAM_DOMAIN}` &&
-    (claims.exp ?? 0) * 1000 > Date.now()
-  );
+    const certsResponse = await fetch(`https://${env.ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`);
+    if (!certsResponse.ok) return false;
+    const { keys } = (await certsResponse.json()) as { keys?: (JsonWebKey & { kid?: string })[] };
+    const jwk = Array.isArray(keys) ? keys.find((k) => k.kid === header.kid) : undefined;
+    if (!jwk) return false;
+    const key = await crypto.subtle.importKey(
+      "jwk",
+      jwk,
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false,
+      ["verify"],
+    );
+    const valid = await crypto.subtle.verify(
+      "RSASSA-PKCS1-v1_5",
+      key,
+      decode(signature),
+      new TextEncoder().encode(`${head}.${payload}`),
+    );
+    const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+    const nowSec = Date.now() / 1000;
+    const expValid = typeof claims.exp === "number" && claims.exp > nowSec;
+    const nbfValid =
+      claims.nbf === undefined || (typeof claims.nbf === "number" && claims.nbf <= nowSec);
+    return (
+      valid &&
+      audiences.includes(env.ACCESS_AUD) &&
+      claims.iss === `https://${env.ACCESS_TEAM_DOMAIN}` &&
+      expValid &&
+      nbfValid
+    );
+  } catch {
+    return false;
+  }
 }
 
 /** Saves the translations sent with the review's id, or makes new ones when none are sent. */
@@ -319,6 +342,7 @@ async function admin(
       return json({ error: "Not authorised." }, 403);
     }
     if (pathname === "/api/admin/translations") return adminTranslate(request, env);
+    if (pathname !== "/api/admin/reviews") return json({ error: "Not found." }, 404);
     const { ids, status } = ((await request.json().catch(() => null)) ?? {}) as {
       ids?: unknown;
       status?: unknown;

@@ -8,6 +8,8 @@
 
 const MESSAGE_FRAME = 0x00;
 const TRAILERS_FRAME = 0x80;
+const COMPRESSED_FLAG = 0x01;
+const MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
 
 export class GrpcWebError extends Error {
   constructor(
@@ -31,16 +33,31 @@ function encodeFrame(messageBytes: Uint8Array): Uint8Array {
   return frame;
 }
 
+function safeDecodeMessage(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+function parseStatusNumber(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (trimmed === "") return null;
+  const parsed = Number(trimmed);
+  return Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
+}
+
 function parseTrailers(trailerText: string): { status: number | null; message: string } {
   let status: number | null = null;
   let message = "";
-  for (const line of trailerText.split("\r\n")) {
+  for (const line of trailerText.split(/\r?\n/)) {
     const separatorIndex = line.indexOf(":");
     if (separatorIndex === -1) continue;
     const key = line.slice(0, separatorIndex).trim().toLowerCase();
     const value = line.slice(separatorIndex + 1).trim();
-    if (key === "grpc-status") status = Number(value);
-    if (key === "grpc-message") message = decodeURIComponent(value);
+    if (key === "grpc-status") status = parseStatusNumber(value);
+    if (key === "grpc-message") message = safeDecodeMessage(value);
   }
   return { status, message };
 }
@@ -100,12 +117,13 @@ export async function grpcWebUnaryCall(
     });
 
   // Trailers-only responses carry the status in HTTP headers.
-  const headerStatus = httpResponse.headers.get("grpc-status");
-  if (headerStatus !== null && Number(headerStatus) !== 0) {
+  const rawHeaderStatus = httpResponse.headers.get("grpc-status");
+  const headerStatus = rawHeaderStatus === null ? null : parseStatusNumber(rawHeaderStatus);
+  if (headerStatus !== null && headerStatus !== 0) {
     reportBytes(0);
     throw new GrpcWebError(
-      Number(headerStatus),
-      httpResponse.headers.get("grpc-message") ?? "unknown error",
+      headerStatus,
+      safeDecodeMessage(httpResponse.headers.get("grpc-message") ?? "unknown error"),
     );
   }
   if (!httpResponse.ok) {
@@ -117,7 +135,15 @@ export async function grpcWebUnaryCall(
     );
   }
 
+  const contentLength = Number(httpResponse.headers.get("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > MAX_RESPONSE_BYTES) {
+    throw new GrpcWebError(8, "grpc-web response exceeded maximum size");
+  }
+
   const body = new Uint8Array(await httpResponse.arrayBuffer());
+  if (body.length > MAX_RESPONSE_BYTES) {
+    throw new GrpcWebError(8, "grpc-web response exceeded maximum size");
+  }
   reportBytes(body.length);
   let responseMessage: Uint8Array | null = null;
   let hasGrpcStatus = headerStatus !== null;
@@ -128,12 +154,22 @@ export async function grpcWebUnaryCall(
       0,
       false,
     );
+    if (readOffset + 5 + frameLength > body.length) {
+      throw new GrpcWebError(
+        2,
+        "truncated grpc-web frame",
+        hasGrpcStatus ? undefined : httpResponse.status,
+      );
+    }
     const framePayload = body.subarray(readOffset + 5, readOffset + 5 + frameLength);
     readOffset += 5 + frameLength;
 
+    if (frameFlag & COMPRESSED_FLAG) {
+      throw new GrpcWebError(12, "compressed grpc-web frames are not supported");
+    }
     if (frameFlag === MESSAGE_FRAME) {
       responseMessage = framePayload;
-    } else if (frameFlag & TRAILERS_FRAME) {
+    } else if (frameFlag === TRAILERS_FRAME) {
       const trailers = parseTrailers(new TextDecoder().decode(framePayload));
       if (trailers.status !== null) {
         hasGrpcStatus = true;
@@ -142,12 +178,23 @@ export async function grpcWebUnaryCall(
     }
   }
 
+  if (readOffset !== body.length) {
+    throw new GrpcWebError(
+      2,
+      "truncated grpc-web frame header",
+      hasGrpcStatus ? undefined : httpResponse.status,
+    );
+  }
+
   if (responseMessage === null) {
     throw new GrpcWebError(
       2,
       "response contained no message frame",
       hasGrpcStatus ? undefined : httpResponse.status,
     );
+  }
+  if (!hasGrpcStatus) {
+    throw new GrpcWebError(2, "response missing grpc-status trailer", httpResponse.status);
   }
   return responseMessage;
 }

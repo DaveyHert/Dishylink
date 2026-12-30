@@ -80,26 +80,58 @@ export const APP_ENTRY_URL = `${SCHEME}://${HOST}/index.html`;
  */
 const DEVICE_TIMEOUT_MS = 10_000;
 
+const GRPC_HANDLE_PATH = "/SpaceX.API.Device.Device/Handle";
+const CELESTRAK_TLE_PATH = "/NORAD/elements/supplemental/sup-gp.php";
+
+const RENDERER_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self' https://speed.cloudflare.com https://get.geojs.io",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
 /**
  * Forward a renderer request to a LAN or web origin from the main process. The
  * dish returns an empty 200 to any request carrying a Referer/Origin it does not
- * recognize, so those are dropped rather than forwarded; the host header is left to
- * net.fetch to set for the real target.
+ * recognize, so those are dropped rather than forwarded; cookies and auth
+ * headers are stripped so nothing leaks to external or LAN targets.
  */
 async function forwardable(request: Request): Promise<RequestInit> {
   const headers = new Headers(request.headers);
   headers.delete("referer");
   headers.delete("origin");
   headers.delete("host");
+  headers.delete("cookie");
+  headers.delete("authorization");
+  headers.delete("proxy-authorization");
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   return {
     method: request.method,
     headers,
+    redirect: "manual",
     // Captured as bytes, not left as the request's stream, so it can be sent
     // more than once — a body may only be read once, and the router below may
     // have to send the same call to a second address.
     body: hasBody ? await request.arrayBuffer() : undefined,
   };
+}
+
+function sanitizeProxyResponse(response: Response, forcedContentType?: string): Response {
+  const headers = new Headers(response.headers);
+  headers.delete("set-cookie");
+  headers.set("x-content-type-options", "nosniff");
+  if (forcedContentType) headers.set("content-type", forcedContentType);
+  const body =
+    response.status === 204 || response.status === 205 || response.status === 304
+      ? null
+      : response.body;
+  return new Response(body, { status: response.status, statusText: response.statusText, headers });
 }
 
 async function chargingLanBytes(
@@ -122,7 +154,7 @@ async function chargingLanBytes(
       }),
     )
     .catch(() => {});
-  return response;
+  return sanitizeProxyResponse(response, "application/grpc-web+proto");
 }
 
 function headerBytes(headers: Headers): number {
@@ -141,7 +173,10 @@ async function proxy(
   chargeToRecorder = false,
 ): Promise<Response> {
   const init = await forwardable(request);
-  if (!chargeToRecorder) return net.fetch(targetUrl, init);
+  if (!chargeToRecorder) {
+    const response = await net.fetch(targetUrl, init);
+    return sanitizeProxyResponse(response, "text/plain; charset=utf-8");
+  }
   init.signal = AbortSignal.timeout(DEVICE_TIMEOUT_MS);
   return chargingLanBytes(
     () => targetUrl,
@@ -191,8 +226,14 @@ async function serveStatic(rendererRoot: string, pathname: string): Promise<Resp
   const filePath = withinBundle ? resolved : join(rendererRoot, "index.html");
   try {
     const body = await readFile(filePath);
-    const type = CONTENT_TYPES[extname(filePath)] ?? "application/octet-stream";
-    return new Response(body, { headers: { "content-type": type } });
+    const ext = extname(filePath);
+    const type = CONTENT_TYPES[ext] ?? "application/octet-stream";
+    const headers: Record<string, string> = {
+      "content-type": type,
+      "x-content-type-options": "nosniff",
+    };
+    if (ext === ".html") headers["content-security-policy"] = RENDERER_CSP;
+    return new Response(body, { headers });
   } catch {
     // A missing asset is a real 404; a missing route falls through to the app.
     if (extname(filePath)) return new Response("Not found", { status: 404 });
@@ -212,16 +253,34 @@ export function handleAppProtocol(
 ): void {
   protocol.handle(SCHEME, (request) => {
     const url = new URL(request.url);
+    if (url.host !== HOST) return new Response("Forbidden", { status: 403 });
     const { pathname, search } = url;
 
     if (pathname.startsWith("/dishy/")) {
-      return proxy(request, dishOrigin() + pathname.slice("/dishy".length) + search, true);
+      const upstreamPath = pathname.slice("/dishy".length);
+      if (request.method !== "POST" || upstreamPath !== GRPC_HANDLE_PATH || search !== "") {
+        return new Response("Forbidden", { status: 403 });
+      }
+      return proxy(request, dishOrigin() + upstreamPath, true);
     }
     if (pathname.startsWith("/router/")) {
-      return proxyRouter(request, pathname.slice("/router".length) + search);
+      const upstreamPath = pathname.slice("/router".length);
+      if (request.method !== "POST" || upstreamPath !== GRPC_HANDLE_PATH || search !== "") {
+        return new Response("Forbidden", { status: 403 });
+      }
+      return proxyRouter(request, upstreamPath);
     }
     if (pathname.startsWith("/celestrak/")) {
-      return proxy(request, CELESTRAK_ORIGIN + pathname.slice("/celestrak".length) + search);
+      const upstreamPath = pathname.slice("/celestrak".length);
+      if (
+        request.method !== "GET" ||
+        upstreamPath !== CELESTRAK_TLE_PATH ||
+        url.searchParams.get("FILE") !== "starlink" ||
+        url.searchParams.get("FORMAT") !== "tle"
+      ) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      return proxy(request, `${CELESTRAK_ORIGIN}${CELESTRAK_TLE_PATH}?FILE=starlink&FORMAT=tle`);
     }
     // The collector and the cloud client both run in this process and answer here.
     if (pathname.startsWith("/api/")) {

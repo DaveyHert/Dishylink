@@ -5,7 +5,7 @@ import { NotificationThrottle, describeTransition } from "@core/alertNotificatio
 import type { AlertTransition } from "@core/alertEngine";
 import type { AlertSeverity, AlertState } from "@core/alertDefinitions";
 import { routeApiRequest } from "../lib/apiRouter";
-import { accountSignedIn, handleCloudRequest } from "../lib/cloudHandler";
+import { accountSignedIn, handleCloudRequest, hydrateCloudSession } from "../lib/cloudHandler";
 import type { MeterHost } from "../lib/meterHost";
 import { IndexedDbHistory } from "../lib/history";
 import { singleFlight } from "../lib/singleFlight";
@@ -290,16 +290,23 @@ export default defineBackground(() => {
       });
     }
     if (request.type !== "api") return false;
-    return IndexedDbHistory.open().then((store) =>
-      routeApiRequest(
+    return (async () => {
+      if (
+        request.path!.startsWith("/api/clients/meters") ||
+        request.path!.startsWith("/api/clients/groups")
+      ) {
+        await hydrateCloudSession();
+      }
+      const store = await IndexedDbHistory.open();
+      return routeApiRequest(
         store,
         request.path!,
         new Date(),
         request.method ?? "GET",
         request.body as string | undefined,
         meterHost,
-      ),
-    );
+      );
+    })();
   });
 
   // Saved bounds are restored on the next open, so the window returns where the
@@ -335,6 +342,7 @@ export default defineBackground(() => {
   // stored so the dashboard can show whether collection is currently reaching the
   // dish, and the tick is also what notices an alert worth announcing.
   const drain = async () => {
+    await Promise.all([loadRouterAddress(), hydrateCloudSession()]);
     const { status, alerts, active } = await drainOnce(meterHost);
     await browser.storage.local.set({ [LAST_DRAIN_KEY]: status });
     await rememberActive(active);

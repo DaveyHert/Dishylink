@@ -82,7 +82,8 @@ export async function routeApiRequest(
 
   // The dish's raw 1 Hz window, so the main charts backfill on reload.
   if (url.pathname === "/api/samples") {
-    const minutes = Math.min(360, Math.max(1, Number(url.searchParams.get("minutes") ?? 360)));
+    const rawMinutes = Number(url.searchParams.get("minutes") ?? 360);
+    const minutes = Math.min(360, Math.max(1, Number.isFinite(rawMinutes) ? rawMinutes : 360));
     return { status: 200, body: { samples: await store.readSamples(minutes, now.getTime()) } };
   }
 
@@ -121,14 +122,14 @@ export async function routeApiRequest(
       const going = rules.filter(isGoing);
       const kept = rules.filter((rule) => !isGoing(rule));
       const removed = kept.length !== rules.length;
+      const groupsBefore = await store.readDeviceGroups();
       if (removed) await store.writeMeterRules(kept);
       // A member's rule is the group's, and the projection would write it straight
       // back on the next drain. Unmetering the device means leaving every group
       // that names it, not only the one whose rule was read first.
       if (client && !ownOnly && going.some((rule) => rule.groupId !== undefined)) {
-        const groups = await store.readDeviceGroups();
         await store.writeDeviceGroups(
-          groups
+          groupsBefore
             .map((group) =>
               group.memberKeys.includes(client)
                 ? { ...group, memberKeys: group.memberKeys.filter((key) => key !== client) }
@@ -140,12 +141,22 @@ export async function routeApiRequest(
         );
       }
       // The block the device is under is lifted by the next drain, which finds it
-      // with no rule holding it.
+      // with no rule holding it. One member leaving a shared group does not
+      // retire the group's alert while another member is still announcing it.
       const names = await meterNames(store);
-      const groupsById = new Map(
-        (await store.readDeviceGroups()).map((group) => [group.groupId, group]),
-      );
-      for (const rule of going)
+      const groupsById = new Map(groupsBefore.map((group) => [group.groupId, group]));
+      for (const rule of going) {
+        if (
+          announcesAsGroup(rule) &&
+          kept.some(
+            (other) =>
+              other.groupId === rule.groupId &&
+              other.clientKey !== rule.clientKey &&
+              other.reachedAtMs !== undefined,
+          )
+        ) {
+          continue;
+        }
         await retireMeterAlert(
           store,
           rule,
@@ -153,6 +164,7 @@ export async function routeApiRequest(
           now.getTime(),
           groupsById,
         );
+      }
       return { status: 200, body: { removed } };
     }
     if (method === "POST") {
@@ -290,10 +302,25 @@ export async function routeApiRequest(
     );
     await store.writeMeterRules(written);
     // The block is lifted by the next drain: a restarted rule holds nothing, and
-    // a device no rule holds is owed a release.
+    // a device no rule holds is owed a release. Retire any open announcement now.
     const names = await meterNames(store);
-    const sharedUsage = sharedUsageByGroup(written);
     const held = await store.readDeviceGroups();
+    const groupsById = new Map(held.map((entry) => [entry.groupId, entry]));
+    const retiredSubjects = new Set<string>();
+    for (const rule of restarting) {
+      if (rule.reachedAtMs === undefined) continue;
+      const subject = announcementSubject(rule);
+      if (retiredSubjects.has(subject)) continue;
+      retiredSubjects.add(subject);
+      await retireMeterAlert(
+        store,
+        rule,
+        meterDeviceName(names, rule.clientKey),
+        now.getTime(),
+        groupsById,
+      );
+    }
+    const sharedUsage = sharedUsageByGroup(written);
     const pauses = new Map((await store.readDevicePauses()).map((p) => [p.clientKey, p]));
     return {
       status: 200,
@@ -373,7 +400,8 @@ export async function routeApiRequest(
   // already hold the minute rows, so those get only samples; `totals` ride the
   // slower beat, sent when asked or on a fresh (no-`since`) read.
   if (url.pathname === "/api/clients") {
-    const hours = Math.min(6, Math.max(1, Number(url.searchParams.get("hours") ?? 6)));
+    const rawHours = Number(url.searchParams.get("hours") ?? 6);
+    const hours = Math.min(6, Math.max(1, Number.isFinite(rawHours) ? rawHours : 6));
     const key = url.searchParams.get("client") ?? undefined;
     const wantSamples = url.searchParams.get("samples") === "1";
     const sinceMs = Number(url.searchParams.get("since") ?? 0) || undefined;
@@ -461,10 +489,9 @@ function groupFromParams(
     memberKeys,
     allocationBytes: Number.isFinite(allocationBytes) ? Math.max(0, allocationBytes) : 0,
     autoPause: params.get("autoPause") !== "0",
-    // A countdown runs from its own start, so the cycle it is written on is one
-    // that does not move that start under it. Matched to what the projected rules
-    // carry, or their terms would read as changed on every drain.
-    cycle: countdownMs === null ? cycle : { kind: "once" },
+    // A countdown keeps its own start time, so the allowance cycle beside it
+    // stands as written rather than being flattened to "once".
+    cycle,
     // Matches the form's own default, so a write naming no mode never means one
     // thing here and another on the card that sent it.
     mode: params.get("mode") === "pooled" ? "pooled" : "perMember",

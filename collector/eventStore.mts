@@ -45,7 +45,17 @@ export class EventStore {
 
   constructor(private readonly filePath: string) {
     ensureParentDirectory(filePath);
-    for (const event of loadJsonLines<StoredEvent>(filePath)) this.events.set(keyOf(event), event);
+    for (const event of loadJsonLines<StoredEvent>(
+      filePath,
+      (row) =>
+        typeof row.startMs === "number" &&
+        Number.isFinite(row.startMs) &&
+        typeof row.durationMs === "number" &&
+        Number.isFinite(row.durationMs) &&
+        typeof row.cause === "string",
+    )) {
+      this.events.set(keyOf(event), event);
+    }
   }
 
   private flush(): void {

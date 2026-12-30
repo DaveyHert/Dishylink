@@ -37,11 +37,24 @@ session is created or stored.
 
 ## Third parties
 
-The one exception to "never leaves your machine": the in-app speed test
-measures your connection against Cloudflare's public speed-test
-infrastructure, the same way any browser-based speed test does. That request
-carries no personal data beyond what any internet connection to Cloudflare
-already involves.
+Dishylink has no backend of its own, but a few optional or background features
+contact public third-party services directly from your machine:
+
+- **Cloudflare speed test** (`speed.cloudflare.com`): when you run the in-app
+  speed test, it measures your connection against Cloudflare's public
+  speed-test infrastructure.
+- **CelesTrak** (`celestrak.org`): when the sky / satellite view is active, the
+  app fetches Starlink's public orbital ephemeris (TLE) file so it can compute
+  satellite positions locally. Your coordinates are never sent to CelesTrak.
+- **GeoJS** (`get.geojs.io`): only if you click the opt-in IP location button
+  in the sky view, the app asks GeoJS for an approximate city-level location
+  derived from your public IP address.
+- **GitHub Releases** (`github.com`): the desktop app checks Dishylink's public
+  GitHub Releases feed to notify you of and download app updates.
+
+None of these requests include your dish telemetry, device list, or Starlink
+account credentials — only what a standard HTTPS request from your IP already
+involves.
 
 ## Open source
 

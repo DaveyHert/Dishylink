@@ -129,10 +129,11 @@ export async function handleApiRequest(request: Request): Promise<Response> {
   if (!handleRequest) return new Response("collector not started", { status: 503 });
 
   const url = new URL(request.url);
-  const headers: Record<string, string> = { origin: "http://localhost" };
+  const headers: Record<string, string> = {};
   request.headers.forEach((value, key) => {
     headers[key] = value;
   });
+  headers.origin = "http://localhost";
   const nodeRequest = {
     url: url.pathname + url.search,
     method: request.method,
@@ -150,9 +151,11 @@ export async function handleApiRequest(request: Request): Promise<Response> {
       },
       end(body?: string | Buffer) {
         if (body) chunks.push(Buffer.from(body));
+        const status = nodeResponse.statusCode;
+        const nullBody = status === 204 || status === 205 || status === 304;
         resolve(
-          new Response(Buffer.concat(chunks), {
-            status: nodeResponse.statusCode,
+          new Response(nullBody ? null : Buffer.concat(chunks), {
+            status,
             headers: responseHeaders,
           }),
         );

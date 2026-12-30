@@ -11,7 +11,7 @@
 // anything has to catch: if nothing holds the device any more, the release is
 // owed, and the scan that notices costs one pass over the rules.
 
-import { ruleHoldsDevice, type MeterRule } from "./dataMeter";
+import { ruleHoldsDevice, ruleKey, type IdentityResolver, type MeterRule } from "./dataMeter";
 
 /** How a device's block stands with the router, so a write that failed is never
  *  reported as an enforced limit. */
@@ -41,10 +41,14 @@ export interface DevicePause {
    *
    * Its own fact rather than something read off `state`: the rules go on holding
    * it, so without this the very next poll would find a device owed a pause and
-   * overrule the person who just freed it. It stands until every rule has let go,
-   * and a rule that holds the device after that pauses it again as normal.
+   * overrule the person who just freed it. It stands until the overruled rules
+   * have let go, and any other or later rule that holds the device pauses it as normal.
    */
   overridden?: boolean;
+  /** The specific `ruleKey`s holding the device when the user unpaused it by hand.
+   *  Absent only on legacy snapshots; when present, a different rule (such as a
+   *  bedtime schedule or a new timer) still enforces as normal. */
+  overriddenRules?: string[];
 }
 
 export type DevicePauses = ReadonlyMap<string, DevicePause>;
@@ -52,6 +56,20 @@ export type DevicePauses = ReadonlyMap<string, DevicePause>;
 /** Whether anything at all still holds this device. */
 export function deviceHeld(rules: readonly MeterRule[], clientKey: string): boolean {
   return rules.some((rule) => rule.clientKey === clientKey && ruleHoldsDevice(rule));
+}
+
+/** Whether any auto-pausing rule currently holds this device. */
+export function deviceEnforced(rules: readonly MeterRule[], clientKey: string): boolean {
+  return rules.some(
+    (rule) => rule.clientKey === clientKey && rule.autoPause && ruleHoldsDevice(rule),
+  );
+}
+
+/** Keys of every auto-pausing rule currently holding this device. */
+export function enforcingRuleKeys(rules: readonly MeterRule[], clientKey: string): string[] {
+  return rules
+    .filter((rule) => rule.clientKey === clientKey && rule.autoPause && ruleHoldsDevice(rule))
+    .map(ruleKey);
 }
 
 /** Devices some rule holds and that enforce it. A rule watching without pausing
@@ -64,7 +82,7 @@ export function devicesOwedPause(rules: readonly MeterRule[]): string[] {
 }
 
 /** Whether a write of this kind is due now: the first one always, a repeat only
- *  once the retry window has passed. */
+ *  once the retry window has passed (or if the clock jumped backwards). */
 function dueNow(
   pause: DevicePause | undefined,
   kind: DevicePause["attempted"],
@@ -72,13 +90,24 @@ function dueNow(
   retryMs: number,
 ): boolean {
   if (!pause || pause.attempted !== kind) return true;
-  return nowMs - (pause.checkedMs ?? 0) >= retryMs;
+  const checkedMs = pause.checkedMs ?? 0;
+  return nowMs < checkedMs || nowMs - checkedMs >= retryMs;
 }
 
 /** A write that never came back. One in flight settles in seconds, so past the
- *  whole retry window nothing is waiting on it. */
+ *  whole retry window (or after a backward clock jump) nothing is waiting on it. */
 function stalled(pause: DevicePause, nowMs: number, retryMs: number): boolean {
-  return nowMs - (pause.checkedMs ?? 0) >= retryMs;
+  const checkedMs = pause.checkedMs ?? 0;
+  return nowMs < checkedMs || nowMs - checkedMs >= retryMs;
+}
+
+function sameStringList(
+  a: readonly string[] | undefined,
+  b: readonly string[] | undefined,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  return a.every((value, index) => value === b[index]);
 }
 
 /**
@@ -86,8 +115,9 @@ function stalled(pause: DevicePause, nowMs: number, retryMs: number): boolean {
  *
  * A write in flight settles in seconds, so a "pending" older than the whole retry
  * window never came back and is as stalled as one that failed outright. A device
- * someone unpaused by hand reads as "none" and is not here: their release stands
- * until something else holds the device again.
+ * someone unpaused by hand reads as "none" and is not here while only the
+ * overruled rules hold it: their release stands until another rule holds it or
+ * the overruled hold ends and a new one begins.
  *
  * A write the router has never been seen acting on is owed another one. The
  * account taking it is not the router applying it, and without this a block that
@@ -102,7 +132,11 @@ export function pausesOwed(
 ): string[] {
   return devicesOwedPause(rules).filter((clientKey) => {
     const pause = pauses.get(clientKey);
-    if (pause?.overridden) return false;
+    if (pause?.overridden) {
+      if (pause.overriddenRules === undefined) return false;
+      const active = enforcingRuleKeys(rules, clientKey);
+      if (active.every((key) => pause.overriddenRules!.includes(key))) return false;
+    }
     const state = pause?.state ?? "none";
     if (state === "applied" && pause?.confirmedMs !== undefined) return false;
     // Never written for at all, so the first attempt is owed now rather than
@@ -116,33 +150,48 @@ export function pausesOwed(
  * Records with an override that has outlived what it was overruling.
  *
  * The person's release stands for as long as the rules that were holding the
- * device do. Once they have all let go, the override means nothing — and leaving
+ * device do. Once they have let go, the override means nothing — and leaving
  * it would keep the device exempt from the next limit it reaches.
  */
 export function clearSettledOverrides(
   pauses: DevicePauses,
   rules: readonly MeterRule[],
 ): DevicePauses {
-  const going = [...pauses.values()].filter(
-    (pause) => pause.overridden && !deviceHeld(rules, pause.clientKey),
-  );
-  if (going.length === 0) return pauses;
-  const next = new Map(pauses);
-  for (const pause of going) {
+  let next: Map<string, DevicePause> | null = null;
+  for (const pause of pauses.values()) {
+    if (!pause.overridden) continue;
+    if (pause.overriddenRules !== undefined) {
+      const active = new Set(enforcingRuleKeys(rules, pause.clientKey));
+      const remaining = pause.overriddenRules.filter((key) => active.has(key));
+      if (remaining.length === pause.overriddenRules.length && remaining.length > 0) continue;
+      next ??= new Map(pauses);
+      const kept = { ...pause };
+      if (remaining.length === 0) {
+        delete kept.overridden;
+        delete kept.overriddenRules;
+      } else {
+        kept.overriddenRules = remaining;
+      }
+      next.set(pause.clientKey, kept);
+      continue;
+    }
+    if (deviceEnforced(rules, pause.clientKey)) continue;
+    next ??= new Map(pauses);
     const kept = { ...pause };
     delete kept.overridden;
     next.set(pause.clientKey, kept);
   }
-  return next;
+  return next ?? pauses;
 }
 
 /**
- * Devices the router is holding that no rule holds any more.
+ * Devices the router is holding that no auto-pausing rule holds any more.
  *
- * This is the whole release path. Every way a device stops being metered — the
- * cycle rolling, a window opening, an allowance raised, a rule deleted, a group
- * edited, a member moved to another group — ends in no rule holding it, and is
- * answered here rather than by whichever code path made the change.
+ * This is the whole release path. Every way a device stops being enforced — the
+ * cycle rolling, a window opening, an allowance raised, auto-pause turned off, a
+ * rule deleted, a group edited, a member moved to another group — ends in no
+ * enforcing rule holding it, and is answered here rather than by whichever code
+ * path made the change.
  *
  * A stalled "pending" counts as held: the write may have reached the router
  * before the reply was lost, and `pausesOwed` retries one only while a rule is
@@ -161,10 +210,56 @@ export function releasesOwed(
     const blocked =
       pause.state === "applied" || (pause.state === "pending" && stalled(pause, nowMs, retryMs));
     if (!blocked) continue;
-    if (deviceHeld(rules, pause.clientKey)) continue;
+    if (deviceEnforced(rules, pause.clientKey)) continue;
     if (dueNow(pause, "release", nowMs, retryMs)) owed.push(pause.clientKey);
   }
   return owed;
+}
+
+/**
+ * Move pause records onto the identities their devices now answer to, matching
+ * `resolveRuleKeys`. If two merged keys each hold a record, prefer an active
+ * block (`applied` / `pending`) over `none`, or the fresher attempt.
+ */
+export function resolvePauseKeys(pauses: DevicePauses, resolver: IdentityResolver): DevicePauses {
+  const rank = (state: PauseState): number =>
+    state === "applied" ? 3 : state === "pending" ? 2 : state === "failed" ? 1 : 0;
+  let changed = false;
+  const kept = new Map<string, DevicePause>();
+  for (const pause of pauses.values()) {
+    const clientKey = resolver.resolveKey(pause.clientKey);
+    const overriddenRules = pause.overriddenRules?.map((key) => {
+      const sep = key.indexOf(":");
+      if (sep === -1) return key;
+      const prefix = key.slice(0, sep);
+      const member = key.slice(sep + 1);
+      return `${prefix}:${resolver.resolveKey(member)}`;
+    });
+    const moved =
+      clientKey === pause.clientKey && sameStringList(overriddenRules, pause.overriddenRules)
+        ? pause
+        : {
+            ...pause,
+            clientKey,
+            ...(overriddenRules === undefined ? {} : { overriddenRules }),
+          };
+    if (moved !== pause) changed = true;
+    const held = kept.get(clientKey);
+    if (!held) {
+      kept.set(clientKey, moved);
+      continue;
+    }
+    changed = true;
+    const movedRank = rank(moved.state);
+    const heldRank = rank(held.state);
+    if (
+      movedRank > heldRank ||
+      (movedRank === heldRank && (moved.checkedMs ?? 0) >= (held.checkedMs ?? 0))
+    ) {
+      kept.set(clientKey, moved);
+    }
+  }
+  return changed ? kept : pauses;
 }
 
 /**
@@ -229,6 +324,7 @@ export function notePause(
     held.error === next.error &&
     held.attempted === next.attempted &&
     held.overridden === next.overridden &&
+    sameStringList(held.overriddenRules, next.overriddenRules) &&
     held.confirmedMs === next.confirmedMs &&
     held.checkedMs === next.checkedMs
   )

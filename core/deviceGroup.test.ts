@@ -439,4 +439,28 @@ describe("groupsForDevice", () => {
       "old",
     ]);
   });
+
+  it("given: a tripped pooled group switched to perMember, should: release members under their own cap", () => {
+    const pooled = group({ mode: "pooled", allocationBytes: 10 * GB });
+    const initial = projectGroupRules({
+      groups: [pooled],
+      rules: [],
+      counters: counters({ [TABLET]: 0, [CONSOLE]: 0 }),
+      nowMs: T0,
+    });
+    const tripped = evaluateMeters(
+      initial,
+      counters({ [TABLET]: 8 * GB, [CONSOLE]: 3 * GB }),
+      T0 + 60_000,
+    ).rules;
+    expect(tripped.every((r) => r.actedThisCycle)).toBe(true);
+
+    const switched = projectGroupRules({
+      groups: [{ ...pooled, mode: "perMember", updatedMs: T0 + 120_000 }],
+      rules: tripped,
+      counters: counters({ [TABLET]: 8 * GB, [CONSOLE]: 3 * GB }),
+      nowMs: T0 + 120_000,
+    });
+    expect(switched.every((r) => !r.actedThisCycle)).toBe(true);
+  });
 });

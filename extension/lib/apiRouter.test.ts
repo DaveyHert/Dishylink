@@ -838,13 +838,13 @@ describe("routeApiRequest", () => {
     expect((await store.readDeviceGroups())[0]!.memberKeys).toEqual(["42"]);
   });
 
-  it("holds a countdown on a cycle that cannot move its start", async () => {
+  it("keeps the allowance cycle when a countdown rides beside it", async () => {
     const store = await pairedStore();
     await saveGroup(store, { cycle: "daily", countdown: String(2 * 3_600_000) });
     const group = (await store.readDeviceGroups())[0]!;
-    expect(group.cycle).toEqual({ kind: "once" });
+    expect(group.cycle).toEqual({ kind: "daily" });
     expect(group.countdownMs).toBe(2 * 3_600_000);
-    // Or the projection would read the terms as changed on every drain.
+    // The countdown keeps its own start, so the allowance cycle stays intact.
     expect((await store.readMeterRules()).every((rule) => rule.countdownMs === 2 * 3_600_000)).toBe(
       true,
     );

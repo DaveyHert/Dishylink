@@ -20,7 +20,7 @@ describe("support menu links", () => {
       requestFeature: "https://buymeacoffee.com/daveyhert/e/591024",
       contact: "mailto:hello@dishylink.com",
       x: "https://x.com/daveyhert",
-      linkedin: "http://linkedin.com/in/daveyhert/",
+      linkedin: "https://linkedin.com/in/daveyhert/",
       privacyPolicy: "https://github.com/DaveyHert/dishylink/blob/master/PRIVACY.md",
       disclaimer: "https://github.com/DaveyHert/dishylink/blob/master/DISCLAIMER.md",
       jobmateFromSupportMenu:

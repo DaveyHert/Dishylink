@@ -52,14 +52,27 @@ export function clearSavedLocation(): void {
 }
 
 /**
- * Parse pasted coordinates: "6.5244, 3.3792", "6.5244 3.3792", including
- * the degree-suffixed forms Google Maps copies.
+ * Parse pasted decimal coordinates: "6.5244, 3.3792", "6.5244 3.3792",
+ * "33.8688° S, 151.2093° E", or negative-signed forms. DMS strings containing
+ * minutes/seconds symbols are rejected rather than mis-parsed as lat/lon.
  */
 export function parseCoordinateText(coordinateText: string): ObserverLocation | null {
-  const numbers = coordinateText.match(/-?\d+(?:\.\d+)?/g);
-  if (!numbers || numbers.length < 2) return null;
-  const latitude = Number(numbers[0]);
-  const longitude = Number(numbers[1]);
+  const trimmed = coordinateText.trim();
+  // Degrees-minutes-seconds strings carry prime/quote marks and 3+ numbers;
+  // taking the first two numbers would turn degrees & minutes into lat & lon.
+  if (/['′"″]/.test(trimmed)) return null;
+  const match = trimmed.match(
+    /^([+-]?\d+(?:\.\d+)?)\s*°?\s*([NSns])?\s*[,\s]\s*([+-]?\d+(?:\.\d+)?)\s*°?\s*([EWew])?$/,
+  );
+  if (!match) return null;
+  let latitude = Number(match[1]);
+  const latHemi = match[2]?.toUpperCase();
+  let longitude = Number(match[3]);
+  const lonHemi = match[4]?.toUpperCase();
+  if (latHemi === "S") latitude = -Math.abs(latitude);
+  else if (latHemi === "N") latitude = Math.abs(latitude);
+  if (lonHemi === "W") longitude = -Math.abs(longitude);
+  else if (lonHemi === "E") longitude = Math.abs(longitude);
   if (!Number.isFinite(latitude) || Math.abs(latitude) > 90) return null;
   if (!Number.isFinite(longitude) || Math.abs(longitude) > 180) return null;
   return { latitudeDeg: latitude, longitudeDeg: longitude, altitudeM: 0 };

@@ -45,7 +45,7 @@ const CELL_PARTIAL = 2;
 const CELL_OBSTRUCTED = 3;
 
 function quantizeCell(fractionUsable: number): number {
-  if (fractionUsable < 0) return CELL_UNMAPPED;
+  if (!Number.isFinite(fractionUsable) || fractionUsable < 0) return CELL_UNMAPPED;
   const obstructed = 1 - fractionUsable;
   if (obstructed <= OBSTRUCTED_FRACTION_FLOOR) return CELL_CLEAR;
   return obstructed <= PARTIAL_FRACTION_CEILING ? CELL_PARTIAL : CELL_OBSTRUCTED;

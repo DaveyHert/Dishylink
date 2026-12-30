@@ -137,6 +137,7 @@ export function DangerAction({
   slideLabel,
   warning,
   disabled = false,
+  onArm,
   onRun,
 }: {
   title: string;
@@ -147,6 +148,8 @@ export function DangerAction({
   warning?: string;
   /** Shown but not runnable, for an action whose device is not answering. */
   disabled?: boolean;
+  /** Called at the moment the user arms the confirmation, so callers can snapshot transport/target. */
+  onArm?: () => void;
   onRun: () => Promise<string>;
 }) {
   const { t } = useTranslation();
@@ -157,6 +160,7 @@ export function DangerAction({
   const armedRef = useScrollIntoViewWhen<HTMLDivElement>(armed);
 
   const run = async () => {
+    if (disabled || busy) return;
     setBusy(true);
     try {
       setResult(await onRun());
@@ -182,8 +186,11 @@ export function DangerAction({
                   label={slideLabel}
                   busyLabel={busy ? t("common.sending") : t("common.confirmContinue")}
                   tone='danger'
+                  disabled={disabled}
                   busy={confirming || busy}
-                  onConfirm={() => setConfirming(true)}
+                  onConfirm={() => {
+                    if (!disabled) setConfirming(true);
+                  }}
                 />
                 {warning && (
                   <Callout tone='error' icon='warning'>
@@ -204,14 +211,21 @@ export function DangerAction({
           <button
             className={actionButton("subtle")}
             disabled={disabled}
-            onClick={() => setArmed(true)}
+            onClick={() => {
+              onArm?.();
+              setArmed(true);
+            }}
           >
             {buttonLabel}
           </button>
         ) : (
           <>
             {!slideLabel && (
-              <button className={actionButton("danger")} disabled={busy} onClick={() => void run()}>
+              <button
+                className={actionButton("danger")}
+                disabled={disabled || busy}
+                onClick={() => void run()}
+              >
                 {busy ? t("common.sending") : confirmLabel}
               </button>
             )}
@@ -250,7 +264,7 @@ export function DangerAction({
             <Button
               variant='destructive'
               className='cursor-pointer sm:min-w-28'
-              disabled={busy}
+              disabled={disabled || busy}
               onClick={() => void run()}
             >
               {busy ? t("common.sending") : confirmLabel}

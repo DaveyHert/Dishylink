@@ -55,7 +55,14 @@ export class AlertStore {
 
   constructor(private readonly filePath: string) {
     ensureParentDirectory(filePath);
-    this.episodes = loadJsonLines<AlertEpisode>(filePath);
+    this.episodes = loadJsonLines<AlertEpisode>(
+      filePath,
+      (row) =>
+        typeof row.source === "string" &&
+        typeof row.key === "string" &&
+        typeof row.startMs === "number" &&
+        Number.isFinite(row.startMs),
+    );
   }
 
   private flush(): void {

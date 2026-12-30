@@ -143,7 +143,7 @@ describe("createCloudHandler pauseClient", () => {
         return {
           status: 200,
           ok: true,
-          headers: { get: () => null },
+          headers: { get: (name: string) => (name === "grpc-status" ? "0" : null) },
           arrayBuffer: async () => responseFrame.buffer,
         } as unknown as Response;
       }),
@@ -183,7 +183,7 @@ describe("createCloudHandler pauseClient", () => {
         return {
           status: 200,
           ok: true,
-          headers: { get: () => null },
+          headers: { get: (name: string) => (name === "grpc-status" ? "0" : null) },
           arrayBuffer: async () => responseFrame.buffer,
         } as unknown as Response;
       },
@@ -282,7 +282,7 @@ describe("createCloudHandler pauseClient", () => {
       return {
         status: 200,
         ok: true,
-        headers: { get: () => null },
+        headers: { get: (name: string) => (name === "grpc-status" ? "0" : null) },
         arrayBuffer: async () => responseFrame.buffer,
       } as unknown as Response;
     });
@@ -346,7 +346,7 @@ describe("createCloudHandler updateDishConfig", () => {
       return {
         status: 200,
         ok: true,
-        headers: { get: () => null },
+        headers: { get: (name: string) => (name === "grpc-status" ? "0" : null) },
         arrayBuffer: async () => responseFrame.buffer,
       } as unknown as Response;
     }) as typeof fetch;
@@ -593,7 +593,7 @@ describe("updateRouterConfig", () => {
       ({
         status: 200,
         ok: true,
-        headers: { get: () => null },
+        headers: { get: (name: string) => (name === "grpc-status" ? "0" : null) },
         arrayBuffer: async () => new Uint8Array([0, 0, 0, 0, 0]).buffer,
       }) as unknown as Response;
     const inner = gateway(async (init) => {
@@ -677,7 +677,7 @@ describe("updateRouterConfig", () => {
         return {
           status: 200,
           ok: true,
-          headers: { get: () => null },
+          headers: { get: (name: string) => (name === "grpc-status" ? "0" : null) },
           arrayBuffer: async () => new Uint8Array([0, 0, 0, 0, 0]).buffer,
         } as unknown as Response;
       }),
@@ -925,7 +925,7 @@ describe("updateRouterConfig", () => {
           ({
             status: 200,
             ok: true,
-            headers: { get: () => null },
+            headers: { get: (name: string) => (name === "grpc-status" ? "0" : null) },
             arrayBuffer: async () => new Uint8Array([0, 0, 0, 0, 0]).buffer,
           }) as unknown as Response,
       ),
@@ -976,7 +976,7 @@ describe("router reads over the gateway", () => {
     ({
       status: 200,
       ok: true,
-      headers: { get: () => null },
+      headers: { get: (name: string) => (name === "grpc-status" ? "0" : null) },
       arrayBuffer: async () => new Uint8Array([0, 0, 0, 0, 0]).buffer,
     }) as unknown as Response;
 
@@ -1156,5 +1156,76 @@ describe("createCloudHandler token refresh keeps every cookie Starlink sets", ()
 
     expect((await handler.handle("/cloud/account")).status).toBe(200);
     expect(saved).toHaveLength(0);
+  });
+
+  it("does not resurrect a cookie if disconnect() runs while a token refresh is in flight", async () => {
+    let stored: string | null = SESSION;
+    const saved: string[] = [];
+    let releaseRefresh!: () => void;
+    const net = backend();
+    const doFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const headers = init?.headers as Record<string, string> | undefined;
+      if (String(input) === AUTH_URL && !headers?.accept) {
+        await new Promise<void>((resolve) => {
+          releaseRefresh = resolve;
+        });
+        const response = await net.doFetch(input, init);
+        return {
+          ...response,
+          headers: { get: () => null, getSetCookie: () => FRESH_CHUNKS },
+        } as unknown as Response;
+      }
+      return net.doFetch(input, init);
+    }) as typeof fetch;
+
+    const handler = createCloudHandler({
+      fetch: doFetch,
+      readCookie: () => stored,
+      writeCookie: (cookie) => {
+        stored = cookie;
+        saved.push(cookie);
+      },
+      clearCookie: () => {
+        stored = null;
+      },
+      retryDelayMs: 0,
+    });
+
+    const pending = handler.handle("/cloud/account");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    handler.disconnect();
+    releaseRefresh();
+    const result = await pending;
+
+    expect(result.status).toBe(428);
+    expect(saved).toHaveLength(0);
+    expect(stored).toBeNull();
+  });
+
+  it("does not persist an invalid cookie when connect() fails validation", async () => {
+    let stored: string | null = null;
+    const handler = createCloudHandler({
+      fetch: async () => res(401),
+      readCookie: () => stored,
+      writeCookie: (cookie) => {
+        stored = cookie;
+      },
+      retryDelayMs: 0,
+    });
+
+    const result = await handler.connect("Starlink.Com.Sso=bad");
+    expect(result.status).toBe(428);
+    expect(stored).toBeNull();
+  });
+
+  it("treats a 3xx redirect as an expired session instead of following redirects with cookies", async () => {
+    const handler = createCloudHandler({
+      fetch: async () => res(302),
+      readCookie: () => SESSION,
+      retryDelayMs: 0,
+    });
+
+    const result = await handler.handle("/cloud/account");
+    expect(result.status).toBe(428);
   });
 });
