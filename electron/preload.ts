@@ -13,6 +13,7 @@ import {
   MENUBAR_THROUGHPUT_CHANNEL,
   HIDE_TRAY_ICON_CHANNEL,
   TRAY_ICON_STYLE_CHANNEL,
+  HIDE_DOCK_ICON_CHANNEL,
   UPDATE_STATE_CHANNEL,
 } from "./ipc";
 import type { UpdateState } from "./updater";
@@ -133,7 +134,7 @@ contextBridge.exposeInMainWorld("dishlink", {
       }
     : {}),
   // Hiding the tray icon only makes sense where it is a template glyph among
-  // others, so macOS only.
+  // others, and only macOS has a Dock, so macOS only.
   ...(process.platform === "darwin"
     ? {
         hideTrayIcon: (): Promise<boolean> => ipcRenderer.invoke("get-hide-tray-icon"),
@@ -160,6 +161,16 @@ contextBridge.exposeInMainWorld("dishlink", {
           ipcRenderer.on(TRAY_ICON_STYLE_CHANNEL, handler);
           return () => {
             ipcRenderer.off(TRAY_ICON_STYLE_CHANNEL, handler);
+          };
+        },
+        hideDockIcon: (): Promise<boolean> => ipcRenderer.invoke("get-hide-dock-icon"),
+        setHideDockIcon: (hidden: boolean): Promise<boolean> =>
+          ipcRenderer.invoke("set-hide-dock-icon", hidden),
+        onHideDockIcon: (listener: (hidden: boolean) => void): (() => void) => {
+          const handler = (_event: unknown, hidden: boolean): void => listener(hidden);
+          ipcRenderer.on(HIDE_DOCK_ICON_CHANNEL, handler);
+          return () => {
+            ipcRenderer.off(HIDE_DOCK_ICON_CHANNEL, handler);
           };
         },
       }

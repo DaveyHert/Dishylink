@@ -53,6 +53,9 @@ export interface Preferences {
   /** macOS menu-bar icon style. Ignored while `hideTrayIcon` is in effect. */
   trayIconStyle: "template" | "outline" | "original";
 
+  /** Keep the app out of the macOS Dock, leaving the menu bar as its only home. */
+  hideDockIcon: boolean;
+
   /**
    * The main window's last position and size, restored on launch so it reopens
    * where it was left. null until the window has moved or resized at least once.
@@ -97,6 +100,7 @@ const DEFAULTS: Preferences = {
   menuBarThroughput: process.platform === "darwin",
   hideTrayIcon: false,
   trayIconStyle: "original",
+  hideDockIcon: false,
   windowBounds: null,
   routerAddress: null,
   dishAddress: null,
@@ -153,6 +157,7 @@ export function preferences(): Preferences {
         parsed.trayIconStyle === "template" || parsed.trayIconStyle === "outline"
           ? parsed.trayIconStyle
           : "original",
+      hideDockIcon: typeof parsed.hideDockIcon === "boolean" ? parsed.hideDockIcon : false,
       windowBounds: isWindowBounds(parsed.windowBounds) ? parsed.windowBounds : null,
       routerAddress: storedAddress(parsed.routerAddress),
       dishAddress: storedAddress(parsed.dishAddress),
