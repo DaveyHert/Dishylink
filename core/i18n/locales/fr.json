@@ -454,6 +454,16 @@
     "message": "Le tableau de bord a rencontré une erreur d'affichage et n'a pas pu s'en remettre seul.",
     "reload": "Recharger"
   },
+  "contentFilter": {
+    "title": "Filtrage de contenu",
+    "description": "Ajoutez une couche de protection à votre réseau en bloquant les sites web connus pour être malveillants ou pour contenir du contenu pour adultes. Les appareils qui utilisent un VPN ou leurs propres réglages DNS ne sont pas filtrés.",
+    "off": "Aucun filtrage",
+    "malware": "Logiciels malveillants",
+    "malwareBody": "Filtre les contenus malveillants connus.",
+    "malwareAndAdult": "Logiciels malveillants et contenu pour adultes",
+    "malwareAndAdultBody": "Filtre les contenus pour adultes ou malveillants connus.",
+    "replaces": "Ceci remplace vos serveurs DNS personnalisés."
+  },
   "dns": {
     "title": "DNS personnalisé",
     "tip": "Le DNS personnalisé vous permet d'indiquer les adresses IPv4 ou IPv6 d'un ou plusieurs serveurs DNS alternatifs à utiliser pour les résolutions à la place de ceux de Starlink. Un serveur qui ne répond pas bloque les résolutions pour tous les appareils du réseau.",

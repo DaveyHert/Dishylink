@@ -454,6 +454,16 @@
     "message": "El panel tuvo un error de visualización y no pudo recuperarse por sí solo.",
     "reload": "Recargar"
   },
+  "contentFilter": {
+    "title": "Filtrado de contenido",
+    "description": "Añade una capa de protección a tu red bloqueando los sitios web conocidos por ser maliciosos o por tener contenido para adultos. Los dispositivos que usan una VPN o su propia configuración de DNS no se filtran.",
+    "off": "Sin filtrado",
+    "malware": "Malware",
+    "malwareBody": "Filtra el contenido malicioso conocido.",
+    "malwareAndAdult": "Malware y contenido para adultos",
+    "malwareAndAdultBody": "Filtra el contenido para adultos o malicioso conocido.",
+    "replaces": "Esto reemplaza tus servidores DNS personalizados."
+  },
   "dns": {
     "title": "DNS personalizado",
     "tip": "El DNS personalizado te permite indicar direcciones IPv4 o IPv6 de uno o más servidores DNS alternativos que se usarán para las consultas en lugar de los predeterminados de Starlink. Un servidor que no responda detiene las consultas de todos los dispositivos de la red.",

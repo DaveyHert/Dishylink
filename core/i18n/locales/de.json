@@ -451,6 +451,16 @@
     "message": "Das Dashboard ist auf einen Darstellungsfehler gestoßen und konnte sich nicht selbst erholen.",
     "reload": "Neu laden"
   },
+  "contentFilter": {
+    "title": "Inhaltsfilter",
+    "description": "Schützen Sie Ihr Netzwerk zusätzlich, indem Sie Websites blockieren, die als schädlich bekannt sind oder nicht jugendfreie Inhalte enthalten. Geräte, die ein VPN oder eigene DNS-Einstellungen verwenden, werden nicht gefiltert.",
+    "off": "Keine Filterung",
+    "malware": "Malware",
+    "malwareBody": "Bekannte schädliche Inhalte filtern.",
+    "malwareAndAdult": "Malware und nicht jugendfreie Inhalte",
+    "malwareAndAdultBody": "Bekannte nicht jugendfreie oder schädliche Inhalte filtern.",
+    "replaces": "Dies ersetzt Ihre eigenen DNS-Server."
+  },
   "dns": {
     "title": "Eigenes DNS",
     "tip": "Mit eigenem DNS geben Sie IPv4- oder IPv6-Adressen eines oder mehrerer alternativer DNS-Server an, die statt der Starlink-Vorgaben für Abfragen verwendet werden. Ein Server, der nicht antwortet, stoppt die Abfragen für jedes Gerät im Netzwerk.",

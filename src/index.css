@@ -271,14 +271,16 @@ body {
 /* ---------- detail panels ---------- */
 
 /* Settings rows are hairline-divided, but not at the top of a group: the first
-   row and the row right after a section label drop the border. Positional
+   row and the row right after a section label drop the border, as does the row
+   under the networks list, whose last item is already outlined. Positional
    selectors like these can't be expressed as inline utilities. */
 [data-settings-row] {
   border-top: 1px solid var(--hairline);
 }
 
 [data-settings-row]:first-of-type,
-[data-section-label] + [data-settings-row] {
+[data-section-label] + [data-settings-row],
+[data-networks-list] + [data-settings-row] {
   border-top: none;
 }
 
