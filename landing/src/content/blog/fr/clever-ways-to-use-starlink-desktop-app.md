@@ -2,11 +2,11 @@
 title: "8 façons astucieuses d'utiliser Dishylink, l'application Starlink pour ordinateur"
 description: "Dishylink est une application Starlink gratuite pour votre ordinateur. Voici huit façons astucieuses de l'utiliser, de la coupure de la nuit dernière au satellite auquel vous êtes connecté."
 hideSubtitle: true
-publishDate: 2026-12-29T10:30:00Z
+publishDate: 2026-12-30T13:00:00Z
 cover: ../../../assets/blog/clever-ways-to-use-starlink-desktop-app.jpg
 coverAlt: "Un MacBook sur un bureau affichant le tableau de bord de Dishylink, avec un appareil photo et des cartes mémoire d’un côté et un iPhone orange de l’autre."
 tags: [Desktop]
-sourceHash: "9d85550f3e4b"
+sourceHash: "9f4aaa83b5d8"
 ---
 
 Pour savoir comment se porte votre Starlink, il faut en général prendre son téléphone, même quand on est déjà devant un ordinateur. C'est pour cela que nous avons créé Dishylink, une application Starlink gratuite pour Mac et Windows qui affiche votre débit, votre latence et vos coupures sur l'écran que vous regardez déjà.

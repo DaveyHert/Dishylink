@@ -2,7 +2,7 @@
 title: "8 clever ways to use Dishylink, the Starlink desktop app"
 description: "Dishylink is a free Starlink app for your computer. Here are eight clever ways to use it, from explaining last night's outage to seeing the satellite you are connected to."
 hideSubtitle: true
-publishDate: 2026-12-29T10:30:00Z
+publishDate: 2026-12-30T13:00:00Z
 cover: ../../assets/blog/clever-ways-to-use-starlink-desktop-app.jpg
 coverAlt: "A MacBook on a desk showing the Dishylink dashboard, with a camera and memory cards on one side and an orange iPhone on the other."
 tags: [Desktop]

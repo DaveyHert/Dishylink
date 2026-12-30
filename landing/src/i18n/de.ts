@@ -379,7 +379,8 @@ export const de: Dictionary = {
   },
 
   blog: {
-    metaTitle: "Starlink-Ratgeber und News — Dishylink-Blog",
+    name: "Dishylink-Blog",
+    metaTitle: "Dishylink-Blog: Starlink-Ratgeber und News",
     description:
       "Der Dishylink-Blog: Ratgeber, Anleitungen und News für Starlink-Nutzer, von den Apps für jede Plattform bis zu den Neuheiten von Starlink.",
     eyebrow: "Blog",
@@ -395,6 +396,7 @@ export const de: Dictionary = {
     emptyTitle: "Keine Artikel passen zu dieser Suche.",
     emptyBody: "Versuchen Sie ein anderes Wort, oder lassen Sie sich wieder alles anzeigen.",
     showAll: "Alle Artikel anzeigen",
+    showMore: "Mehr anzeigen",
     topicNames: {
       Windows: "Windows",
       macOS: "macOS",

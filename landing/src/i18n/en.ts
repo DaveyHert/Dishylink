@@ -381,7 +381,8 @@ export const en = {
   },
 
   blog: {
-    metaTitle: "Starlink guides and news — Dishylink Blog",
+    name: "Dishylink Blog",
+    metaTitle: "Dishylink Blog: Starlink guides and news",
     description:
       "The Dishylink blog: guides, how-tos and news for Starlink owners, from the apps you can use on every platform to what is new from Starlink.",
     eyebrow: "Blog",
@@ -397,6 +398,7 @@ export const en = {
     emptyTitle: "No articles match that search.",
     emptyBody: "Try a different word, or see everything again.",
     showAll: "Show all articles",
+    showMore: "Show more",
     topicNames: {
       Windows: "Windows",
       macOS: "macOS",

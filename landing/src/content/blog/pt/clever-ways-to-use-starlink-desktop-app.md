@@ -2,11 +2,11 @@
 title: "8 jeitos espertos de usar o Dishylink, o app da Starlink para desktop"
 description: "O Dishylink é um app gratuito da Starlink para o seu computador. Veja oito jeitos espertos de usá-lo, de explicar a queda de ontem à noite a ver em qual satélite você está conectado."
 hideSubtitle: true
-publishDate: 2026-12-29T10:30:00Z
+publishDate: 2026-12-30T13:00:00Z
 cover: ../../../assets/blog/clever-ways-to-use-starlink-desktop-app.jpg
 coverAlt: "Um MacBook em uma mesa mostrando o painel do Dishylink, com uma câmera e cartões de memória de um lado e um iPhone laranja do outro."
 tags: [Desktop]
-sourceHash: "9d85550f3e4b"
+sourceHash: "9f4aaa83b5d8"
 ---
 
 Para ver como está a sua Starlink, normalmente é preciso pegar o celular, mesmo quando você já está sentado na frente de um computador. Foi por isso que criamos o Dishylink, um app gratuito da Starlink para Mac e Windows que mostra a velocidade, a latência e as quedas na tela que você já está olhando.

@@ -2,11 +2,11 @@
 title: "8 clevere Ideen für Dishylink, die Starlink-Desktop-App"
 description: "Dishylink ist eine kostenlose Starlink-App für Ihren Computer. Hier sind acht clevere Ideen, vom Ausfall der letzten Nacht bis zu dem Satelliten, mit dem Sie gerade verbunden sind."
 hideSubtitle: true
-publishDate: 2026-12-29T10:30:00Z
+publishDate: 2026-12-30T13:00:00Z
 cover: ../../../assets/blog/clever-ways-to-use-starlink-desktop-app.jpg
 coverAlt: "Ein MacBook auf einem Schreibtisch mit dem Dishylink-Dashboard, auf der einen Seite eine Kamera und Speicherkarten, auf der anderen ein orangefarbenes iPhone."
 tags: [Desktop]
-sourceHash: "9d85550f3e4b"
+sourceHash: "9f4aaa83b5d8"
 ---
 
 Wer nach seinem Starlink sehen will, greift meist zum Handy, selbst wenn er schon am Computer sitzt. Deshalb haben wir Dishylink entwickelt, eine kostenlose Starlink-Desktop-App für Mac und Windows, die Geschwindigkeit, Latenz und Ausfälle auf dem Bildschirm zeigt, auf den Sie ohnehin schauen.

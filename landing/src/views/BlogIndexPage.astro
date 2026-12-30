@@ -6,18 +6,15 @@ import HeroGlow from "../components/HeroGlow.astro";
 import Icon from "../components/Icon.astro";
 import PostPanel from "../components/PostPanel.astro";
 import { BLOG } from "../constants";
-import { listedPosts, topicColour, topicsOf, type Post } from "../data/blog";
-import { fill, useLocale } from "../i18n";
+import { listedPosts, postSlug, topicColour, topicsOf } from "../data/blog";
+import { fill, localizePath, useLocale } from "../i18n";
 
 const { locale, t } = useLocale(Astro);
 const posts = await listedPosts(locale);
 const topics = topicsOf(posts);
 const topicName = (topic: string) => t.blog.topicNames[topic] ?? topic;
-const searchText = (post: Post) =>
-  [post.data.title, post.data.description, ...post.data.tags.map(topicName), post.body ?? ""]
-    .join(" ")
-    .toLocaleLowerCase(locale)
-    .replace(/[^\p{L}\p{N}.]+/gu, " ");
+// Three full rows of the desktop grid. The featured post sits above them and isn't counted.
+const PAGE_SIZE = 9;
 const articleCount = (count: number) =>
   fill(count === 1 ? t.blog.articleOne : t.blog.articleOther, { count });
 // The filter script builds its live counts from these, so they arrive translated.
@@ -28,14 +25,14 @@ const stars = [
   { y: "58px", x: -31, size: 21, tilt: 6, delay: -0.9 },
   { y: "38px", x: -11, size: 9, tilt: 18, delay: -0.5 },
   { y: "46px", x: 17, size: 14, tilt: -14, delay: -1.5 },
-  { y: "100px", x: 34, size: 18, tilt: -24, delay: 0 },
+  { y: "72px", x: 34, size: 18, tilt: -24, delay: 0 },
   { y: "262px", x: -37, size: 15, tilt: 12, delay: -0.3, wideOnly: true },
   { y: "316px", x: 29, size: 13, tilt: -8, delay: -1.2, wideOnly: true },
   { y: "472px", x: -27, size: 8, tilt: 18, delay: -0.7, wideOnly: true },
 ];
 
 const chip =
-  "inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-rule bg-surface/60 px-4 text-sm text-ink-2 transition-colors hover:border-ink-3 hover:text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:font-medium aria-pressed:text-paper";
+  "inline-flex h-10 flex-none cursor-pointer items-center gap-2 rounded-full whitespace-nowrap border border-rule bg-surface/60 px-4 text-sm text-ink-2 transition-colors hover:border-ink-3 hover:text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:font-medium aria-pressed:text-paper";
 ---
 
 <Base title={t.blog.metaTitle} description={t.blog.description} path={BLOG} fill>
@@ -50,7 +47,10 @@ const chip =
         <h1
           class="mt-5.5 font-display text-[clamp(2.5rem,5.4vw,4.875rem)] leading-[1.02] font-normal tracking-[-0.04em] text-balance"
         >
-          {t.blog.heading}
+          {t.blog.name}
+          <span class="mt-3 block text-[0.5em] leading-[1.15] tracking-[-0.03em] text-ink-2">
+            {t.blog.heading}
+          </span>
         </h1>
         <p class="mx-auto mt-6.5 max-w-155 text-[19px] leading-[1.55] text-pretty text-ink-2">
           {t.blog.intro}
@@ -70,6 +70,7 @@ const chip =
             />
             <input
               id="blog-search"
+              data-index={localizePath(locale, `${BLOG}search.json`)}
               type="search"
               placeholder={t.blog.search}
               autocomplete="off"
@@ -82,8 +83,15 @@ const chip =
             </kbd>
           </div>
         </form>
+      </header>
 
-        <div class="mt-5 flex flex-wrap justify-center gap-2" role="group" aria-label={t.blog.topics}>
+      <div
+        data-topic-row
+        role="group"
+        aria-label={t.blog.topics}
+        class="topic-row -mx-5 mt-3 -mb-2 overflow-x-auto py-2 select-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        <div class="mx-auto flex w-max gap-2 px-5">
           <button type="button" data-topic="" aria-pressed="true" class={chip}>{t.blog.all}</button>
           {
             topics.map((topic) => (
@@ -98,7 +106,7 @@ const chip =
             ))
           }
         </div>
-      </header>
+      </div>
 
       <p
         data-blog-count
@@ -114,8 +122,8 @@ const chip =
         {
           posts.map((post, index) => (
             <li
-              data-post
-              data-search={searchText(post)}
+              data-post={postSlug(post)}
+              data-later={index > PAGE_SIZE}
               data-topics={JSON.stringify(post.data.tags)}
               class:list={[index === 0 && "sm:col-span-2 lg:col-span-3"]}
             >
@@ -124,6 +132,15 @@ const chip =
           ))
         }
       </ul>
+
+      <div data-blog-more={PAGE_SIZE} hidden class="mt-12 text-center">
+        <button
+          type="button"
+          class="cursor-pointer rounded-full border border-rule-2 px-6 py-3 text-sm font-semibold transition-colors hover:border-ink/40"
+        >
+          {t.blog.showMore}
+        </button>
+      </div>
 
       <div data-blog-empty hidden class="py-16 text-center">
         <p class="text-lg font-semibold">{t.blog.emptyTitle}</p>
@@ -142,7 +159,110 @@ const chip =
   <Footer />
 </Base>
 
+<style>
+  /* Hidden before the script runs, or the browser would already be fetching their covers. */
+  @media (scripting: enabled) {
+    [data-later] {
+      display: none;
+    }
+  }
+  .topic-row {
+    --fade-start: 0px;
+    --fade-end: 0px;
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--fade-start),
+      #000 calc(100% - var(--fade-end)),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--fade-start),
+      #000 calc(100% - var(--fade-end)),
+      transparent
+    );
+  }
+  .topic-row[data-more-before] {
+    --fade-start: 48px;
+  }
+  .topic-row[data-more-after] {
+    --fade-end: 48px;
+  }
+  .topic-row[data-dragging] {
+    cursor: grabbing;
+  }
+</style>
+
 <script>
+  const row = document.querySelector<HTMLElement>("[data-topic-row]");
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+  const revealChip = (chip: HTMLElement) => {
+    if (!row) return;
+    const edge = 48;
+    const rowBox = row.getBoundingClientRect();
+    const chipBox = chip.getBoundingClientRect();
+    const before = chipBox.left - rowBox.left - edge;
+    const after = chipBox.right - rowBox.right + edge;
+    const left = before < 0 ? before : Math.max(after, 0);
+    if (left) row.scrollBy({ left, behavior: reducedMotion.matches ? "instant" : "smooth" });
+  };
+
+  if (row) {
+    // The row's own end padding, which can scroll out of view without hiding a chip.
+    const padding = 20;
+    const syncFades = () => {
+      const remaining = row.scrollWidth - row.clientWidth - row.scrollLeft;
+      row.toggleAttribute("data-more-before", row.scrollLeft > padding);
+      row.toggleAttribute("data-more-after", remaining > padding);
+    };
+    row.addEventListener("scroll", syncFades, { passive: true });
+    new ResizeObserver(syncFades).observe(row);
+    if (row.firstElementChild) new ResizeObserver(syncFades).observe(row.firstElementChild);
+
+    let drag: { x: number; scrollLeft: number } | null = null;
+    let dragged = false;
+    const endDrag = () => {
+      drag = null;
+      row.removeAttribute("data-dragging");
+    };
+    row.addEventListener("pointerdown", (event) => {
+      dragged = false;
+      // Touch and pen already scroll the row natively.
+      if (event.pointerType !== "mouse" || event.button !== 0) return;
+      if (row.scrollWidth <= row.clientWidth) return;
+      drag = { x: event.clientX, scrollLeft: row.scrollLeft };
+    });
+    row.addEventListener("pointermove", (event) => {
+      if (!drag) return;
+      if (event.buttons === 0) return endDrag();
+      const distance = event.clientX - drag.x;
+      if (!dragged && Math.abs(distance) < 5) return;
+      if (!dragged) {
+        dragged = true;
+        row.setPointerCapture(event.pointerId);
+        row.setAttribute("data-dragging", "");
+      }
+      row.scrollLeft = drag.scrollLeft - distance;
+    });
+    row.addEventListener("pointerup", endDrag);
+    row.addEventListener("pointercancel", endDrag);
+    row.addEventListener(
+      "click",
+      (event) => {
+        // A keyboard press reports detail 0 and must work even right after a drag.
+        if (dragged && event.detail > 0) event.stopPropagation();
+      },
+      { capture: true },
+    );
+    row.addEventListener("focusin", (event) => {
+      const chip = event.target as HTMLElement;
+      if (chip.matches(":focus-visible")) revealChip(chip);
+    });
+  }
+
   const input = document.querySelector<HTMLInputElement>("#blog-search");
   const count = document.querySelector<HTMLElement>("[data-blog-count]");
   const empty = document.querySelector<HTMLElement>("[data-blog-empty]");
@@ -150,11 +270,15 @@ const chip =
   const chips = [...document.querySelectorAll<HTMLButtonElement>("[data-topic]")];
   const posts = [...document.querySelectorAll<HTMLElement>("[data-post]")].map((element) => ({
     element,
-    search: element.dataset.search ?? "",
+    slug: element.dataset.post ?? "",
+    // The card's own words, until the search index with the full articles arrives.
+    search: (element.textContent ?? "").toLocaleLowerCase(document.documentElement.lang),
     topics: JSON.parse(element.dataset.topics ?? "[]") as string[],
   }));
+  const more = document.querySelector<HTMLElement>("[data-blog-more]");
 
-  if (input && count && empty && clear) {
+  if (input && count && empty && clear && more) {
+    const pageSize = Number(more.dataset.blogMore);
     const templates = JSON.parse(count.dataset.counts ?? "{}") as Record<
       "one" | "other" | "shownOf",
       string
@@ -163,7 +287,13 @@ const chip =
       template.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match));
     const articleCount = (total: number) =>
       fill(total === 1 ? templates.one : templates.other, { count: total });
-    let topic = "";
+    // Kept with the history entry, so Back from an article returns to the same list.
+    const saved = history.state?.blog as
+      | { topic: string; search: string; limit: number }
+      | undefined;
+    let topic = saved?.topic ?? "";
+    let limit = saved?.limit ?? pageSize;
+    if (saved) input.value = saved.search;
 
     const filter = () => {
       const terms = input.value
@@ -171,30 +301,67 @@ const chip =
         .split(/\s+/)
         .filter(Boolean);
       let shown = 0;
-      for (const post of posts) {
+      let cards = 0;
+      for (const [index, post] of posts.entries()) {
         const matches =
           terms.every((term) => post.search.includes(term)) &&
           (!topic || post.topics.includes(topic));
-        post.element.hidden = !matches;
         if (matches) shown += 1;
+        if (matches && index > 0) cards += 1;
+        post.element.hidden = !matches || cards > limit;
       }
+      more.hidden = cards <= limit;
       count.hidden = terms.length === 0;
       count.textContent =
         terms.length || topic
           ? fill(templates.shownOf, { shown, total: articleCount(posts.length) })
           : articleCount(posts.length);
       empty.hidden = shown > 0;
+      history.replaceState({ ...history.state, blog: { topic, search: input.value, limit } }, "");
+    };
+
+    const markTopic = () => {
+      for (const chip of chips) {
+        const selected = chip.dataset.topic === topic;
+        chip.setAttribute("aria-pressed", String(selected));
+        if (selected) revealChip(chip);
+      }
     };
 
     const selectTopic = (next: string) => {
       topic = next;
-      for (const chip of chips) {
-        chip.setAttribute("aria-pressed", String(chip.dataset.topic === topic));
-      }
+      limit = pageSize;
+      markTopic();
       filter();
     };
 
-    input.addEventListener("input", filter);
+    let indexRequested = false;
+    const loadIndex = async () => {
+      if (indexRequested) return;
+      indexRequested = true;
+      try {
+        const response = await fetch(input.dataset.index ?? "");
+        if (!response.ok) throw new Error(`Search index answered ${response.status}`);
+        const index = (await response.json()) as Record<string, string>;
+        for (const post of posts) post.search = index[post.slug] ?? post.search;
+        if (input.value) filter();
+      } catch {
+        indexRequested = false;
+      }
+    };
+
+    input.addEventListener("focus", loadIndex);
+    input.addEventListener("input", () => {
+      limit = pageSize;
+      filter();
+    });
+    more.querySelector("button")?.addEventListener("click", () => {
+      const visible = new Set(posts.filter((post) => !post.element.hidden));
+      limit += pageSize;
+      filter();
+      const next = posts.find((post) => !post.element.hidden && !visible.has(post));
+      next?.element.querySelector("a")?.focus({ preventScroll: true });
+    });
     for (const chip of chips) {
       chip.addEventListener("click", () => selectTopic(chip.dataset.topic ?? ""));
     }
@@ -208,6 +375,9 @@ const chip =
       event.preventDefault();
       input.focus();
     });
+    markTopic();
     filter();
+    for (const post of posts) post.element.removeAttribute("data-later");
+    if (input.value) void loadIndex();
   }
 </script>
