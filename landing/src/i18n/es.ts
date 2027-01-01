@@ -29,6 +29,7 @@ export const es: Dictionary = {
     contribute: "Colaborar",
     orderStarlink: "Pedir Starlink",
     github: "Dishylink en GitHub",
+    githubStars: "Dishylink en GitHub, {count} estrellas",
     x: "@daveyhert en X",
     theme: "Cambiar el tema de color",
     menu: "Menú",

@@ -33,6 +33,7 @@ export const en = {
     contribute: "Contribute",
     orderStarlink: "Order Starlink",
     github: "Dishylink on GitHub",
+    githubStars: "Dishylink on GitHub, {count} stars",
     x: "@daveyhert on X",
     theme: "Toggle colour theme",
     menu: "Menu",
