@@ -334,6 +334,7 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
 <script>
   import { countryNames, flagPath } from "../countries";
   import { DOWNLOAD_BUILDS } from "../downloads";
+  import { shownRating, starFill } from "../reviewQuote";
 
   const countryName = countryNames("en");
 
@@ -569,8 +570,10 @@ const saveStyle = `cursor-pointer rounded-full border border-rule-2 px-4 py-1.5 
   function renderStats() {
     const counted = reviews.filter((review) => review.status !== "rejected");
     const average = counted.reduce((sum, review) => sum + review.stars, 0) / counted.length || 0;
-    find("[data-average]").textContent = counted.length ? average.toFixed(1) : "–";
-    find("[data-average-fill]").style.width = `${(average / 5) * 100}%`;
+    find("[data-average]").textContent = counted.length
+      ? shownRating(average).toFixed(1)
+      : "–";
+    find("[data-average-fill]").style.width = starFill(average);
     find("[data-total]").textContent = plural(counted.length);
     find("[data-star-counts]").replaceChildren(
       ...[5, 4, 3, 2, 1].map((stars) =>

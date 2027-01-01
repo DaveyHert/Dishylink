@@ -1,5 +1,9 @@
-/** Rounded to one decimal, so the stars are filled to the number printed beside them. */
-export const starFill = (average: number) => `${Math.round(average * 10) * 2}%`;
+/** Always up to the next tenth: 4.91 is 5.0, and only 4.9 itself is 4.9. The margin keeps
+ *  a 4.9 that adds up to 4.9000000001 from counting as more. */
+export const shownRating = (average: number) => Math.ceil(average * 10 - 1e-6) / 10;
+
+/** The stars are filled to the number printed beside them. */
+export const starFill = (average: number) => `${Math.round(shownRating(average) * 20)}%`;
 
 /** Longer quotes are set smaller, so they all fit the space above the tiles. */
 export const quoteSize = (text: string) =>
