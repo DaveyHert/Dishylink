@@ -95,7 +95,7 @@ describe("releaseNotesSince", () => {
         release.version,
         release.sections.map((section) => section.items.length),
       ]);
-    for (const locale of ["es", "fr", "de", "pt"] as const) {
+    for (const locale of ["es", "fr", "de", "pt", "ja"] as const) {
       expect(shape(locale)).toEqual(shape("en"));
     }
   });

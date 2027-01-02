@@ -24,7 +24,7 @@ describe("time format", () => {
   it("changes times only, never dates", () => {
     const date = (locale: string) =>
       afternoon.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
-    for (const language of ["en", "de", "es", "fr", "pt"]) {
+    for (const language of ["en", "de", "es", "fr", "pt", "ja"]) {
       expect(date(timeLocale(language, "12h"))).toBe(date(language));
       expect(date(timeLocale(language, "24h"))).toBe(date(language));
     }
@@ -32,7 +32,7 @@ describe("time format", () => {
 
   it("reads each language's own clock on Automatic", () => {
     expect(uses24HourClock("en", "auto")).toBe(false);
-    for (const language of ["de", "es", "fr", "pt"]) {
+    for (const language of ["de", "es", "fr", "pt", "ja"]) {
       expect(uses24HourClock(language, "auto")).toBe(true);
     }
   });

@@ -3,9 +3,16 @@
 // desktop main process reads Electron's app locale, the extension worker reads
 // the browser's UI language. One rule, so they all land on the same answer.
 
-export type SupportedLocale = "en" | "es" | "fr" | "de" | "pt";
+export type SupportedLocale = "en" | "es" | "fr" | "de" | "pt" | "ja";
 
-export const SUPPORTED_LOCALE_CODES: readonly SupportedLocale[] = ["en", "es", "fr", "de", "pt"];
+export const SUPPORTED_LOCALE_CODES: readonly SupportedLocale[] = [
+  "en",
+  "es",
+  "fr",
+  "de",
+  "pt",
+  "ja",
+];
 
 export const DEFAULT_LOCALE: SupportedLocale = "en";
 
