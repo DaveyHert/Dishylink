@@ -94,7 +94,13 @@ export class ClientStore {
   }
 
   private readAll(): ClientMinute[] {
-    return loadJsonLines<ClientMinute>(this.filePath);
+    return loadJsonLines<ClientMinute>(
+      this.filePath,
+      (row) =>
+        typeof row.minute === "number" &&
+        Number.isFinite(row.minute) &&
+        typeof row.macAddress === "string",
+    );
   }
 
   /** Drop rows past the retention window so the log cannot grow without bound. */
@@ -129,8 +135,15 @@ export class ClientStore {
       });
     }
     // Left pending when they could not be saved, so the next poll offers them again.
-    if (tryAppendJsonLines(this.filePath, completed))
+    if (tryAppendJsonLines(this.filePath, completed)) {
       for (const key of completedKeys) this.pending.delete(key);
+    } else {
+      // Bound RAM under sustained ENOSPC: drop pending rows older than retention.
+      const oldestKeepSec = minute - RETENTION_HOURS * 3_600;
+      for (const [key, bucket] of this.pending) {
+        if (bucket.minute < oldestKeepSec) this.pending.delete(key);
+      }
+    }
     for (const reading of readings) {
       if (!reading.key) continue;
       const key = `${minute}:${reading.key}`;

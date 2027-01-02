@@ -6,17 +6,23 @@
 // restore the snapshot at startup, write it back on snapshot(). The default
 // MAX_GAP window (a ~1 Hz recorder's ceiling) is right for the historian's poll.
 
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { dirname } from "node:path";
-import { writeJsonAtomically } from "./jsonLinesFile.mts";
-import { ClientTotalsCore, migrateSnapshot, type ClientTotal } from "../core/clientTotals.ts";
+import { existsSync, readFileSync } from "node:fs";
+import { ensureParentDirectory, markUnread, writeJsonAtomically } from "./jsonLinesFile.mts";
+import {
+  ClientTotalsCore,
+  migrateSnapshot,
+  VERSION,
+  type ClientTotal,
+} from "../core/clientTotals.ts";
 
 export type { ClientTotal };
 
 export class ClientTotalsStore extends ClientTotalsCore {
+  private readOnlyFutureVersion = false;
+
   constructor(private readonly filePath: string) {
     super();
-    mkdirSync(dirname(filePath), { recursive: true });
+    ensureParentDirectory(filePath);
     this.restore();
   }
 
@@ -26,15 +32,31 @@ export class ClientTotalsStore extends ClientTotalsCore {
       // Buckets with no clientId are normal here — a device that has not been
       // seen since it was keyed by MAC adopts its clientId on the next poll (see
       // adoptOrCreate).
-      const persisted = migrateSnapshot(JSON.parse(readFileSync(this.filePath, "utf8")));
-      if (persisted) this.loadSnapshot(persisted);
+      const raw = JSON.parse(readFileSync(this.filePath, "utf8")) as { version?: unknown } | null;
+      if (
+        raw &&
+        typeof raw === "object" &&
+        typeof raw.version === "number" &&
+        raw.version > VERSION
+      ) {
+        this.readOnlyFutureVersion = true;
+        return;
+      }
+      const persisted = migrateSnapshot(raw);
+      if (persisted) {
+        this.loadSnapshot(persisted);
+      } else {
+        markUnread(this.filePath);
+      }
     } catch {
-      // unreadable snapshot: start fresh rather than refuse to boot
+      // unreadable snapshot: preserve the damaged file rather than clobbering it
+      markUnread(this.filePath);
     }
   }
 
   /** Persist so a restart resumes the running totals rather than seeding anew. */
   snapshot(): void {
+    if (this.readOnlyFutureVersion) return;
     try {
       writeJsonAtomically(this.filePath, this.toSnapshot());
     } catch {

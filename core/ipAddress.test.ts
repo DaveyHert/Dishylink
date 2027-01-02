@@ -33,6 +33,11 @@ describe("normalizeIpAddress", () => {
     expect(normalizeIpAddress("192.168.01.1")).toBeNull();
     expect(normalizeIpAddress("010.0.0.1")).toBeNull();
   });
+
+  it("rejects IPv6 :: when 8 or more explicit groups are already present", () => {
+    expect(normalizeIpAddress("1:2:3:4::5:6:7:8")).toBeNull();
+    expect(normalizeIpAddress("1:2:3:4:5:6:7:8::")).toBeNull();
+  });
 });
 
 describe("originFor", () => {

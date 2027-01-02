@@ -66,6 +66,8 @@ mac:
   target:
     - target: dmg
       arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
   # Prebuilt by scripts/make-icon.mjs, not converted here — electron-builder's own
   # ICNS writer corrupts the 16/32/48 px slices, which is what Finder list views and
   # the Get Info header draw. See that script for the detail.
@@ -96,3 +98,6 @@ win:
   # the prebuilt-icns dance on macOS above — its ICO writer is fine, so no per-format
   # icon script is needed on this side.
   icon: build/icon.png
+
+nsis:
+  include: build/installer.nsh

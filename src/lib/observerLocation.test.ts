@@ -16,8 +16,13 @@ globalThis.localStorage = {
   },
 } as Storage;
 
-const { loadSavedLocation, loadLocationCleared, saveLocation, clearSavedLocation } =
-  await import("./observerLocation");
+const {
+  loadSavedLocation,
+  loadLocationCleared,
+  saveLocation,
+  clearSavedLocation,
+  parseCoordinateText,
+} = await import("./observerLocation");
 
 const SITE = { latitudeDeg: 4.8172, longitudeDeg: 6.9679, altitudeM: 0 };
 
@@ -44,5 +49,25 @@ describe("the cleared flag", () => {
     saveLocation(SITE);
     expect(loadSavedLocation()).toEqual(SITE);
     expect(loadLocationCleared()).toBe(false);
+  });
+});
+
+describe("parseCoordinateText", () => {
+  test("applies S and W hemispheres as negative coordinates", () => {
+    expect(parseCoordinateText("33.8688° S, 151.2093° E")).toEqual({
+      latitudeDeg: -33.8688,
+      longitudeDeg: 151.2093,
+      altitudeM: 0,
+    });
+    expect(parseCoordinateText("37.7749 N, 122.4194 W")).toEqual({
+      latitudeDeg: 37.7749,
+      longitudeDeg: -122.4194,
+      altitudeM: 0,
+    });
+  });
+
+  test("rejects DMS coordinate strings instead of turning degrees and minutes into lat/lon", () => {
+    expect(parseCoordinateText(`33°52'08"S 151°12'33"E`)).toBeNull();
+    expect(parseCoordinateText(`37°46′30″N, 122°25′10″W`)).toBeNull();
   });
 });

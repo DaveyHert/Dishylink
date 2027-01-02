@@ -12,7 +12,15 @@
 //
 // Run: npm run historian   (foreground; see collector/README for always-on setup)
 
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  readFileSync,
+  statSync,
+  truncateSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { networkInterfaces } from "node:os";
 import {
@@ -801,6 +809,11 @@ function retireMeterAlert(rule: MeterRule | undefined, atMs: number, heldBy?: De
   recordAlertTransitions([meterAlertTransition(rule, false, atMs, heldBy)]);
 }
 
+function sanitizeLogText(value: string): string {
+  // eslint-disable-next-line no-control-regex
+  return value.replace(/[\x00-\x1f\x7f]/g, " ");
+}
+
 async function sendMeterPause(clientKey: string, blocking: boolean, atMs: number): Promise<void> {
   const clientId = Number(clientKey);
   if (!sendDevicePause || !Number.isInteger(clientId)) {
@@ -810,7 +823,7 @@ async function sendMeterPause(clientKey: string, blocking: boolean, atMs: number
     if (blocking) meters.notePauseState(clientKey, "failed", atMs, reason);
     return;
   }
-  const name = meterDeviceName(clientKey);
+  const name = sanitizeLogText(meterDeviceName(clientKey));
   // Stamped before the write, not after it: this is re-scanned every 200 ms, and
   // a device still reporting its old state would be asked for the same write
   // again on every tick until the first one came back.
@@ -820,7 +833,7 @@ async function sendMeterPause(clientKey: string, blocking: boolean, atMs: number
     meters.notePauseState(clientKey, blocking ? "applied" : "none", Date.now());
     console.log(`[historian] ${blocking ? "paused" : "released"} ${name}`);
   } catch (error) {
-    const reason = (error as Error).message;
+    const reason = sanitizeLogText((error as Error).message);
     console.warn(`[historian] meter pause for ${name}: ${reason}`);
     // Still "applied" on a failed release: the device is blocked, and this record
     // is the only thing that knows it.
@@ -896,16 +909,29 @@ async function getClientReadings(): Promise<ClientReading[]> {
     const entryKey = `${client.macAddress}|${entryId}`;
     liveEntryKeys.push(entryKey);
 
-    const rxBytes = client.rxStats?.bytes;
-    const txBytes = client.txStats?.bytes;
+    const rawRx = client.rxStats?.bytes;
+    const rawTx = client.txStats?.bytes;
     // The router intermittently returns a client with no stats block at all.
     // Absent counters are "we did not get a reading", not zero bytes moved —
     // passing 0 here would read as the counter resetting and, worse, would be
-    // recorded as a one-second dropout on an otherwise busy device.
+    // recorded as a one-second dropout on an otherwise busy device. Proto3
+    // omits zero-valued fields, so a client with one side present or statsValid
+    // set still carries a real reading on the omitted zero side.
+    const hasCounters =
+      client.rxStatsValid === true ||
+      client.txStatsValid === true ||
+      rawRx !== undefined ||
+      rawTx !== undefined;
+    const parsedRx = rawRx === undefined ? 0 : Number(rawRx);
+    const parsedTx = rawTx === undefined ? 0 : Number(rawTx);
     const counters =
-      rxBytes === undefined || txBytes === undefined
-        ? undefined
-        : { rxBytes: Number(rxBytes), txBytes: Number(txBytes) };
+      hasCounters &&
+      Number.isFinite(parsedRx) &&
+      parsedRx >= 0 &&
+      Number.isFinite(parsedTx) &&
+      parsedTx >= 0
+        ? { rxBytes: parsedRx, txBytes: parsedTx }
+        : undefined;
 
     const isHost = clientIsHost(client, hostIdentity);
     if (isHost) hostRowFound = true;
@@ -1110,7 +1136,7 @@ export function recordAlertTransitions(transitions: AlertTransition[]): void {
     // wrote down. Every transition is logged, not a chosen few, so an
     // unreachable device leaves a trace in the log even though it fires no
     // heat key.
-    console.log(`[historian] alert ${kind}: ${source}:${key}`);
+    console.log(`[historian] alert ${kind}: ${source}:${sanitizeLogText(key)}`);
     // The thermal log is the alert log narrowed to the three heat keys. Driven
     // off the same transitions rather than its own comparison, so it can never
     // disagree with the alert log about when the dish got hot.
@@ -1143,7 +1169,7 @@ export function recordAlertTransitions(transitions: AlertTransition[]): void {
             })),
         }),
       );
-      if (added) console.log(`[historian] outage report written for ${key}`);
+      if (added) console.log(`[historian] outage report written for ${sanitizeLogText(key)}`);
     }
   }
   for (const listener of alertListeners) listener(transitions);
@@ -1239,9 +1265,17 @@ let latestSamples: TelemetrySample[] = [];
  */
 function rotateLogIfLarge(path: string): void {
   try {
-    if (statSync(path).size < LOG_MAX_BYTES) return;
-    writeFileSync(`${path}.1`, readFileSync(path));
-    writeFileSync(path, "");
+    const size = statSync(path).size;
+    if (size < LOG_MAX_BYTES) return;
+    if (size <= LOG_MAX_BYTES * 16) {
+      copyFileSync(path, `${path}.1`);
+      try {
+        chmodSync(`${path}.1`, 0o600);
+      } catch {
+        // Windows / unsupported filesystem
+      }
+    }
+    truncateSync(path, 0);
   } catch {
     // no log file at this path (e.g. not running under launchd) — nothing to rotate
   }
@@ -1281,7 +1315,17 @@ async function pollObstruction(): Promise<void> {
       };
     };
     const map = json.dishGetObstructionMap;
-    if (!map?.snr?.length || !map.numRows || map.numRows !== map.numCols) return;
+    if (
+      !map?.snr?.length ||
+      !Number.isInteger(map.numRows) ||
+      !map.numRows ||
+      map.numRows <= 0 ||
+      map.numRows !== map.numCols ||
+      map.numRows * map.numCols > 250_000 ||
+      map.snr.length !== map.numRows * map.numCols
+    ) {
+      return;
+    }
     const snapshots = obstructionStore.record({
       takenAtMs: now,
       gridSize: map.numRows,
@@ -1428,7 +1472,9 @@ async function pollClients(): Promise<void> {
       latestClientReadingsAtMs = Date.now();
     }
   } catch {
-    // router unreachable (or bypass mode) — keep what we have
+    // router unreachable (or bypass mode) — clear stale block flags so
+    // releasedByHand never reads an outdated roster snapshot as an unpause
+    blockedByClientKey = new Map();
   }
   runMeters();
 }
@@ -1542,26 +1588,46 @@ function seedClientTotals(nowMs: number): void {
   monthStart.setHours(0, 0, 0, 0);
   monthStart.setDate(1);
   const monthStartSec = Math.floor(monthStart.getTime() / 1000);
-  const perMac = new Map<string, { rx: number; tx: number; lastMs: number; name?: string }>();
+  const perDevice = new Map<
+    string,
+    { macAddress: string; clientId?: number; rx: number; tx: number; lastMs: number; name?: string }
+  >();
   for (const row of clientStore.history(6)) {
     if (row.minute < monthStartSec) continue;
-    const agg = perMac.get(row.macAddress) ?? { rx: 0, tx: 0, lastMs: 0, name: row.name };
+    const deviceKey = row.key ?? row.macAddress;
+    const parsedId = row.key !== undefined && /^\d+$/.test(row.key) ? Number(row.key) : undefined;
+    const agg = perDevice.get(deviceKey) ?? {
+      macAddress: row.macAddress,
+      clientId: parsedId,
+      rx: 0,
+      tx: 0,
+      lastMs: 0,
+      name: row.name,
+    };
     // downMbps/upMbps are the minute's mean rate; × 60 s ÷ 8 bits = bytes.
     agg.rx += (row.downMbps * 1_000_000 * 60) / 8;
     agg.tx += (row.upMbps * 1_000_000 * 60) / 8;
     agg.lastMs = Math.max(agg.lastMs, row.minute * 1_000);
     if (row.name) agg.name = row.name;
-    perMac.set(row.macAddress, agg);
+    perDevice.set(deviceKey, agg);
   }
   let seeded = 0;
-  for (const [mac, agg] of perMac) {
+  for (const agg of perDevice.values()) {
     // Seed at the minute the device was last recorded, not now: most of this
     // history belongs to devices that are currently offline, and stamping them
     // with `nowMs` would have the list report every one of them as active. seed()
-    // is a no-op (returns false) when any bucket already covers this MAC — a
-    // clientId-keyed one after a restart — so it never lays down a second bucket
-    // that the next poll would double-count.
-    if (clientTotals.seed(mac, Math.round(agg.rx), Math.round(agg.tx), agg.lastMs, agg.name))
+    // is a no-op (returns false) when any bucket already covers this device — so
+    // it never lays down a second bucket that the next poll would double-count.
+    if (
+      clientTotals.seed(
+        agg.macAddress,
+        Math.round(agg.rx),
+        Math.round(agg.tx),
+        agg.lastMs,
+        agg.name,
+        agg.clientId,
+      )
+    )
       seeded++;
   }
   if (seeded > 0) console.log(`[historian] seeded ${seeded} device total(s) from recorded history`);
@@ -1639,9 +1705,15 @@ async function poll(): Promise<void> {
   latestSamples = samples;
   sampleLog.add(fresh.map(compactSample));
   const perMinute = foldSamplesToMinutes(window.samples);
-  // Fold the same window's latency into per-minute histogram buckets so day/week
-  // quality can be summarised without the 6h raw-sample window.
-  const perLatencyMinute = foldSamplesToLatencyMinutes(window.samples);
+  // Fold the ingested samples covering the same ring window so routerLatencyMs
+  // stamped onto fresh samples survives into the per-minute latency store.
+  const oldestWindowMinuteMs =
+    window.samples.length > 0 ? Math.floor(window.samples[0].timestampMs / 60_000) * 60_000 : now;
+  const latencySamples =
+    latestSamples.length > 0
+      ? latestSamples.filter((sample) => sample.timestampMs >= oldestWindowMinuteMs)
+      : window.samples;
+  const perLatencyMinute = foldSamplesToLatencyMinutes(latencySamples);
 
   // Replace (not accumulate) so re-seeing a minute across overlapping polls is idempotent.
   for (const [minute, bucket] of perMinute) {
@@ -1676,6 +1748,9 @@ async function poll(): Promise<void> {
   }
 }
 
+/** Cap open in-memory minute buckets under sustained disk-full conditions (24h). */
+const MAX_OPEN_BUCKETS = 1_440;
+
 /** A minute waiting to be saved ages out of the dish's ring, which then holds only its
  *  last seconds. The fuller reading of it is the right one. */
 function keepFuller<Bucket extends { minute: number; samples: number }>(
@@ -1684,6 +1759,10 @@ function keepFuller<Bucket extends { minute: number; samples: number }>(
 ): void {
   const held = open.get(bucket.minute);
   if (!held || bucket.samples >= held.samples) open.set(bucket.minute, bucket);
+  while (open.size > MAX_OPEN_BUCKETS) {
+    const oldest = Math.min(...open.keys());
+    open.delete(oldest);
+  }
 }
 
 // ---------- HTTP API ----------
@@ -1718,12 +1797,23 @@ function summarizeLatencyRange(range: Range, now: Date) {
 /** Whether a request was addressed to this machine by a loopback name. */
 function isLocalHost(host?: string): boolean {
   if (!host) return false;
-  const hostname = host.replace(/:\d+$/, "").replace(/^\[|\]$/g, "");
+  const hostname = host
+    .replace(/:\d+$/, "")
+    .replace(/^\[|\]$/g, "")
+    .toLowerCase();
   return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
 }
 
 export function handleRequest(request: IncomingMessage, response: ServerResponse): void {
-  const url = new URL(request.url ?? "/", `http://localhost:${PORT}`);
+  let url: URL;
+  try {
+    url = new URL(request.url ?? "/", `http://localhost:${PORT}`);
+  } catch {
+    response.statusCode = 400;
+    response.setHeader("Content-Type", "application/json");
+    response.end(JSON.stringify({ error: "bad_request" }));
+    return;
+  }
   const origin = request.headers.origin;
   const local = isLocalOrigin(origin);
   // The recording names every device on the network, its MAC and its traffic, so
@@ -1767,7 +1857,8 @@ export function handleRequest(request: IncomingMessage, response: ServerResponse
   }
   // Full-resolution sample window for chart backfill after a page reload.
   if (url.pathname === "/api/samples") {
-    const minutes = Math.min(360, Math.max(1, Number(url.searchParams.get("minutes") ?? 360)));
+    const rawMinutes = Number(url.searchParams.get("minutes") ?? 360);
+    const minutes = Math.min(360, Math.max(1, Number.isFinite(rawMinutes) ? rawMinutes : 360));
     const cutoffMs = Date.now() - minutes * 60_000;
     response.setHeader("Content-Type", "application/json");
     response.end(
@@ -1799,9 +1890,9 @@ export function handleRequest(request: IncomingMessage, response: ServerResponse
     const client = url.searchParams.get("client");
     const reset = client ? clientTotals.reset(client, Date.now()) : false;
     if (reset) clientTotals.snapshot();
-    // Every rule reads this counter, so emptying it leaves all of them anchored
-    // above a counter that has gone back to nothing.
-    if (reset && client) meters.restartForCounterReset(client, Date.now());
+    // Note: ClientTotalsCore.reset() moves the monthly display anchor up without
+    // zeroing lifetimeRx/lifetimeTx, so meter rules stay validly anchored and
+    // must not be restarted here (restarting would also desync group members).
     response.setHeader("Content-Type", "application/json");
     response.end(JSON.stringify({ reset }));
     return;
@@ -1958,17 +2049,32 @@ export function handleRequest(request: IncomingMessage, response: ServerResponse
   }
   // Start a device's rules over, leaving its own usage standing.
   if (url.pathname === "/api/clients/meters/reset" && request.method === "POST") {
+    const nowMs = Date.now();
     const client = url.searchParams.get("client");
     // One rule, named the way a rule is: its group, or the device carrying its
     // own. A device can answer to several, and resetting by device alone would
     // start over every rule that names it — including other devices' months.
     const group = url.searchParams.get("group");
+    const before =
+      group !== null
+        ? meters.all().filter((rule) => rule.groupId === group)
+        : client
+          ? meters.all().filter((rule) => rule.groupId === undefined && rule.clientKey === client)
+          : [];
     const restarted =
       group !== null
-        ? meters.restart({ groupId: group }, Date.now())
+        ? meters.restart({ groupId: group }, nowMs)
         : client
-          ? meters.restart({ clientKey: client }, Date.now())
+          ? meters.restart({ clientKey: client }, nowMs)
           : [];
+    const retiredSubjects = new Set<string>();
+    for (const rule of before) {
+      if (rule.reachedAtMs === undefined) continue;
+      const subject = announcementSubject(rule);
+      if (retiredSubjects.has(subject)) continue;
+      retiredSubjects.add(subject);
+      retireMeterAlert(rule, nowMs);
+    }
     response.setHeader("Content-Type", "application/json");
     response.end(
       JSON.stringify({
@@ -1980,7 +2086,8 @@ export function handleRequest(request: IncomingMessage, response: ServerResponse
     return;
   }
   if (url.pathname === "/api/clients") {
-    const hours = Math.min(6, Math.max(1, Number(url.searchParams.get("hours") ?? 6)));
+    const rawHours = Number(url.searchParams.get("hours") ?? 6);
+    const hours = Math.min(6, Math.max(1, Number.isFinite(rawHours) ? rawHours : 6));
     // One key across history, samples and the odometer: the clientId. The old
     // `mac` filter is gone — a masked MAC names a vendor, not a device, which is
     // what made three bulbs answer to one filter.
@@ -2058,17 +2165,20 @@ export function handleRequest(request: IncomingMessage, response: ServerResponse
   // Identifies the device viewing the dashboard so it can flag "This device" in
   // the network list. Returns address(es) to match against the router's client
   // entries. Two cases:
-  //   • A remote viewer (phone on the LAN) — the x-forwarded-for first hop (Vite
-  //     sets it with xfwd), else the raw socket; that IP is the device.
+  //   • A remote viewer (phone on the LAN) — the x-forwarded-for first hop (only
+  //     trusted from a local reverse proxy on loopback), else the raw socket;
+  //     that IP is the device.
   //   • A loopback request — the viewer IS this host (dashboard opened on the
   //     machine running the historian, incl. the desktop/Electron case). The
   //     socket IP is useless (::1), so identify by this host's own interfaces,
   //     which also yields the MAC for a stronger match.
   // IPv4-mapped v6 (::ffff:1.2.3.4) is unwrapped to the bare v4 the router lists.
   if (url.pathname === "/api/whoami") {
-    const forwarded = request.headers["x-forwarded-for"];
+    const rawSocket = (request.socket.remoteAddress ?? "").replace(/^::ffff:/i, "");
+    const socketLoopback = rawSocket === "" || rawSocket === "::1" || rawSocket === "127.0.0.1";
+    const forwarded = socketLoopback ? request.headers["x-forwarded-for"] : undefined;
     const firstHop = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(",")[0]?.trim();
-    const remote = (firstHop || request.socket.remoteAddress || "").replace(/^::ffff:/i, "");
+    const remote = (firstHop || rawSocket).replace(/^::ffff:/i, "");
     const loopback = remote === "" || remote === "::1" || remote === "127.0.0.1";
     let ips: string[];
     let macs: string[];
@@ -2234,6 +2344,8 @@ function saveAndExit(): void {
   save();
   process.exit(0);
 }
-process.on("SIGTERM", saveAndExit);
-// Ctrl-C in a terminal. An embedded host handles its own.
-if (process.env.HISTORIAN_EMBED !== "1") process.on("SIGINT", saveAndExit);
+// Standalone daemon handles signals itself; an embedded host owns shutdown.
+if (process.env.HISTORIAN_EMBED !== "1") {
+  process.on("SIGTERM", saveAndExit);
+  process.on("SIGINT", saveAndExit);
+}

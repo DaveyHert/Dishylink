@@ -9,7 +9,7 @@
 // two fetches when two surfaces were open, and a satellite view still holding
 // "not connected" after the account panel had signed in.
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { subscribeCloudSession } from "../lib/cloudHost";
 import {
   fetchCloudAccount,
@@ -138,8 +138,10 @@ function createCloudStore<T>(fetcher: () => Promise<T>): CloudStore<T> {
       token++; // abandon anything in flight against the old session
       inFlight = false;
       cancelRetry();
+      // Drop the previous account's data immediately so signing out or switching
+      // accounts never flashes stale account state while the next read runs.
+      set({ data: null, status: "loading" });
       if (listeners.size) load();
-      else set({ data: null, status: "loading" });
     },
   };
 }
@@ -154,11 +156,23 @@ subscribeCloudSession(() => {
   cloudUsageStore.invalidate();
 });
 
+const INACTIVE_SNAPSHOT: CloudStoreState<never> = { data: null, status: "loading" };
+
 function useCloudStore<T>(
   store: CloudStore<T>,
   active: boolean,
 ): CloudStoreState<T> & { reload: () => void } {
-  const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  // Inactive consumers must not keep `listeners.size > 0` or trigger background
+  // fetches/retries when a session changes while their surface is closed.
+  const subscribe = useCallback(
+    (listener: () => void) => (active ? store.subscribe(listener) : () => {}),
+    [store, active],
+  );
+  const getSnapshot = useCallback(
+    () => (active ? store.getSnapshot() : INACTIVE_SNAPSHOT),
+    [store, active],
+  );
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot);
   useEffect(() => {
     if (active) store.ensure();
   }, [store, active]);

@@ -190,14 +190,33 @@ export async function prepareRouterClientUpdate(
     );
   }
 
-  // Pause needs the live roster: it keys on clientId, which only exists while the
-  // device is associated, and the host guard matches on the addresses it reports.
+  if (!update.paused) {
+    // Releasing a pause only removes `_permanent` from the saved client config;
+    // a paused or sleeping device often drops off the live roster, so unpausing
+    // must not require it to be currently associated when the router already
+    // holds a saved entry for it.
+    const saved = (config.clientConfigs ?? []).some(
+      (client) => client.clientId === update.clientId,
+    );
+    const liveClient = saved
+      ? undefined
+      : (await readRouterClients(codec, targetId, callGateway)).find(
+          (client) => client.clientId === update.clientId,
+        );
+    if (!saved && !liveClient) throw new LocalizedError("errors.deviceNoLongerConnected");
+    return codec.encodeRequest(
+      buildRouterPauseRequest(targetId, config, update.clientId, false, liveClient),
+    );
+  }
+
+  // Pausing needs the live roster: it keys on clientId and the host guard
+  // matches on the addresses the live entry reports.
   const clients = await readRouterClients(codec, targetId, callGateway);
   const liveClient = clients.find((client) => client.clientId === update.clientId);
   if (!liveClient) throw new LocalizedError("errors.deviceNoLongerConnected");
-  if (update.paused && hostIdentity && clientIsHost(liveClient, hostIdentity))
+  if (hostIdentity && clientIsHost(liveClient, hostIdentity))
     throw new LocalizedError("errors.refuseSelfPause");
   return codec.encodeRequest(
-    buildRouterPauseRequest(targetId, config, update.clientId, update.paused, liveClient),
+    buildRouterPauseRequest(targetId, config, update.clientId, true, liveClient),
   );
 }

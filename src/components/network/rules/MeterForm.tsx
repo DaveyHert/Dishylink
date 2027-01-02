@@ -77,7 +77,9 @@ export function MeterForm({
   // The rule this form is editing decides which group it belongs to, so a device
   // in several is never edited through whichever happened to be read first.
   const covering = groupsForDevice(groups.groups, clientKey);
-  const heldBy = covering.find((group) => group.groupId === rule?.groupId) ?? covering[0];
+  const heldBy = rule?.groupId
+    ? covering.find((group) => group.groupId === rule.groupId)
+    : undefined;
   // Seeded once. A group arriving on a later poll must not discard a selection
   // someone is part-way through making.
   const [memberKeys, setMemberKeys] = useState<string[] | null>(null);
@@ -126,14 +128,10 @@ export function MeterForm({
           : [...members, key],
     );
 
-  const persist = async () => {
+  const persist = async (): Promise<boolean> => {
     const terms = ruleTerms(rules, draft, timetable);
     if (several || heldBy) {
-      // The device's own rule was what this form opened on, so widening it moves
-      // it into the group rather than leaving it behind as a second rule holding
-      // the same device against a limit nothing here still shows.
-      if (!heldBy && rule !== null && rule.groupId === undefined) await removeDeviceRule(clientKey);
-      await groups.save({
+      const saved = await groups.save({
         ...terms,
         groupId: heldBy?.groupId,
         // The name is built from the devices, so it follows them — unless it has
@@ -145,11 +143,19 @@ export function MeterForm({
         memberKeys: members,
         mode: sharing ? "pooled" : "perMember",
       });
+      if (saved === false) return false;
+      // The device's own rule was what this form opened on, so widening it moves
+      // it into the group rather than leaving it behind as a second rule holding
+      // the same device against a limit nothing here still shows. Removed only
+      // after the group write lands so a refused group save never drops the rule.
+      if (!heldBy && rule !== null && rule.groupId === undefined) {
+        await removeDeviceRule(clientKey).catch(() => {});
+      }
       // The rule this card draws is the group's, written by the group route.
       await reload();
-      return;
+      return true;
     }
-    await save(terms);
+    return (await save(terms)) !== false;
   };
 
   return (
@@ -256,7 +262,7 @@ export function MeterForm({
             {rule.pauseError ? ` ${rule.pauseError}.` : ""} {t("rules.pauseFailedRetry")}
           </Callout>
         )}
-        {error && <Callout tone='error'>{error}</Callout>}
+        {(error ?? groups.error) && <Callout tone='error'>{error ?? groups.error}</Callout>}
       </div>
 
       <DialogFooter className='flex-row items-center justify-between gap-2 border-t border-border/60 pt-4 sm:justify-between'>
@@ -302,8 +308,7 @@ export function MeterForm({
             disabled={busy || !membershipKnown || !rules.measuresSomething}
             onClick={() =>
               void apply("save", async () => {
-                await persist();
-                onSaved();
+                if (await persist()) onSaved();
               })
             }
           >
@@ -329,9 +334,11 @@ export function MeterForm({
             // the group rather than leaving the other members metered by
             // something the user just deleted.
             if (heldBy) {
-              await groups.remove(heldBy.groupId);
+              if ((await groups.remove(heldBy.groupId)) === false) return;
               await reload();
-            } else await remove();
+            } else if ((await remove()) === false) {
+              return;
+            }
             onOpenChange(false);
           })
         }

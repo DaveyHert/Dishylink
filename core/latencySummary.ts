@@ -187,19 +187,23 @@ function mergeBuckets(buckets: AnyLatencyBucket[]): {
   const router = emptySourceStats();
   let dropSum = 0;
   let dropCount = 0;
+  const finiteNonNegative = (value: unknown): number =>
+    typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
   for (const bucket of buckets) {
+    const dishBins = Array.isArray(bucket.dish?.bins) ? bucket.dish.bins : [];
+    const routerBins = Array.isArray(bucket.router?.bins) ? bucket.router.bins : [];
     for (let i = 0; i < dish.bins.length; i++) {
-      dish.bins[i] += bucket.dish.bins[i];
-      router.bins[i] += bucket.router.bins[i];
+      dish.bins[i] += finiteNonNegative(dishBins[i]);
+      router.bins[i] += finiteNonNegative(routerBins[i]);
     }
-    dish.count += bucket.dish.count;
-    dish.sumMs += bucket.dish.sumMs;
-    dish.sumSqMs += bucket.dish.sumSqMs;
-    router.count += bucket.router.count;
-    router.sumMs += bucket.router.sumMs;
-    router.sumSqMs += bucket.router.sumSqMs;
-    dropSum += bucket.dropSum;
-    dropCount += bucket.dropCount;
+    dish.count += finiteNonNegative(bucket.dish?.count);
+    dish.sumMs += finiteNonNegative(bucket.dish?.sumMs);
+    dish.sumSqMs += finiteNonNegative(bucket.dish?.sumSqMs);
+    router.count += finiteNonNegative(bucket.router?.count);
+    router.sumMs += finiteNonNegative(bucket.router?.sumMs);
+    router.sumSqMs += finiteNonNegative(bucket.router?.sumSqMs);
+    dropSum += finiteNonNegative(bucket.dropSum);
+    dropCount += finiteNonNegative(bucket.dropCount);
   }
   return { dish, router, dropSum, dropCount };
 }

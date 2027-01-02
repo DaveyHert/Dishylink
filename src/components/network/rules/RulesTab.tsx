@@ -41,7 +41,7 @@ export function RulesTab({ candidates }: { candidates: MemberCandidate[] }) {
     // A rule written from a device's own card has no group behind it, and is
     // deleted through the device it names.
     if (rule.group) await groups.remove(rule.group.groupId);
-    else await removeDeviceRule(rule.memberKeys[0]);
+    else await removeDeviceRule(rule.memberKeys[0]).catch(() => {});
     await reload();
   };
 

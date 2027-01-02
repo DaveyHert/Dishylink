@@ -158,13 +158,16 @@ export function showThroughputWidget(): void {
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   widget.on("moved", () => {
-    isDragging = true;
     if (clamping) return;
+    isDragging = true;
     savePositionDebounced();
   });
   widget.on("closed", () => {
     widget = null;
     ready = false;
+    isDragging = false;
+    pendingSize = null;
+    clamping = false;
     if (saveTimer !== null) {
       clearTimeout(saveTimer);
       saveTimer = null;
@@ -176,7 +179,9 @@ export function showThroughputWidget(): void {
     widget?.showInactive();
     clampToScreen();
   });
-  void widget.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(PAGE));
+  void widget.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(PAGE)).catch(() => {
+    // Widget closed before load settled.
+  });
 }
 
 /** Update the displayed readings. Queued until the page is ready. */
@@ -217,4 +222,7 @@ export function hideThroughputWidget(): void {
   widget = null;
   ready = false;
   pending = null;
+  isDragging = false;
+  pendingSize = null;
+  clamping = false;
 }

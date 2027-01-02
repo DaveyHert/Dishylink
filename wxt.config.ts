@@ -118,6 +118,12 @@ export default defineConfig({
     // Built from the working tree, not a git checkout, so gitignored notes need naming.
     excludeSources: [
       "**/*.local.md",
+      ".starlink-cookie",
+      ".router-address",
+      ".dish-address",
+      "HANDOFF.md",
+      "**/*.tmp.*",
+      ".claude/**",
       "release/**",
       "dist/**",
       "dist-electron/**",

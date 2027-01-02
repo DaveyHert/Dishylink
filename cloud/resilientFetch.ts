@@ -107,6 +107,17 @@ function forgetHost(hostname: string): void {
   lastGoodAddress.delete(hostname);
 }
 
+/** Drop every pinned connection pool and remembered address across all hosts. */
+export function forgetAllHosts(): void {
+  for (const agent of agents.values()) {
+    void agent.destroy().catch(() => {
+      // Already torn down; the point is that nothing reuses it.
+    });
+  }
+  agents.clear();
+  lastGoodAddress.clear();
+}
+
 function forgetPin(hostname: string, address: string): void {
   const key = `${hostname}|${address}`;
   const agent = agents.get(key);

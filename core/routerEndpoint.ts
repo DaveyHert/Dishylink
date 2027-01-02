@@ -220,6 +220,7 @@ export function createRouterOrigins(
   // Addresses the router has answered from. Only these are given the benefit of
   // the doubt, so a struggling router is never asked twice in one call.
   const answeredFrom = new Set<string>();
+  let lastConfigured: string | null | undefined;
 
   // An address that has already answered stays in use while the dish is silent.
   const listOwnIps = () =>
@@ -279,7 +280,15 @@ export function createRouterOrigins(
     ): Promise<T> {
       const deadline = Date.now() + budgetMs;
       const remaining = () => Math.max(0, deadline - Date.now());
-      const candidates = routerOriginsFrom(listOwnIps(), readConfiguredAddress());
+      const configured = readConfiguredAddress();
+      if (lastConfigured !== undefined && configured !== lastConfigured) {
+        answeredFrom.clear();
+        preferred = null;
+        silentSince = null;
+        search = null;
+      }
+      lastConfigured = configured;
+      const candidates = routerOriginsFrom(listOwnIps(), configured);
       if (candidates.length === 1) return run(candidates[0], budgetMs);
 
       const notTheRouter = new Set<string>();

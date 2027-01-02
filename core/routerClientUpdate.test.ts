@@ -156,6 +156,19 @@ describe("buildRouterPauseRequest", () => {
     });
   });
 
+  test("given: an offline paused device in saved config, should: unpause without needing it on the live roster", async () => {
+    const router = gatewayRouter({ clients: [] });
+
+    await expect(
+      prepareRouterClientUpdate(
+        router.codec,
+        { kind: "pause", clientId: 7, paused: false },
+        TARGET,
+        router.callGateway,
+      ),
+    ).resolves.toBe(router.encoded);
+  });
+
   test("given: the target is the host itself, should: refuse to pause but allow unpause", async () => {
     const router = gatewayRouter({
       clients: [{ clientId: 7, macAddress: "AA:BB:CC:XX:XX:XX", ipAddress: "192.168.1.5" }],

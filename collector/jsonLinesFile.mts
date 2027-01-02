@@ -21,8 +21,11 @@
 import {
   appendFileSync,
   closeSync,
+  constants as fsConstants,
   existsSync,
   fstatSync,
+  fsyncSync,
+  lstatSync,
   mkdirSync,
   openSync,
   readFileSync,
@@ -31,7 +34,7 @@ import {
   rmSync,
   statSync,
   truncateSync,
-  writeFileSync,
+  writeSync,
 } from "node:fs";
 import { dirname } from "node:path";
 import { recordSave } from "./saveFailures.mts";
@@ -39,7 +42,11 @@ import { recordSave } from "./saveFailures.mts";
 /** Create the directory a store's file lives in. Called from constructors, so a
  *  first run on a clean machine writes into a path that already exists. */
 export function ensureParentDirectory(filePath: string): void {
-  mkdirSync(dirname(filePath), { recursive: true });
+  mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 });
+}
+
+function isObjectRow(value: unknown): boolean {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -60,6 +67,7 @@ export function readJsonLines<Row>(filePath: string, isValidRow?: (row: Row) => 
     if (!line) continue;
     try {
       const parsed = JSON.parse(line) as Row;
+      if (!isObjectRow(parsed)) continue;
       if (!isValidRow || isValidRow(parsed)) rows.push(parsed);
     } catch {
       // Torn final line from a crash mid-write — skip it, keep the rest.
@@ -70,6 +78,11 @@ export function readJsonLines<Row>(filePath: string, isValidRow?: (row: Row) => 
 
 /** Files that were there but could not be read, so what they hold is not in memory. */
 const unread = new Set<string>();
+
+/** Mark an unreadable JSON snapshot so the next atomic save moves it aside to `.failed`. */
+export function markUnread(filePath: string): void {
+  unread.add(filePath);
+}
 
 /**
  * The log's rows for a store that holds them all in memory. A file that is there but
@@ -147,11 +160,12 @@ function openToRead(filePath: string): number | null {
   }
 }
 
-/** The line's row, or nothing for a blank or torn one. */
+/** The line's row, or nothing for a blank, torn, or non-object one. */
 function parseRow<Row>(line: string): Row[] {
   if (!line) return [];
   try {
-    return [JSON.parse(line) as Row];
+    const parsed = JSON.parse(line) as Row;
+    return isObjectRow(parsed) ? [parsed] : [];
   } catch {
     return [];
   }
@@ -171,6 +185,7 @@ export function readMinuteRange<Row extends { minute: number }>(
 ): Row[] {
   const rows: Row[] = [];
   for (const row of readJsonLinesNewestFirst<Row>(filePath)) {
+    if (typeof row.minute !== "number" || !Number.isFinite(row.minute)) continue;
     if (row.minute < startSec) break;
     if (row.minute < endSec) rows.push(row);
   }
@@ -179,7 +194,9 @@ export function readMinuteRange<Row extends { minute: number }>(
 
 /** The newest minute in a minute log, or -1 when it holds none. */
 export function newestMinute(filePath: string): number {
-  for (const row of readJsonLinesNewestFirst<{ minute: number }>(filePath)) return row.minute;
+  for (const row of readJsonLinesNewestFirst<{ minute: number }>(filePath)) {
+    if (typeof row.minute === "number" && Number.isFinite(row.minute)) return row.minute;
+  }
   return -1;
 }
 
@@ -193,7 +210,9 @@ export function oldestMinute(filePath: string): number | null {
     const length = readSync(file, head, 0, HEAD_BYTES, 0);
     // A line cut off by the end of the read fails to parse, like any torn one.
     for (const line of head.toString("utf8", 0, length).split("\n"))
-      for (const row of parseRow<{ minute: number }>(line)) return row.minute;
+      for (const row of parseRow<{ minute: number }>(line)) {
+        if (typeof row.minute === "number" && Number.isFinite(row.minute)) return row.minute;
+      }
     return null;
   } catch (error) {
     warnNotRead(filePath, error);
@@ -206,10 +225,10 @@ export function oldestMinute(filePath: string): number | null {
 /**
  * Replace a log with exactly these rows, atomically.
  *
- * The write goes to a sibling `.tmp` and is renamed over the target, because
- * rename within a filesystem is atomic: a reader sees either the whole old file
- * or the whole new one, never a half-written log. The historian is killed by
- * launchd on every restart, so this is not a theoretical concern.
+ * The write goes to a unique sibling temp file, is fsynced, and is renamed over
+ * the target, because rename within a filesystem is atomic: a reader sees either
+ * the whole old file or the whole new one, never a half-written log. The historian
+ * is killed by launchd on every restart, so this is not a theoretical concern.
  *
  * An empty log is written as an empty file rather than a lone newline — readers
  * skip blank lines either way, but zero bytes is the honest representation of
@@ -220,12 +239,33 @@ export function writeJsonLinesAtomically<Row>(filePath: string, rows: readonly R
   replaceFileAtomically(filePath, body ? body + "\n" : "");
 }
 
+/** If an existing log ends without a newline (a torn final line from an earlier
+ *  crash), prefix our append with `\n` so the new valid JSON row is never glued
+ *  onto the torn fragment and lost. */
+function needsLeadingNewline(filePath: string): boolean {
+  let fd: number | null = null;
+  try {
+    if (!existsSync(filePath)) return false;
+    fd = openSync(filePath, "r");
+    const size = fstatSync(fd).size;
+    if (size === 0) return false;
+    const tail = Buffer.alloc(1);
+    readSync(fd, tail, 0, 1, size - 1);
+    return tail[0] !== NEWLINE;
+  } catch {
+    return false;
+  } finally {
+    if (fd !== null) closeSync(fd);
+  }
+}
+
 /** Add rows to the end of a log. Nothing to add is not a write: an idle poll
  *  should not touch the disk at all. */
 export function appendJsonLines<Row>(filePath: string, rows: readonly Row[]): void {
   if (rows.length === 0) return;
-  const lines = rows.map((row) => JSON.stringify(row)).join("\n") + "\n";
-  recordSave(filePath, () => appendFileSync(filePath, lines));
+  const prefix = needsLeadingNewline(filePath) ? "\n" : "";
+  const lines = prefix + rows.map((row) => JSON.stringify(row)).join("\n") + "\n";
+  recordSave(filePath, () => appendFileSync(filePath, lines, { mode: 0o600 }));
 }
 
 /**
@@ -246,9 +286,14 @@ export function trySaveJsonLines<Row>(filePath: string, rows: readonly Row[]): b
 /** Adds every row or none, so a caller can offer the same rows again. */
 export function tryAppendJsonLines<Row>(filePath: string, rows: readonly Row[]): boolean {
   if (rows.length === 0) return true;
-  let sizeBefore = 0;
+  let sizeBefore: number;
   try {
-    if (existsSync(filePath)) sizeBefore = statSync(filePath).size;
+    sizeBefore = existsSync(filePath) ? statSync(filePath).size : 0;
+  } catch (error) {
+    warnNotSaved(filePath, error);
+    return false;
+  }
+  try {
     appendJsonLines(filePath, rows);
     return true;
   } catch (error) {
@@ -275,24 +320,55 @@ export function writeJsonAtomically(filePath: string, value: unknown): void {
   replaceFileAtomically(filePath, JSON.stringify(value));
 }
 
-/** Write to a sibling temp file, then rename it over the target. A failure takes the
- *  temp file with it: on a full disk, a partial one would hold the space that every
- *  other store needs for its next append. */
+function openFlagsForAtomicTemp(): number {
+  const noFollow = typeof fsConstants.O_NOFOLLOW === "number" ? fsConstants.O_NOFOLLOW : 0;
+  return fsConstants.O_CREAT | fsConstants.O_WRONLY | fsConstants.O_TRUNC | noFollow;
+}
+
+/** Write to a sibling temp file with O_NOFOLLOW + mode 0o600 + fsync, then rename
+ *  it over the target. A failure takes the temp file with it: on a full disk, a
+ *  partial one would hold the space that every other store needs for its next append. */
 function replaceFileAtomically(filePath: string, contents: string): void {
   const temporaryPath = `${filePath}.tmp`;
   recordSave(filePath, () => {
+    let fd: number | null = null;
+    let opened = false;
     try {
-      writeFileSync(temporaryPath, contents);
+      if (existsSync(temporaryPath) && lstatSync(temporaryPath).isSymbolicLink()) {
+        throw new Error(`refusing to follow symlink at ${temporaryPath}`);
+      }
+      fd = openSync(temporaryPath, openFlagsForAtomicTemp(), 0o600);
+      opened = true;
+      const buffer = Buffer.from(contents, "utf8");
+      let written = 0;
+      while (written < buffer.length) {
+        written += writeSync(fd, buffer, written, buffer.length - written);
+      }
+      fsyncSync(fd);
+      closeSync(fd);
+      fd = null;
       if (unread.has(filePath)) {
-        renameSync(filePath, `${filePath}.failed`);
+        const failedPath = existsSync(`${filePath}.failed`)
+          ? `${filePath}.${Date.now()}.failed`
+          : `${filePath}.failed`;
+        renameSync(filePath, failedPath);
         unread.delete(filePath);
       }
       renameSync(temporaryPath, filePath);
     } catch (error) {
-      try {
-        rmSync(temporaryPath, { force: true });
-      } catch {
-        // the failure worth reporting is the one that led here
+      if (fd !== null) {
+        try {
+          closeSync(fd);
+        } catch {
+          // ignore close error during cleanup
+        }
+      }
+      if (opened) {
+        try {
+          rmSync(temporaryPath, { force: true });
+        } catch {
+          // the failure worth reporting is the one that led here
+        }
       }
       throw error;
     }

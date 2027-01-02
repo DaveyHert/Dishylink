@@ -3,7 +3,7 @@
 // than the 15 minutes the dish itself retains.
 
 import type { TFunction } from "i18next";
-import type { DishHistoryJson, DishOutageJson, DishEventJson } from "./dishClient";
+import type { DishHistoryJson, DishEventJson } from "./dishClient";
 import type { TranslationKey } from "./i18n/resources";
 
 export interface TelemetrySample {
@@ -71,12 +71,23 @@ export function sameOutageEvents(a: readonly OutageEvent[], b: readonly OutageEv
  */
 const GPS_TO_UNIX_OFFSET_NS = BigInt(315_964_800 - 18) * 1_000_000_000n;
 
-function gpsNsToUnixMs(gpsTimestampNs: string): number {
-  return Number((BigInt(gpsTimestampNs) + GPS_TO_UNIX_OFFSET_NS) / 1_000_000n);
+function safeBigInt(value: string | undefined): bigint | null {
+  if (value === undefined) return null;
+  try {
+    return BigInt(value);
+  } catch {
+    return null;
+  }
 }
 
-function unixNsToMs(unixTimestampNs: string): number {
-  return Number(BigInt(unixTimestampNs) / 1_000_000n);
+function gpsNsToUnixMs(gpsTimestampNs: string | undefined): number | null {
+  const ns = safeBigInt(gpsTimestampNs);
+  return ns === null ? null : Number((ns + GPS_TO_UNIX_OFFSET_NS) / 1_000_000n);
+}
+
+function unixNsToMs(unixTimestampNs: string | undefined): number | null {
+  const ns = safeBigInt(unixTimestampNs);
+  return ns === null ? null : Number(ns / 1_000_000n);
 }
 
 // Dish event/outage reasons arrive as raw enums (EVENT_REASON_*, DishOutage
@@ -226,11 +237,21 @@ export function knownEventKind(cause: string): EventKind | undefined {
  * where absolute sample counter `c` lives at index `c % arrayLength`. The
  * newest sample is pinned to `nowMs`.
  */
+function finiteNonNegative(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
+}
+
+function clampDropRate(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return 0;
+  return Math.min(1, Math.max(0, value));
+}
+
 export function decodeHistoryWindow(
   history: DishHistoryJson,
   nowMs: number,
 ): { samples: TelemetrySample[]; newestCounter: number } {
-  const newestCounter = Number(history.current ?? 0);
+  const rawCounter = Number(history.current ?? 0);
+  const newestCounter = Number.isSafeInteger(rawCounter) && rawCounter >= 0 ? rawCounter : 0;
   const latencies = history.popPingLatencyMs ?? [];
   const arrayLength = latencies.length;
   if (arrayLength === 0 || newestCounter === 0) return { samples: [], newestCounter };
@@ -243,11 +264,14 @@ export function decodeHistoryWindow(
     const latencyMs = latencies[ringIndex];
     samples.push({
       timestampMs: nowMs - (sampleCount - 1 - sampleIndex) * 1000,
-      latencyMs: Number.isFinite(latencyMs) && latencyMs > 0 ? latencyMs : null,
-      dropRate: history.popPingDropRate?.[ringIndex] ?? 0,
-      downlinkBps: history.downlinkThroughputBps?.[ringIndex] ?? 0,
-      uplinkBps: history.uplinkThroughputBps?.[ringIndex] ?? 0,
-      powerW: history.powerIn?.[ringIndex] ?? 0,
+      latencyMs:
+        typeof latencyMs === "number" && Number.isFinite(latencyMs) && latencyMs > 0
+          ? latencyMs
+          : null,
+      dropRate: clampDropRate(history.popPingDropRate?.[ringIndex]),
+      downlinkBps: finiteNonNegative(history.downlinkThroughputBps?.[ringIndex]),
+      uplinkBps: finiteNonNegative(history.uplinkThroughputBps?.[ringIndex]),
+      powerW: finiteNonNegative(history.powerIn?.[ringIndex]),
       routerLatencyMs: null,
       routerPingSuccessPercent: null,
     });
@@ -271,10 +295,14 @@ export function decodeHistoryWindow(
  *  (Unix-epoch timestamps, an EventReason `reason`, an EventSeverity). Cause is
  *  stored raw; humanized only at display via outageEventMeta. */
 function decodeEventLog(events: DishEventJson[]): OutageEvent[] {
-  return events.map((event) => {
+  const out: OutageEvent[] = [];
+  for (const event of events) {
+    const startMs = unixNsToMs(event.startTimestampNs ?? "0");
+    const durationNs = safeBigInt(event.durationNs ?? "0");
+    if (startMs === null || durationNs === null) continue;
     const decoded: OutageEvent = {
-      startMs: unixNsToMs(event.startTimestampNs ?? "0"),
-      durationMs: Number(BigInt(event.durationNs ?? "0") / 1_000_000n),
+      startMs,
+      durationMs: Math.max(0, Number(durationNs / 1_000_000n)),
       cause: event.reason ?? "",
       severity:
         event.severity === "EVENT_SEVERITY_CRITICAL"
@@ -285,8 +313,9 @@ function decodeEventLog(events: DishEventJson[]): OutageEvent[] {
     };
     const bandSwitch = decodeBandSwitch(event.clientSwitchingBandMetadata);
     if (bandSwitch) decoded.bandSwitch = bandSwitch;
-    return decoded;
-  });
+    out.push(decoded);
+  }
+  return out;
 }
 
 function decodeBandSwitch(
@@ -299,12 +328,19 @@ function decodeBandSwitch(
 export function decodeOutageEvents(history: DishHistoryJson): OutageEvent[] {
   const eventLogEntries = history.eventLog?.events ?? [];
   if (eventLogEntries.length > 0) return decodeEventLog(eventLogEntries);
-  return (history.outages ?? []).map((outage: DishOutageJson) => ({
-    startMs: gpsNsToUnixMs(outage.startTimestampNs ?? "0"),
-    durationMs: Number(BigInt(outage.durationNs ?? "0") / 1_000_000n),
-    cause: outage.cause ?? "",
-    severity: "warning",
-  }));
+  const out: OutageEvent[] = [];
+  for (const outage of history.outages ?? []) {
+    const startMs = gpsNsToUnixMs(outage.startTimestampNs ?? "0");
+    const durationNs = safeBigInt(outage.durationNs ?? "0");
+    if (startMs === null || durationNs === null) continue;
+    out.push({
+      startMs,
+      durationMs: Math.max(0, Number(durationNs / 1_000_000n)),
+      cause: outage.cause ?? "",
+      severity: "warning",
+    });
+  }
+  return out;
 }
 
 /** Router informational events from wifi_get_history's event log (Router powered
@@ -488,7 +524,7 @@ export class TelemetryAccumulator {
    */
   seed(persistedSamples: TelemetrySample[]): TelemetrySample[] {
     if (this.samples.length === 0 && persistedSamples.length > 0) {
-      this.samples = [...persistedSamples];
+      this.samples = [...persistedSamples].sort((a, b) => a.timestampMs - b.timestampMs);
       this.trim();
     }
     return this.samples;

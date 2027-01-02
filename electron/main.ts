@@ -12,8 +12,11 @@ import {
   nativeImage,
   ipcMain,
   Notification,
+  powerMonitor,
   screen,
   shell,
+  type IpcMainEvent,
+  type IpcMainInvokeEvent,
   type MenuItem,
 } from "electron";
 import { fileURLToPath } from "node:url";
@@ -30,6 +33,7 @@ import {
   setLiveThroughputEnabled,
   type ThroughputSample,
 } from "./collector";
+import { CollectorBusyError } from "../collector/collectorLock.mts";
 import { startCloud, handleCloudRequest, signIn } from "./cloud";
 import { hostIdentity, rememberSelfDevice } from "./selfDevice";
 import { normalizeIpAddress, type DishAddress, type RouterAddress } from "../core/ipAddress";
@@ -60,7 +64,6 @@ import {
   hideThroughputWidget,
 } from "./throughputWidget";
 import { startUpdateChecks, updateState, onUpdateStateChanged } from "./updater";
-import { allowYoutubeEmbeds } from "./youtubeEmbed";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const rendererRoot = join(here, "../dist");
@@ -71,6 +74,14 @@ const trayOutlinePath = join(here, "../build/trayTemplateOutline.png");
 // Drives the menu-bar title and per-app data directory; must be set before anything
 // reads it.
 app.setName("Dishylink");
+if (process.platform === "win32") app.setAppUserModelId("com.dishylink.app");
+
+// Acquire the single-instance lock synchronously at startup before Chromium
+// initializes any profile/cache or protocol handlers.
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+}
 
 // Must run before the app is ready, so it's at module load rather than in whenReady.
 registerAppProtocolScheme();
@@ -92,11 +103,25 @@ const NETWORK_FAILURES = new Set([
   "ENOTFOUND",
   "EPIPE",
   "ETIMEDOUT",
+  "UND_ERR_SOCKET",
+  "UND_ERR_CONNECT_TIMEOUT",
 ]);
 
 function networkFailure(value: unknown): boolean {
-  const code = (value as NodeJS.ErrnoException | null)?.code;
-  return typeof code === "string" && NETWORK_FAILURES.has(code);
+  const err = value as {
+    code?: unknown;
+    message?: unknown;
+    cause?: { code?: unknown; message?: unknown };
+  } | null;
+  const code = typeof err?.cause?.code === "string" ? err.cause.code : err?.code;
+  if (typeof code === "string" && NETWORK_FAILURES.has(code)) return true;
+  const message =
+    typeof err?.message === "string"
+      ? err.message
+      : typeof err?.cause?.message === "string"
+        ? err.cause.message
+        : "";
+  return /\bnet::ERR_[A-Z0-9_]+\b/.test(message);
 }
 
 /** The last thing written, so a machine that stays offline repeating the same
@@ -120,7 +145,9 @@ function writeToLog(entry: string): void {
   try {
     const directory = app.getPath("logs");
     mkdirSync(directory, { recursive: true });
-    appendFileSync(join(directory, "main.log"), `[${new Date().toISOString()}] ${entry}\n`);
+    appendFileSync(join(directory, "main.log"), `[${new Date().toISOString()}] ${entry}\n`, {
+      mode: 0o600,
+    });
   } catch {
     // Nowhere to write it is not itself worth bringing the app down for.
   }
@@ -151,9 +178,41 @@ process.on("uncaughtException", (error) => {
 
 // Set by vite-plugin-electron while serving; absent in a packaged build.
 const devServerUrl = process.env.VITE_DEV_SERVER_URL;
+const devServerOrigin = devServerUrl ? new URL(devServerUrl).origin : null;
+
+function isAllowedAppUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (devServerOrigin && parsed.origin === devServerOrigin) return true;
+    return parsed.protocol === "app:" && parsed.host === "bundle";
+  } catch {
+    return false;
+  }
+}
+
+function isTrustedSender(event: IpcMainEvent | IpcMainInvokeEvent): boolean {
+  const frameUrl = event.senderFrame?.url ?? event.sender.getURL();
+  return Boolean(frameUrl && isAllowedAppUrl(frameUrl));
+}
+
+function isSafeExternalUrl(rawUrl: unknown): rawUrl is string {
+  if (typeof rawUrl !== "string") return false;
+  try {
+    const { protocol } = new URL(rawUrl);
+    return protocol === "https:" || protocol === "http:" || protocol === "mailto:";
+  } catch {
+    return false;
+  }
+}
+
+function sendToMainWindow(channel: string, ...args: unknown[]): void {
+  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return;
+  mainWindow.webContents.send(channel, ...args);
+}
 
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
+const activeNotifications = new Set<Notification>();
 // What the macOS tray is showing, so a reading that changes neither repaints nothing.
 let trayFace: string | null = null;
 let trayTitle = "";
@@ -245,7 +304,11 @@ function createWindow(): void {
     minWidth: 800,
     minHeight: 700,
     title: t("desktop.windowTitle"),
-    titleBarStyle: "hiddenInset",
+    // hiddenInset hides the title bar for macOS traffic lights; Windows and
+    // Linux keep their native window frame and controls.
+    ...(process.platform === "darwin"
+      ? { titleBarStyle: "hiddenInset" as const }
+      : { icon: iconPath }),
     show: false,
     // Matches index.css's dark --page. Electron's own default is white, which the
     // native close animation exposes as a flash — it composites over this color,
@@ -260,6 +323,16 @@ function createWindow(): void {
       sandbox: true,
       autoplayPolicy: "no-user-gesture-required",
     },
+  });
+
+  // Never allow the privileged app window to navigate away to an arbitrary origin
+  // or spawn popup windows. Safe external links open in the OS browser instead.
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (isSafeExternalUrl(url)) void shell.openExternal(url).catch(() => {});
+    return { action: "deny" };
+  });
+  mainWindow.webContents.on("will-navigate", (event, url) => {
+    if (!isAllowedAppUrl(url)) event.preventDefault();
   });
 
   // Keep the fixed window title; without this the page's <title> replaces it.
@@ -285,12 +358,15 @@ function createWindow(): void {
     lastRendererReportMs = 0;
   });
 
-  void mainWindow.loadURL(devServerUrl ?? APP_ENTRY_URL);
+  void mainWindow.loadURL(devServerUrl ?? APP_ENTRY_URL).catch(() => {
+    // Window closed or aborted before initial load finished.
+  });
 }
 
 /** Bring the window forward, building it if the last one was closed. */
 function showWindow(): void {
-  if (mainWindow) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.show();
     mainWindow.focus();
   } else {
@@ -300,7 +376,12 @@ function showWindow(): void {
 
 // A minimized window still "has focus" but shows no banner, so it counts as away.
 function windowIsForeground(): boolean {
-  return mainWindow !== null && mainWindow.isFocused() && !mainWindow.isMinimized();
+  return (
+    mainWindow !== null &&
+    !mainWindow.isDestroyed() &&
+    mainWindow.isFocused() &&
+    !mainWindow.isMinimized()
+  );
 }
 
 /** The macOS menu-bar image for the current preference. */
@@ -324,16 +405,25 @@ function createTray(): void {
   }
   tray.setToolTip("Dishylink");
   let menu = buildTrayMenu();
+  // Ubuntu/Linux AppIndicator ignores `right-click` and only exposes a menu set
+  // via `setContextMenu`. On macOS/Windows, left-click opens the app and
+  // right-click pops up the menu.
+  if (process.platform === "linux") tray.setContextMenu(menu);
   // The labels are translated text, so the menu is rebuilt when the window
   // reports a new language; the items it holds are re-resolved from the new one.
   onLocaleChanged(() => {
     menu = buildTrayMenu();
+    if (process.platform === "linux") tray?.setContextMenu(menu);
     publishNotificationState();
   });
-  // Left click opens the app; right click shows the menu (setContextMenu would make a
-  // left click open the menu too on macOS).
-  tray.on("click", showWindow);
-  tray.on("right-click", () => tray?.popUpContextMenu(menu));
+  if (process.platform !== "linux") {
+    tray.on("click", showWindow);
+    tray.on("right-click", () => tray?.popUpContextMenu(menu));
+  }
+}
+
+function loginItemArgs(): { args?: string[] } {
+  return process.platform === "win32" ? { args: ["--hidden"] } : {};
 }
 
 function buildTrayMenu(): Menu {
@@ -393,13 +483,23 @@ function buildTrayMenu(): Menu {
           },
         ]
       : []),
-    {
-      // openAsHidden + the wasOpenedAtLogin check below start collection with no window.
-      label: t("desktop.startAtLogin"),
-      type: "checkbox",
-      checked: app.getLoginItemSettings().openAtLogin,
-      click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked, openAsHidden: true }),
-    },
+    // Electron's setLoginItemSettings is supported on macOS and Windows only.
+    ...(process.platform !== "linux"
+      ? [
+          {
+            // openAsHidden (macOS) + --hidden (Windows) start collection with no window.
+            label: t("desktop.startAtLogin"),
+            type: "checkbox" as const,
+            checked: app.getLoginItemSettings(loginItemArgs()).openAtLogin,
+            click: (item: MenuItem) =>
+              app.setLoginItemSettings({
+                openAtLogin: item.checked,
+                openAsHidden: true,
+                ...loginItemArgs(),
+              }),
+          },
+        ]
+      : []),
     { type: "separator" },
     { label: t("desktop.quit"), role: "quit" },
   ]);
@@ -504,14 +604,17 @@ function startMenuBarThroughput(): void {
  *  the app is open would miss the outages that matter. A dev run must not leave a login
  *  item pointing at node_modules/electron, so there it only clears one. */
 function configureLoginItem(): void {
+  if (process.platform === "linux") return;
   if (!app.isPackaged) {
     // macOS refuses login-item changes for a non-bundled app; only clear if present.
-    if (app.getLoginItemSettings().openAtLogin) app.setLoginItemSettings({ openAtLogin: false });
+    if (app.getLoginItemSettings(loginItemArgs()).openAtLogin) {
+      app.setLoginItemSettings({ openAtLogin: false, ...loginItemArgs() });
+    }
     return;
   }
   const marker = join(app.getPath("userData"), ".setup-done");
   if (existsSync(marker)) return;
-  app.setLoginItemSettings({ openAtLogin: true, openAsHidden: true });
+  app.setLoginItemSettings({ openAtLogin: true, openAsHidden: true, ...loginItemArgs() });
   try {
     writeFileSync(marker, new Date().toISOString());
   } catch {
@@ -523,19 +626,33 @@ function configureLoginItem(): void {
  *  IPC. A dev-server window can't fetch app:// routes directly; routing both through
  *  one handler gives the desktop app one session however it launched. */
 function registerCloudHandlers(): void {
-  ipcMain.handle("starlink-signin", (event) =>
-    signIn(BrowserWindow.fromWebContents(event.sender) ?? undefined),
-  );
+  ipcMain.handle("starlink-signin", (event) => {
+    if (!isTrustedSender(event)) return { ok: false, message: "Forbidden" };
+    return signIn(BrowserWindow.fromWebContents(event.sender) ?? undefined);
+  });
   ipcMain.handle(
     "cloud-request",
     async (
-      _event,
-      { path, method = "GET", body }: { path: string; method?: string; body?: unknown },
+      event,
+      payload: { path?: unknown; method?: unknown; body?: unknown } | null | undefined,
     ) => {
-      // This bridge is for the cloud routes alone; it must not reach anything else.
-      if (!path.startsWith("/cloud/")) return { status: 404, body: { error: "not_found" } };
-      // Routed on pathname alone; the origin only makes the URL absolute. Nothing dials it.
-      const request = new Request(new URL(path, "http://desktop.invalid").toString(), {
+      if (!isTrustedSender(event)) return { status: 403, body: { error: "forbidden" } };
+      const path = payload?.path;
+      const method = typeof payload?.method === "string" ? payload.method : "GET";
+      const body = payload?.body;
+      if (typeof path !== "string") return { status: 400, body: { error: "bad_request" } };
+      let parsed: URL;
+      try {
+        parsed = new URL(path, "http://desktop.invalid");
+      } catch {
+        return { status: 400, body: { error: "bad_request" } };
+      }
+      // This bridge is for the cloud routes alone; check the normalized pathname
+      // so traversal like `/cloud/../...` is refused.
+      if (parsed.origin !== "http://desktop.invalid" || !parsed.pathname.startsWith("/cloud/")) {
+        return { status: 404, body: { error: "not_found" } };
+      }
+      const request = new Request(parsed.toString(), {
         method,
         ...(body === undefined
           ? {}
@@ -575,16 +692,19 @@ function publishNotificationState(): void {
     notifyReasonItem.visible = problem !== null;
     notifyReasonItem.label = problem ?? "";
   }
-  mainWindow?.webContents.send(NOTIFICATION_STATE_CHANNEL, state);
+  sendToMainWindow(NOTIFICATION_STATE_CHANNEL, state);
 }
 
 /** Single writer of the update state to the window. */
 function publishUpdateState(): void {
-  mainWindow?.webContents.send(UPDATE_STATE_CHANNEL, updateState());
+  sendToMainWindow(UPDATE_STATE_CHANNEL, updateState());
 }
 
 function registerUpdateHandler(): void {
-  ipcMain.handle("get-update-state", () => updateState());
+  ipcMain.handle("get-update-state", (event) => {
+    if (!isTrustedSender(event)) throw new Error("forbidden");
+    return updateState();
+  });
   onUpdateStateChanged(publishUpdateState);
 }
 
@@ -608,7 +728,15 @@ function postNotification(
     return Promise.resolve({ delivered: false, reason: undeliverableReason() });
   }
   const notification = new Notification({ title, body });
-  notification.on("click", showWindow);
+  // Retain the Notification until dismissed/clicked/failed so GC cannot drop
+  // its `click` handler while the toast is still on screen.
+  activeNotifications.add(notification);
+  const release = () => activeNotifications.delete(notification);
+  notification.on("click", () => {
+    release();
+    showWindow();
+  });
+  notification.on("close", release);
   // Report whether it actually reached the user, so the channel state is refreshed by
   // ordinary alerts and not only by a toggle.
   return new Promise((resolve) => {
@@ -622,10 +750,15 @@ function postNotification(
       );
     };
     notification.on("show", () => settle(true));
-    notification.on("failed", () => settle(false));
+    notification.on("failed", () => {
+      release();
+      settle(false);
+    });
     notification.show();
     // Not every platform emits `show`; assume success over a missing event.
     setTimeout(() => settle(true), 1_500);
+    // Bound retention if the OS never emits `close`.
+    setTimeout(release, 60_000).unref();
   });
 }
 
@@ -663,7 +796,8 @@ function logUnsavedHistory(): void {
 }
 
 function registerUnsavedFileHandler(): void {
-  ipcMain.on("show-unsaved-file", () => {
+  ipcMain.on("show-unsaved-file", (event) => {
+    if (!isTrustedSender(event)) return;
     const unsaved = unsavedHistoryFile();
     if (!unsaved) return;
     if (existsSync(unsaved.filePath)) shell.showItemInFolder(unsaved.filePath);
@@ -678,28 +812,48 @@ function registerHostHandlers(): void {
   // get_clients answers everyone identically, so "this device" can only be settled
   // from the host's own interfaces, plus the roster entry a window on the router's
   // network has since matched to them.
-  ipcMain.handle("get-self-identity", () => hostIdentity());
+  ipcMain.handle("get-self-identity", (event) => {
+    if (!isTrustedSender(event)) throw new Error("forbidden");
+    return hostIdentity();
+  });
   // The window reports the interface language it uses; main follows, so the tray
   // menu and the notifications it posts with no window open read the same way.
-  ipcMain.on("set-locale", (_event, locale: unknown) => {
+  ipcMain.on("set-locale", (event, locale: unknown) => {
+    if (!isTrustedSender(event)) return;
     if (isSupportedLocale(locale)) setLocale(locale);
   });
   // Written whenever the window resolves this machine on a roster read over the LAN.
-  ipcMain.handle("remember-self-device", (_event, clientId: unknown) => {
-    if (typeof clientId === "number") rememberSelfDevice(clientId);
+  ipcMain.handle("remember-self-device", (event, clientId: unknown) => {
+    if (!isTrustedSender(event)) throw new Error("forbidden");
+    if (typeof clientId === "number" && Number.isInteger(clientId) && clientId >= 0) {
+      rememberSelfDevice(clientId);
+    }
   });
-  ipcMain.handle("get-recorder-in-process", () => !devServerUrl);
-  ipcMain.handle("get-router-address", () => routerAddress());
+  ipcMain.handle("get-recorder-in-process", (event) => {
+    if (!isTrustedSender(event)) throw new Error("forbidden");
+    return !devServerUrl;
+  });
+  ipcMain.handle("get-router-address", (event) => {
+    if (!isTrustedSender(event)) throw new Error("forbidden");
+    return routerAddress();
+  });
   // An address that does not parse is rejected here rather than stored and
   // silently ignored later, so the window can tell the user it was refused.
-  ipcMain.handle("set-router-address", (_event, address: string | null): RouterAddress | null => {
+  ipcMain.handle("set-router-address", (event, address: unknown): RouterAddress | null => {
+    if (!isTrustedSender(event)) throw new Error("forbidden");
+    if (address !== null && typeof address !== "string") return null;
     const normalized = address === null ? null : normalizeIpAddress(address);
     if (address !== null && normalized === null) return null;
     setPreference("routerAddress", normalized);
     return routerAddress();
   });
-  ipcMain.handle("get-dish-address", () => dishAddress());
-  ipcMain.handle("set-dish-address", (_event, address: string | null): DishAddress | null => {
+  ipcMain.handle("get-dish-address", (event) => {
+    if (!isTrustedSender(event)) throw new Error("forbidden");
+    return dishAddress();
+  });
+  ipcMain.handle("set-dish-address", (event, address: unknown): DishAddress | null => {
+    if (!isTrustedSender(event)) throw new Error("forbidden");
+    if (address !== null && typeof address !== "string") return null;
     const normalized = address === null ? null : normalizeIpAddress(address);
     if (address !== null && normalized === null) return null;
     setPreference("dishAddress", normalized);
@@ -718,20 +872,31 @@ function dishAddress(): DishAddress {
 }
 
 function registerExternalLinkHandler(): void {
-  ipcMain.on("open-external", (_event, url: string) => {
-    if (/^(https?:\/\/|mailto:)/.test(url)) {
-      void shell.openExternal(url);
+  ipcMain.on("open-external", (event, url: unknown) => {
+    if (!isTrustedSender(event)) return;
+    if (isSafeExternalUrl(url)) {
+      void shell.openExternal(url).catch(() => {});
     }
   });
 }
 
 function registerNotificationHandler(): void {
-  ipcMain.handle("notify", (_event, { title, body }: { title: string; body: string }) =>
-    postNotification(title, body),
+  ipcMain.handle(
+    "notify",
+    (event, payload: { title?: unknown; body?: unknown } | null | undefined) => {
+      if (!isTrustedSender(event)) throw new Error("forbidden");
+      const title = typeof payload?.title === "string" ? payload.title : "";
+      const body = typeof payload?.body === "string" ? payload.body : "";
+      return postNotification(title, body);
+    },
   );
   // State lives here because the recorder in this process acts on it with no window.
-  ipcMain.handle("get-notification-state", () => notificationState());
-  ipcMain.handle("set-notifications-wanted", (_event, wanted: boolean) => {
+  ipcMain.handle("get-notification-state", (event) => {
+    if (!isTrustedSender(event)) throw new Error("forbidden");
+    return notificationState();
+  });
+  ipcMain.handle("set-notifications-wanted", (event, wanted: unknown) => {
+    if (!isTrustedSender(event)) throw new Error("forbidden");
     setPreference("notifications", wanted === true);
     return notificationState();
   });
@@ -743,19 +908,31 @@ function registerNotificationHandler(): void {
  *  toggle is absent, not dead. */
 function registerMenuBarThroughputHandler(): void {
   if (!MENU_BAR_THROUGHPUT_SUPPORTED) return;
-  ipcMain.handle("get-menubar-throughput", () => preferences().menuBarThroughput);
-  ipcMain.handle("set-menubar-throughput", (_event, on: boolean) => {
+  ipcMain.handle("get-menubar-throughput", (event) => {
+    if (!isTrustedSender(event)) throw new Error("forbidden");
+    return preferences().menuBarThroughput;
+  });
+  ipcMain.handle("set-menubar-throughput", (event, on: unknown) => {
+    if (!isTrustedSender(event)) throw new Error("forbidden");
     setPreference("menuBarThroughput", on === true);
     return preferences().menuBarThroughput;
   });
   if (process.platform === "darwin") {
-    ipcMain.handle("get-hide-tray-icon", () => preferences().hideTrayIcon);
-    ipcMain.handle("set-hide-tray-icon", (_event, hidden: boolean) => {
+    ipcMain.handle("get-hide-tray-icon", (event) => {
+      if (!isTrustedSender(event)) throw new Error("forbidden");
+      return preferences().hideTrayIcon;
+    });
+    ipcMain.handle("set-hide-tray-icon", (event, hidden: unknown) => {
+      if (!isTrustedSender(event)) throw new Error("forbidden");
       setPreference("hideTrayIcon", hidden === true);
       return preferences().hideTrayIcon;
     });
-    ipcMain.handle("get-tray-icon-style", () => preferences().trayIconStyle);
-    ipcMain.handle("set-tray-icon-style", (_event, style: unknown) => {
+    ipcMain.handle("get-tray-icon-style", (event) => {
+      if (!isTrustedSender(event)) throw new Error("forbidden");
+      return preferences().trayIconStyle;
+    });
+    ipcMain.handle("set-tray-icon-style", (event, style: unknown) => {
+      if (!isTrustedSender(event)) throw new Error("forbidden");
       setPreference(
         "trayIconStyle",
         style === "template" || style === "outline" ? style : "original",
@@ -765,7 +942,18 @@ function registerMenuBarThroughputHandler(): void {
   }
   // The open window's live throughput — the same 1s dish reading the dashboard draws.
   // The timestamp marks the renderer as reporting, so the recorder's poll defers.
-  ipcMain.on("report-throughput", (_event, downBps: number, upBps: number) => {
+  ipcMain.on("report-throughput", (event, downBps: unknown, upBps: unknown) => {
+    if (!isTrustedSender(event)) return;
+    if (
+      typeof downBps !== "number" ||
+      typeof upBps !== "number" ||
+      !Number.isFinite(downBps) ||
+      !Number.isFinite(upBps) ||
+      downBps < 0 ||
+      upBps < 0
+    ) {
+      return;
+    }
     lastRendererReportMs = Date.now();
     if (!preferences().menuBarThroughput) return;
     latestThroughput = { downBps, upBps, atMs: lastRendererReportMs };
@@ -776,22 +964,15 @@ function registerMenuBarThroughputHandler(): void {
   onPreferencesChanged((prefs) => {
     applyMenuBarThroughput();
     updateThroughputWatchdog();
-    mainWindow?.webContents.send(MENUBAR_THROUGHPUT_CHANNEL, prefs.menuBarThroughput);
+    sendToMainWindow(MENUBAR_THROUGHPUT_CHANNEL, prefs.menuBarThroughput);
     if (hideIconItem !== null) hideIconItem.checked = prefs.hideTrayIcon;
-    mainWindow?.webContents.send(HIDE_TRAY_ICON_CHANNEL, prefs.hideTrayIcon);
-    mainWindow?.webContents.send(TRAY_ICON_STYLE_CHANNEL, prefs.trayIconStyle);
+    sendToMainWindow(HIDE_TRAY_ICON_CHANNEL, prefs.hideTrayIcon);
+    sendToMainWindow(TRAY_ICON_STYLE_CHANNEL, prefs.trayIconStyle);
   });
 }
 
 void app.whenReady().then(async () => {
-  // A second launch (the desktop shortcut while the tray copy runs) would start a
-  // second collector and crash on the data-dir writer lock; hand the launch to the
-  // running instance instead.
-  if (!app.requestSingleInstanceLock()) {
-    app.quit();
-    return;
-  }
-  app.on("second-instance", showWindow);
+  if (!gotSingleInstanceLock) return;
   // Dev shows Electron's default icon; a packaged build carries its own, so set the
   // dock icon only in dev.
   if (process.platform === "darwin" && !app.isPackaged) {
@@ -805,11 +986,19 @@ void app.whenReady().then(async () => {
   // signed in and its own limits unenforceable.
   startCloud(rendererRoot, devServerUrl ? resolve(process.cwd(), ".starlink-cookie") : undefined);
   registerCloudHandlers();
-  allowYoutubeEmbeds();
   // A dev server runs its own recorder; a second collector here would double-poll
   // the dish.
   if (!devServerUrl) {
-    await startCollector(rendererRoot);
+    try {
+      await startCollector(rendererRoot);
+    } catch (error) {
+      if (error instanceof CollectorBusyError) {
+        dialog.showErrorBox("Dishylink is already running", error.message);
+        app.quit();
+        return;
+      }
+      throw error;
+    }
     handleAppProtocol(rendererRoot, handleApiRequest, handleCloudRequest);
     configureLoginItem();
     // Bound to the recorder just started, so alerting begins with the app, not a window.
@@ -824,11 +1013,20 @@ void app.whenReady().then(async () => {
   registerExternalLinkHandler();
   registerUnsavedFileHandler();
   registerHostHandlers();
+  // Register activate / second-instance AFTER protocol & IPC handlers are ready so
+  // an early Dock click or second launch cannot open a window before app:// is mounted.
+  app.on("second-instance", showWindow);
+  app.on("activate", showWindow);
+  powerMonitor.on("suspend", saveCollector);
+  powerMonitor.on("shutdown", saveCollector);
   // checkForUpdates needs app-update.yml, which only a packaged build carries.
   if (app.isPackaged) startUpdateChecks();
   createTray();
   // A login-triggered launch stays in the tray (no window), so booting doesn't pop one.
-  if (!app.getLoginItemSettings().wasOpenedAtLogin) createWindow();
+  const startedHidden =
+    process.argv.includes("--hidden") ||
+    (process.platform !== "linux" && app.getLoginItemSettings(loginItemArgs()).wasOpenedAtLogin);
+  if (!startedHidden) showWindow();
 });
 
 // Lives in the tray after its window closes, so collection keeps running; quits only
@@ -837,5 +1035,3 @@ app.on("window-all-closed", () => {});
 
 // The recorder saves once a minute; this saves what came after the last one.
 app.on("will-quit", saveCollector);
-
-app.on("activate", showWindow);

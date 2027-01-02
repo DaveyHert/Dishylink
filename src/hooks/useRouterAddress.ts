@@ -14,6 +14,7 @@ let addresses: RouterAddress | null = null;
 let saves = 0;
 let reading: Promise<void> | null = null;
 const listeners = new Set<() => void>();
+const changeListeners = new Set<(next: RouterAddress) => void>();
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
@@ -22,9 +23,21 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-function publish(next: RouterAddress): void {
+/** Fires when the configured router address changes after an initial read or save. */
+export function subscribeRouterAddressChange(listener: (next: RouterAddress) => void): () => void {
+  changeListeners.add(listener);
+  return () => {
+    changeListeners.delete(listener);
+  };
+}
+
+function publish(next: RouterAddress, explicit = false): void {
+  const changed = explicit || (addresses !== null && addresses.router !== next.router);
   addresses = next;
   for (const listener of listeners) listener();
+  if (changed) {
+    for (const listener of changeListeners) listener(next);
+  }
 }
 
 /** Null until the host answers, and forever on hosts that cannot offer the
@@ -55,7 +68,7 @@ export function useRouterAddressState(): [RouterAddress | null, (next: RouterAdd
 
   const setAddresses = useCallback((next: RouterAddress) => {
     saves += 1;
-    publish(next);
+    publish(next, true);
   }, []);
   return [host ? current : null, setAddresses];
 }

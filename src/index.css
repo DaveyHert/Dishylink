@@ -360,21 +360,21 @@ body {
 
 /* ---------- desktop (Electron) title bar ---------- */
 
-/* The desktop window hides the macOS title-bar band (titleBarStyle hiddenInset), so the top bar reaches the window's top edge. Reserve room for the traffic lights, and make the bar draggable since there is no title bar left to grab */
-:root[data-host="electron"] header {
+/* The macOS desktop window hides the title-bar band (titleBarStyle hiddenInset), so the top bar reaches the window's top edge. Reserve room for the traffic lights, and make the bar draggable since there is no title bar left to grab */
+:root[data-host="electron"][data-platform="darwin"] header {
   padding-left: 84px;
   -webkit-app-region: drag;
 }
-:root[data-host="electron"] header button,
-:root[data-host="electron"] header a,
-:root[data-host="electron"] header input,
-:root[data-host="electron"] header [role="button"] {
+:root[data-host="electron"][data-platform="darwin"] header button,
+:root[data-host="electron"][data-platform="darwin"] header a,
+:root[data-host="electron"][data-platform="darwin"] header input,
+:root[data-host="electron"][data-platform="darwin"] header [role="button"] {
   -webkit-app-region: no-drag;
 }
 /* A drag region keeps swallowing clicks under anything drawn over it, so a dialog
    that reaches up over the bar would leave its own controls dead there. */
-:root[data-host="electron"] [data-slot="dialog-overlay"],
-:root[data-host="electron"] [data-slot="dialog-content"] {
+:root[data-host="electron"][data-platform="darwin"] [data-slot="dialog-overlay"],
+:root[data-host="electron"][data-platform="darwin"] [data-slot="dialog-content"] {
   -webkit-app-region: no-drag;
 }
 

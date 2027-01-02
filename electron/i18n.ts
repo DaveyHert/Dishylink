@@ -11,9 +11,15 @@ function initialLocale(): SupportedLocale {
   return preferences().locale ?? localeFromLanguageTags([app.getLocale()]);
 }
 
-const instance = createI18n(initialLocale());
+type I18nInstance = ReturnType<typeof createI18n>;
+let instance: I18nInstance | null = null;
 
-export const t = instance.t.bind(instance);
+function getInstance(): I18nInstance {
+  return (instance ??= createI18n(initialLocale()));
+}
+
+export const t: I18nInstance["t"] = ((...args: Parameters<I18nInstance["t"]>) =>
+  getInstance().t(...args)) as I18nInstance["t"];
 
 const listeners = new Set<() => void>();
 
@@ -26,8 +32,9 @@ export function onLocaleChanged(listener: () => void): void {
  *  one — and this process follows, remembering it for the next windowless run. */
 export function setLocale(locale: SupportedLocale): void {
   if (preferences().locale !== locale) setPreference("locale", locale);
-  if (instance.language === locale) return;
-  void instance.changeLanguage(locale).then(() => {
+  const current = getInstance();
+  if (current.language === locale) return;
+  void current.changeLanguage(locale).then(() => {
     for (const listener of listeners) listener();
   });
 }

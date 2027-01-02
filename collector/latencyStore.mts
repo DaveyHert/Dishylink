@@ -54,12 +54,14 @@ export class LatencyStore {
   }
 
   /**
-   * Keep per-minute detail for the current calendar year; fold everything older
-   * into monthly rows first, so a year rollover summarises last year rather than
-   * erasing it. Idempotent: a month already archived is not written twice.
+   * Keep per-minute detail for the current calendar year (and at least the last
+   * 12 weeks across a year boundary so rolling day/week views do not lose late
+   * December on Jan 1); fold everything older into monthly rows first.
    */
   compact(): number {
-    const cutoffSec = latencyYearStartSec(new Date());
+    const now = new Date();
+    const twelveWeeksAgoSec = Math.floor(now.getTime() / 1000) - 12 * 7 * 86_400;
+    const cutoffSec = Math.min(latencyYearStartSec(now), twelveWeeksAgoSec);
     // Nothing has expired on all but one day a year, and the oldest row says so.
     const oldest = oldestMinute(this.filePath);
     if (oldest !== null && oldest >= cutoffSec) return 0;

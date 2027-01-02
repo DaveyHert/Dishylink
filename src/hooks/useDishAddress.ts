@@ -8,6 +8,7 @@ let addresses: DishAddress | null = null;
 let saves = 0;
 let reading: Promise<void> | null = null;
 const listeners = new Set<() => void>();
+const changeListeners = new Set<(next: DishAddress) => void>();
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
@@ -16,9 +17,21 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-function publish(next: DishAddress): void {
+/** Fires when the configured dish address changes after an initial read or save. */
+export function subscribeDishAddressChange(listener: (next: DishAddress) => void): () => void {
+  changeListeners.add(listener);
+  return () => {
+    changeListeners.delete(listener);
+  };
+}
+
+function publish(next: DishAddress, explicit = false): void {
+  const changed = explicit || (addresses !== null && addresses.dish !== next.dish);
   addresses = next;
   for (const listener of listeners) listener();
+  if (changed) {
+    for (const listener of changeListeners) listener(next);
+  }
 }
 
 /** Null until the host answers, and forever on hosts that cannot offer the
@@ -49,7 +62,7 @@ export function useDishAddressState(): [DishAddress | null, (next: DishAddress) 
 
   const setAddresses = useCallback((next: DishAddress) => {
     saves += 1;
-    publish(next);
+    publish(next, true);
   }, []);
   return [host ? current : null, setAddresses];
 }

@@ -61,7 +61,7 @@ export function useLiveSurvey(
 export function snapshotSurvey(
   snapshot: ObstructionSnapshot,
   fallbackMaxTheta: number,
-  status: DishStatusJson | null,
+  pointing: Pick<SkySurvey, "dishModel" | "boresightAzimuthDeg" | "boresightElevationDeg">,
   reportedFrame?: DishObstructionMapJson["mapReferenceFrame"],
 ): SkySurvey {
   const gridSize = snapshot.gridSize;
@@ -72,14 +72,11 @@ export function snapshotSurvey(
       kinds[row * gridSize + col] = KIND_CODE[kindAt(row, col)];
     }
   }
-  const dishModel = dishModelFor(status);
   return {
     gridSize,
     maxThetaDeg: snapshot.maxThetaDeg ?? fallbackMaxTheta,
     kinds,
-    boresightAzimuthDeg: status?.boresightAzimuthDeg ?? 0,
-    boresightElevationDeg: status?.boresightElevationDeg ?? 90,
-    dishModel,
-    mapReferenceFrame: resolveObstructionFrame(reportedFrame, dishModel),
+    ...pointing,
+    mapReferenceFrame: resolveObstructionFrame(reportedFrame, pointing.dishModel),
   };
 }

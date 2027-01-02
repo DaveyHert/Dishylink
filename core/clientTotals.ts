@@ -158,12 +158,13 @@ interface SnapshotV3 {
 export function migrateSnapshot(raw: unknown): Snapshot | null {
   const stored = raw as (Partial<Snapshot> & Partial<SnapshotV3>) | null | undefined;
   if (!stored || !Array.isArray(stored.totals)) return null;
-  if (stored.version === VERSION) return stored as Snapshot;
+  const sharedMacs = Array.isArray(stored.sharedMacs) ? stored.sharedMacs : [];
+  if (stored.version === VERSION) return { ...(stored as Snapshot), sharedMacs };
   if (stored.version !== 3) return null;
   const legacy = stored as SnapshotV3;
   return {
     version: VERSION,
-    sharedMacs: legacy.sharedMacs,
+    sharedMacs,
     aliases: legacy.aliases,
     rejectedPairs: legacy.rejectedPairs,
     totals: legacy.totals.map(({ rxBytes, txBytes, ...rest }) => ({
@@ -369,9 +370,18 @@ export class ClientTotalsCore {
    * device's clientId via adoption. No-op — and returns false — if any bucket
    * already covers this MAC, so it is safe to call unconditionally at startup.
    */
-  seed(macAddress: string, rxBytes: number, txBytes: number, atMs: number, name?: string): boolean {
-    if (this.hasMac(macAddress)) return false;
-    this.states.set(keyOf(undefined, macAddress), {
+  seed(
+    macAddress: string,
+    rxBytes: number,
+    txBytes: number,
+    atMs: number,
+    name?: string,
+    clientId?: number,
+  ): boolean {
+    const key = keyOf(clientId, macAddress);
+    if (clientId !== undefined ? this.states.has(key) : this.hasMac(macAddress)) return false;
+    this.states.set(key, {
+      ...(clientId !== undefined ? { clientId } : {}),
       macAddress,
       name,
       lifetimeRx: rxBytes,
@@ -468,8 +478,11 @@ export class ClientTotalsCore {
     state.selfTrafficDebtRx = (state.selfTrafficDebtRx ?? 0) + (selfTraffic?.receivedBytes ?? 0);
     state.selfTrafficDebtTx = (state.selfTrafficDebtTx ?? 0) + (selfTraffic?.sentBytes ?? 0);
 
+    if (!Number.isFinite(rxBytes) || !Number.isFinite(txBytes) || rxBytes < 0 || txBytes < 0) {
+      return;
+    }
     const month = monthOf(atMs);
-    if (month !== state.periodMonth) {
+    if (month > state.periodMonth) {
       // First sighting in a new month: file the month that just ended, then start
       // the new one fresh. The delta that straddles the boundary is dropped
       // rather than split — one interval.
@@ -487,7 +500,11 @@ export class ClientTotalsCore {
       state.periodMonth = month;
       state.sinceMs = monthStartMs(atMs);
       rebaseSelfTraffic(state, rxBytes, txBytes);
-    } else if (state.lastPollMs !== 0 && atMs - state.lastPollMs <= this.maxGapMs) {
+    } else if (
+      state.lastPollMs !== 0 &&
+      atMs >= state.lastPollMs &&
+      atMs - state.lastPollMs <= this.maxGapMs
+    ) {
       const ceiling = (atMs - state.lastPollMs) * MAX_BYTES_PER_MS;
       const rxAdvance = advance(rxBytes, state.prevRx, ceiling);
       const txAdvance = advance(txBytes, state.prevTx, ceiling);
@@ -515,7 +532,7 @@ export class ClientTotalsCore {
     state.prevRx = rxBytes;
     state.prevTx = txBytes;
     state.lastPollMs = atMs;
-    state.lastSeenMs = atMs;
+    state.lastSeenMs = Math.max(state.lastSeenMs, atMs);
     if (name) state.name = name;
     if (ipAddress) state.ipAddress = ipAddress;
   }
@@ -629,16 +646,37 @@ export class ClientTotalsCore {
     return true;
   }
 
+  private pruneMetadataFor(removedKeys: ReadonlySet<string>): void {
+    for (const [alias, target] of this.aliases) {
+      if (removedKeys.has(alias) || removedKeys.has(target)) {
+        this.aliases.delete(alias);
+        this.userMerged.delete(alias);
+      }
+    }
+    for (const key of removedKeys) this.userMerged.delete(key);
+    for (const [pair, [a, b]] of this.rejectedPairs) {
+      if (!this.states.has(this.resolveKey(a)) || !this.states.has(this.resolveKey(b))) {
+        this.rejectedPairs.delete(pair);
+      }
+    }
+  }
+
   /** Delete one device's record entirely — not a counter reset. If it is still
    *  active a fresh bucket is created on the next poll; an offline device stays
    *  gone. Keyed by clientId. Returns whether anything was removed. */
   remove(clientKey: string): boolean {
-    return this.states.delete(clientKey);
+    const deleted = this.states.delete(clientKey);
+    if (deleted) this.pruneMetadataFor(new Set([clientKey]));
+    return deleted;
   }
 
   /** Delete every record. */
   clear(): void {
     this.states.clear();
+    this.aliases.clear();
+    this.userMerged.clear();
+    this.rejectedPairs.clear();
+    this.sharedMacs.clear();
   }
 
   /** The bucket a key's data now lives in, following any merges it went through.
@@ -693,20 +731,32 @@ export class ClientTotalsCore {
 
     survivor.lifetimeRx += source.lifetimeRx;
     survivor.lifetimeTx += source.lifetimeTx;
+    const extraMonths: MonthTotal[] = [];
     if (source.periodMonth === survivor.periodMonth) {
       survivor.monthAnchorRx += source.monthAnchorRx;
       survivor.monthAnchorTx += source.monthAnchorTx;
       survivor.sinceMs = Math.min(survivor.sinceMs, source.sinceMs);
     } else {
       // The absorbed lifetime belongs to a month this bucket is not reporting,
-      // so the anchor takes all of it and the month reads as it did.
+      // so the anchor takes all of it and the current month reads as it did —
+      // while filing source's unclosed past month into survivor.months so those
+      // archived bytes are not lost.
       survivor.monthAnchorRx += source.lifetimeRx;
       survivor.monthAnchorTx += source.lifetimeTx;
+      const sourceRx = monthlyRx(source);
+      const sourceTx = monthlyTx(source);
+      if (sourceRx > 0 || sourceTx > 0) {
+        extraMonths.push({
+          periodMonth: source.periodMonth,
+          rxBytes: sourceRx,
+          txBytes: sourceTx,
+        });
+      }
     }
     // One device's past under two identities: months either held separately add
     // together, since both were the same device spending.
     const byMonth = new Map<number, MonthTotal>();
-    for (const month of [...(survivor.months ?? []), ...(source.months ?? [])]) {
+    for (const month of [...(survivor.months ?? []), ...(source.months ?? []), ...extraMonths]) {
       const held = byMonth.get(month.periodMonth);
       if (held) {
         held.rxBytes += month.rxBytes;
@@ -803,14 +853,21 @@ export class ClientTotalsCore {
    *  grow forever. Month-aligned rather than a day count. Returns how many. */
   compact(nowMs: number): number {
     const cutoff = monthsBackStartMs(nowMs, MONTHS_KEPT);
-    let dropped = 0;
+    const dropped = new Set<string>();
     for (const [key, state] of this.states) {
       if (state.lastSeenMs < cutoff) {
         this.states.delete(key);
-        dropped++;
+        dropped.add(key);
       }
     }
-    return dropped;
+    if (dropped.size > 0) {
+      this.pruneMetadataFor(dropped);
+      const liveMacs = new Set([...this.states.values()].map((state) => state.macAddress));
+      for (const mac of this.sharedMacs) {
+        if (!liveMacs.has(mac)) this.sharedMacs.delete(mac);
+      }
+    }
+    return dropped.size;
   }
 
   /** Every device's counter as it stands, for a reader measuring a span of its

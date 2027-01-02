@@ -514,7 +514,11 @@ function encodeVarint(value: number): number[] {
 function encodeOneofRequest(fieldNumber: number, subMessageBytes: number[] = []): Uint8Array {
   const LENGTH_DELIMITED_WIRE_TYPE = 2;
   const fieldTag = (fieldNumber << 3) | LENGTH_DELIMITED_WIRE_TYPE;
-  return new Uint8Array([...encodeVarint(fieldTag), subMessageBytes.length, ...subMessageBytes]);
+  return new Uint8Array([
+    ...encodeVarint(fieldTag),
+    ...encodeVarint(subMessageBytes.length),
+    ...subMessageBytes,
+  ]);
 }
 
 // ---------- client ----------

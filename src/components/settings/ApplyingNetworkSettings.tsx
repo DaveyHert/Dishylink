@@ -28,6 +28,10 @@ export function ApplyingNetworkSettings({ onDone }: { onDone: () => void }) {
   const [startedAt] = useState(() => Date.now());
   const [elapsedMs, setElapsedMs] = useState(0);
   const finished = useRef(false);
+  const onDoneRef = useRef(onDone);
+  useEffect(() => {
+    onDoneRef.current = onDone;
+  }, [onDone]);
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
@@ -36,11 +40,11 @@ export function ApplyingNetworkSettings({ onDone }: { onDone: () => void }) {
       if (elapsed >= WIFI_RELOAD_SECONDS * 1_000 && !finished.current) {
         finished.current = true;
         window.clearInterval(intervalId);
-        onDone();
+        onDoneRef.current();
       }
     }, 250);
     return () => window.clearInterval(intervalId);
-  }, [startedAt, onDone]);
+  }, [startedAt]);
 
   const progress = Math.min(1, elapsedMs / (WIFI_RELOAD_SECONDS * 1_000));
   const secondsLeft = Math.max(0, Math.ceil(WIFI_RELOAD_SECONDS - elapsedMs / 1_000));

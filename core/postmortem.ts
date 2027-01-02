@@ -287,12 +287,13 @@ export function buildOutageReport(input: OutageReportInput): OutageReport {
     (sample) => sample.timestampMs >= windowStartMs && sample.timestampMs < startMs,
   ).length;
 
+  const durationMs = Math.max(0, endMs - startMs);
   return {
     id: `system:${source}:${input.startMs}`,
     source,
     startMs,
     endMs,
-    durationMs: endMs - startMs,
+    durationMs,
     cause: causeOf(dishEvents, startMs, endMs),
     beforeDrop:
       sampleCoverage >= MIN_SAMPLE_COVERAGE_SECONDS
@@ -311,7 +312,7 @@ export function buildOutageReport(input: OutageReportInput): OutageReport {
       })),
     generatedAtMs,
     ...(source === "dishUnreachable" && input.watchedMs != null
-      ? { watchedMs: Math.min(input.watchedMs, endMs - input.startMs) }
+      ? { watchedMs: Math.max(0, Math.min(input.watchedMs, Math.max(0, endMs - input.startMs))) }
       : {}),
   };
 }

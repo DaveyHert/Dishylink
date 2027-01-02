@@ -6,11 +6,13 @@ import { DishClient, type DishConfigJson } from "@core/dishClient";
 import { applyDishConfigUpdate } from "../lib/dishConfigUpdate";
 import {
   readDishSettings,
+  resetDishSettings,
   setDishConfig,
   setDishSettingsError,
   subscribeToDishSettings,
   type DishConfig,
 } from "../lib/dishSettingsStore";
+import { subscribeDishAddressChange } from "./useDishAddress";
 
 export interface DishSettingsState {
   config: DishConfig | null;
@@ -25,7 +27,15 @@ export interface DishSettingsState {
 // One client for the process. DishClient.load refetches and reparses the
 // ~161 KB protoset every call, so reopening the modal must not build another.
 let dishClientPromise: Promise<DishClient> | null = null;
-export const loadDishClient = () => (dishClientPromise ??= DishClient.load("dish"));
+export const loadDishClient = () => {
+  if (!dishClientPromise) {
+    dishClientPromise = DishClient.load("dish").catch((error) => {
+      dishClientPromise = null;
+      throw error;
+    });
+  }
+  return dishClientPromise;
+};
 
 export function useDishSettings(): DishSettingsState {
   const { config, error } = useSyncExternalStore(subscribeToDishSettings, readDishSettings);
@@ -41,15 +51,23 @@ export function useDishSettings(): DishSettingsState {
 
   useEffect(() => {
     let disposed = false;
-    loadConfig().catch(
-      (loadError) =>
-        !disposed &&
-        setDishSettingsError(
-          new Error(`Couldn't read dish config: ${(loadError as Error).message}`),
-        ),
-    );
+    const read = () => {
+      loadConfig().catch(
+        (loadError) =>
+          !disposed &&
+          setDishSettingsError(
+            new Error(`Couldn't read dish config: ${(loadError as Error).message}`),
+          ),
+      );
+    };
+    read();
+    const unsubscribe = subscribeDishAddressChange(() => {
+      resetDishSettings();
+      read();
+    });
     return () => {
       disposed = true;
+      unsubscribe();
     };
   }, [loadConfig]);
 

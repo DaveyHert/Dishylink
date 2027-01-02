@@ -10,6 +10,7 @@ import {
   existsSync,
   readFileSync,
   writeFileSync,
+  chmodSync,
   rmSync,
   appendFileSync,
   mkdirSync,
@@ -17,7 +18,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { createCloudHandler } from "../cloud/starlinkCloudHandler";
-import { resilientFetch } from "../cloud/resilientFetch";
+import { forgetAllHosts, resilientFetch } from "../cloud/resilientFetch";
 import { t } from "./i18n";
 import { DishClient, ROUTER_LAN_HANDLE_URL } from "../core/dishClient";
 import { dishHandleUrlFrom } from "../core/dishEndpoint";
@@ -35,9 +36,29 @@ import { hostIdentity } from "./selfDevice";
 import { preferences } from "./preferences";
 
 const LOGIN_URL = "https://www.starlink.com/account";
-// The login window gets its own session, so signing out can wipe its Starlink
-// cookies and a re-connect starts from a fresh login rather than reusing them.
-const LOGIN_PARTITION = "persist:starlink-login";
+// Non-persistent partition (no `persist:` prefix): nothing from the login
+// browser session (cookies, cache, IndexedDB) is written to disk.
+const LOGIN_PARTITION = "starlink-login";
+
+const COOKIE_ENC_PREFIX = Buffer.from("ENC1:");
+const COOKIE_RAW_PREFIX = Buffer.from("RAW1:");
+
+/** Hosts the interactive Starlink sign-in window is permitted to navigate to. */
+function isAllowedLoginUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host === "starlink.com" ||
+      host.endsWith(".starlink.com") ||
+      host === "challenges.cloudflare.com" ||
+      host.endsWith(".auth0.com")
+    );
+  } catch {
+    return false;
+  }
+}
 
 let handler: ReturnType<typeof createCloudHandler> | null = null;
 let cookieFile = "";
@@ -45,17 +66,38 @@ let cookieFile = "";
  *  plain text. safeStorage is keyed to this app, so an encrypted one is private
  *  to it and nothing else on the machine could read the session out of it. */
 let sharedCookieFile = false;
+let activeSignIn: Promise<{ ok: boolean; message?: string }> | null = null;
+let activeLoginWindow: BrowserWindow | null = null;
 
 /** null, never "", so every reader agrees on what "no session" looks like. */
 function readCookie(): string | null {
   try {
     if (!existsSync(cookieFile)) return null;
     const stored = readFileSync(cookieFile);
+    if (stored.subarray(0, COOKIE_ENC_PREFIX.length).equals(COOKIE_ENC_PREFIX)) {
+      if (!safeStorage.isEncryptionAvailable()) return null;
+      const decrypted = safeStorage.decryptString(stored.subarray(COOKIE_ENC_PREFIX.length));
+      return decrypted.trim() || null;
+    }
+    if (stored.subarray(0, COOKIE_RAW_PREFIX.length).equals(COOKIE_RAW_PREFIX)) {
+      return stored.subarray(COOKIE_RAW_PREFIX.length).toString("utf8").trim() || null;
+    }
+    // Legacy unprefixed file: decrypt when safeStorage is available; if
+    // safeStorage is unavailable, only accept valid plaintext cookie text so
+    // binary ciphertext is never sent in a Cookie header.
     const cookie =
       !sharedCookieFile && safeStorage.isEncryptionAvailable()
         ? safeStorage.decryptString(stored)
         : stored.toString("utf8");
-    return cookie.trim() || null;
+    const trimmed = cookie.trim();
+    const hasControl = [...trimmed].some((ch) => {
+      const code = ch.charCodeAt(0);
+      return code < 0x20 || code === 0x7f;
+    });
+    if (!trimmed || !/Starlink\.Com\.Sso=/.test(trimmed) || hasControl) {
+      return null;
+    }
+    return trimmed;
   } catch {
     return null;
   }
@@ -64,9 +106,16 @@ function readCookie(): string | null {
 function writeCookie(cookie: string): void {
   const data =
     !sharedCookieFile && safeStorage.isEncryptionAvailable()
-      ? safeStorage.encryptString(cookie)
-      : Buffer.from(cookie, "utf8");
-  writeFileSync(cookieFile, data);
+      ? Buffer.concat([COOKIE_ENC_PREFIX, safeStorage.encryptString(cookie)])
+      : Buffer.concat([COOKIE_RAW_PREFIX, Buffer.from(cookie, "utf8")]);
+  writeFileSync(cookieFile, data, { mode: 0o600 });
+  if (process.platform !== "win32") {
+    try {
+      chmodSync(cookieFile, 0o600);
+    } catch {
+      // ignore chmod failures on unsupported filesystems
+    }
+  }
 }
 
 function clearCookie(): void {
@@ -95,7 +144,7 @@ const timedFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
           ? "gateway"
           : // Path only: a query string carries the session, and an account or
             // service-line number in the path is the customer's, not a route name.
-            new URL(url).pathname.replace(/\/(AST|SL)-[\w-]+/gi, "/…");
+            new URL(url).pathname.replace(/\/(ACC|AST|SL)-[\w-]+/gi, "/…");
   const started = Date.now();
   const note = (outcome: string) => {
     try {
@@ -109,6 +158,7 @@ const timedFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       appendFileSync(
         file,
         `[${new Date().toISOString()}] ${name} ${Date.now() - started}ms ${outcome}\n`,
+        { mode: 0o600 },
       );
     } catch {
       // Nowhere to write it is not worth failing the request over.
@@ -158,6 +208,7 @@ export function startCloud(rendererRoot: string, sessionFile?: string): void {
   };
   handler = createCloudHandler({
     fetch: timedFetch,
+    forgetHosts: forgetAllHosts,
     readCookie,
     writeCookie,
     clearCookie,
@@ -215,9 +266,9 @@ export async function handleCloudRequest(request: Request): Promise<Response> {
   if (route === "/cloud/session") {
     if (request.method === "DELETE") {
       const { status, body } = handler.disconnect();
-      // Also wipe the login window's Starlink cookies, so reconnecting starts from
-      // a real sign-in instead of silently reusing the still-logged-in session.
-      await session.fromPartition(LOGIN_PARTITION).clearStorageData({ storages: ["cookies"] });
+      // Wipe the login partition's in-memory session data, so reconnecting
+      // starts from a clean sign-in instead of reusing an old login.
+      await session.fromPartition(LOGIN_PARTITION).clearStorageData();
       return json(status, body);
     }
     if (request.method === "POST") {
@@ -262,19 +313,25 @@ async function verifyPartitionSession(): Promise<{ status: number; message?: str
 }
 
 /**
- * Connect the account from a real Starlink login, with no copy-paste. A partition
- * that is still signed in is adopted without showing anything at all; otherwise a
- * login window opens and the session is taken the moment it exists. Resolves when
- * connected, or when the user closes the window.
+ * Connect the account from a real Starlink login, with no copy-paste. Opens a
+ * non-persistent sign-in window restricted to Starlink auth hosts and adopts
+ * the session the moment it verifies. Concurrent callers share the open window.
  */
 export async function signIn(parent?: BrowserWindow): Promise<{ ok: boolean; message?: string }> {
   if (!handler) return { ok: false, message: "errors.cloudNotStarted" };
-  // Reconnecting an account whose login is still live needs no window: the session
-  // is already in the jar, so showing starlink.com would only flash the site up and
-  // tear it down again.
-  const existing = await verifyPartitionSession();
-  if (existing?.status === 200) return { ok: true };
-  return openLoginWindow(parent);
+  if (activeSignIn) {
+    if (activeLoginWindow && !activeLoginWindow.isDestroyed()) activeLoginWindow.focus();
+    return activeSignIn;
+  }
+  activeSignIn = (async () => {
+    const loginSession = session.fromPartition(LOGIN_PARTITION);
+    await loginSession.clearStorageData();
+    return openLoginWindow(parent);
+  })().finally(() => {
+    activeSignIn = null;
+    activeLoginWindow = null;
+  });
+  return activeSignIn;
 }
 
 function openLoginWindow(parent?: BrowserWindow): Promise<{ ok: boolean; message?: string }> {
@@ -286,8 +343,24 @@ function openLoginWindow(parent?: BrowserWindow): Promise<{ ok: boolean; message
       modal: Boolean(parent),
       title: t("desktop.signInTitle"),
       autoHideMenuBar: true,
-      webPreferences: { partition: LOGIN_PARTITION },
+      webPreferences: {
+        partition: LOGIN_PARTITION,
+        contextIsolation: true,
+        sandbox: true,
+        nodeIntegration: false,
+      },
     });
+    activeLoginWindow = win;
+
+    // Restrict the login window to HTTPS Starlink authentication origins only.
+    win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    win.webContents.on("will-navigate", (event, targetUrl) => {
+      if (!isAllowedLoginUrl(targetUrl)) event.preventDefault();
+    });
+    win.webContents.on("will-redirect", (event, targetUrl) => {
+      if (!isAllowedLoginUrl(targetUrl)) event.preventDefault();
+    });
+
     // macOS draws a modal child window as a sheet: attached to the parent, and
     // with no title bar of its own, so it carries no close button — `isClosable()`
     // still answers true, but there is nothing on screen to click. Escape is the
@@ -298,14 +371,24 @@ function openLoginWindow(parent?: BrowserWindow): Promise<{ ok: boolean; message
       if (input.type === "keyDown" && input.key === "Escape") win.close();
     });
 
-    const cookies = session.fromPartition(LOGIN_PARTITION).cookies;
-    // A verified session is the only thing that latches. An attempt that fails
-    // proves nothing about the next one, so failure must not close the door.
-    let connected = false;
+    const loginSession = session.fromPartition(LOGIN_PARTITION);
+    const cookies = loginSession.cookies;
+    let settled = false;
     let adopting = false;
 
+    const finish = (result: { ok: boolean; message?: string }) => {
+      if (settled) return;
+      settled = true;
+      cookies.removeListener("changed", onCookieChanged);
+      // Resolve BEFORE destroying the window so `closed` never races ahead with
+      // "Sign-in was cancelled."
+      resolve(result);
+      void loginSession.clearStorageData().catch(() => {});
+      if (!win.isDestroyed()) win.destroy();
+    };
+
     async function tryAdopt(): Promise<void> {
-      if (connected || adopting) return;
+      if (settled || adopting || win.isDestroyed()) return;
       adopting = true;
       try {
         // The session is minted over a series of redirects, and the durable Sso
@@ -315,13 +398,14 @@ function openLoginWindow(parent?: BrowserWindow): Promise<{ ok: boolean; message
         // report "didn't authenticate" while the very next one succeeded.
         let rejected: { status: number; message?: string } | null = null;
         for (let attempt = 0; attempt < 4; attempt++) {
+          if (settled || win.isDestroyed()) return;
           if (attempt > 0) await new Promise((wait) => setTimeout(wait, 700));
+          if (settled || win.isDestroyed()) return;
           const result = await verifyPartitionSession();
+          if (settled || win.isDestroyed()) return;
           if (!result) continue;
           if (result.status === 200) {
-            connected = true;
-            win.destroy();
-            resolve({ ok: true });
+            finish({ ok: true });
             return;
           }
           rejected = result;
@@ -331,8 +415,7 @@ function openLoginWindow(parent?: BrowserWindow): Promise<{ ok: boolean; message
         // account with nothing indicating the app didn't take it. An upstream fault
         // (502) is not that verdict — leave the window up so a later load retries.
         if (rejected && rejected.status !== 502) {
-          win.destroy();
-          resolve({ ok: false, message: rejected.message });
+          finish({ ok: false, message: rejected.message });
         }
       } finally {
         adopting = false;
@@ -364,8 +447,14 @@ function openLoginWindow(parent?: BrowserWindow): Promise<{ ok: boolean; message
       cookies.removeListener("changed", onCookieChanged);
       // A close we initiated has already resolved with its own verdict, so this only
       // ever speaks for the user closing the window themselves.
-      if (!connected) resolve({ ok: false, message: "Sign-in was cancelled." });
+      if (!settled) {
+        settled = true;
+        void loginSession.clearStorageData().catch(() => {});
+        resolve({ ok: false, message: "Sign-in was cancelled." });
+      }
     });
-    void win.loadURL(LOGIN_URL);
+    void win.loadURL(LOGIN_URL).catch(() => {
+      // Load aborted by redirect/navigation or user closing the window.
+    });
   });
 }

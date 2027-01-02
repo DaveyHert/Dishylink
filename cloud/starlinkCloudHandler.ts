@@ -123,11 +123,22 @@ export interface CloudHandlerOptions {
     targetId: string,
     callGateway: (requestBytes: Uint8Array) => Promise<Uint8Array>,
   ) => Promise<unknown>;
+  /** Optional router IDs currently reported by the connected local dish, used
+   *  on multi-kit accounts to prefer the router belonging to the active dish. */
+  preferredRouterIds?: () => readonly string[];
 }
 
 /** The durable half of the session — without it a token refresh can't happen, so
  *  a session missing it is definitely not usable. */
 const SSO_COOKIE_RE = /Starlink\.Com\.Sso=/;
+
+const PRE_CONNECT_CODES = new Set(["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED"]);
+
+function isPreConnectFailure(error: unknown): boolean {
+  const held = error as { code?: string; cause?: { code?: string } };
+  const code = held?.cause?.code ?? held?.code;
+  return code !== undefined && PRE_CONNECT_CODES.has(code);
+}
 
 /** Every Set-Cookie on a response. A browser's fetch hides them (the extension
  *  leans on the browser's own jar instead), so there this is always empty. */
@@ -258,13 +269,22 @@ export function deviceTelemetryFrom(telemetry: unknown): Record<string, Record<s
 interface ServiceLineResult {
   serviceLineNumber?: string;
   accountReferenceId?: string;
+  active?: boolean;
+}
+
+function isAuthRefusalStatus(status: number): boolean {
+  return status === 401 || status === 403 || (status >= 300 && status < 400);
 }
 
 /** Host-agnostic cloud client: holds the session cookie + short-lived-token
  *  refresh and serves the /cloud/* routes. State is per-instance so tests get a
  *  clean client each time. */
 export function createCloudHandler(options: CloudHandlerOptions = {}) {
-  const doFetch = options.fetch ?? fetch;
+  const rawFetch = options.fetch ?? fetch;
+  // Never automatically follow redirects on authenticated Starlink requests:
+  // cookies must never be replayed to a redirected host, and a 3xx login
+  // redirect means the session is expired.
+  const doFetch: typeof fetch = (input, init) => rawFetch(input, { ...init, redirect: "manual" });
   const readCookie = options.readCookie ?? (() => null);
   const writeCookie = options.writeCookie ?? (() => {});
   const clearCookie = options.clearCookie ?? (() => {});
@@ -279,7 +299,9 @@ export function createCloudHandler(options: CloudHandlerOptions = {}) {
   const readRouterClients = options.readRouterClients;
   const readRouterConfig = options.readRouterConfig;
   const forgetHosts = options.forgetHosts;
+  const preferredRouterIds = options.preferredRouterIds;
 
+  let sessionEpoch = 0;
   let cachedCookie: string | null = null;
   let cachedAt = 0;
   let refreshInFlight: Promise<string | null> | null = null;
@@ -292,6 +314,7 @@ export function createCloudHandler(options: CloudHandlerOptions = {}) {
   function forgetSession() {
     cachedCookie = null;
     cachedAt = 0;
+    refreshInFlight = null;
     cachedIds = null;
     cachedIdsAt = 0;
     cachedControllerId = null;
@@ -312,6 +335,7 @@ export function createCloudHandler(options: CloudHandlerOptions = {}) {
    *  Concurrent callers share one in-flight refresh so opening a surface fires
    *  one auth/user. */
   async function freshCookie(force = false, abortSignal?: AbortSignal): Promise<string | null> {
+    const epoch = sessionEpoch;
     const base = readCookie();
     if (!base) return null;
     if (!force && cachedCookie && Date.now() - cachedAt < REFRESH_TTL_MS) return cachedCookie;
@@ -322,9 +346,12 @@ export function createCloudHandler(options: CloudHandlerOptions = {}) {
         headers: { cookie: base },
         signal: abortSignal,
       });
-      // A dead SSO session answers the refresh itself with 401/403 — that's a
-      // reconnect, not an upstream failure. Surface it as such.
-      if (authResponse.status === 401 || authResponse.status === 403) {
+      // If sign-out or account switch happened while this refresh was in flight,
+      // never resurrect the old session onto disk or into memory.
+      if (epoch !== sessionEpoch) throw new SessionExpiredError();
+      // A dead SSO session answers the refresh itself with 401/403 (or a 3xx
+      // login redirect) — that's a reconnect, not an upstream failure.
+      if (isAuthRefusalStatus(authResponse.status)) {
         forgetSession();
         throw new SessionExpiredError();
       }
@@ -346,10 +373,11 @@ export function createCloudHandler(options: CloudHandlerOptions = {}) {
     // Bounded mutations use their own abortable refresh rather than inheriting
     // an unrelated, potentially stalled shared read request.
     if (abortSignal) return refresh;
-    refreshInFlight = refresh.finally(() => {
-      refreshInFlight = null;
+    const tracked = refresh.finally(() => {
+      if (refreshInFlight === tracked) refreshInFlight = null;
     });
-    return refreshInFlight;
+    refreshInFlight = tracked;
+    return tracked;
   }
 
   /** Run a sequence of cloud calls with a valid token, healing one transient
@@ -365,15 +393,17 @@ export function createCloudHandler(options: CloudHandlerOptions = {}) {
     run: (cookie: string) => Promise<T>,
     abortSignal?: AbortSignal,
   ): Promise<T> {
+    const epoch = sessionEpoch;
     const attempt = async (force: boolean): Promise<T> => {
+      if (epoch !== sessionEpoch) throw new SessionExpiredError();
       const cookie = await freshCookie(force, abortSignal);
-      if (!cookie) throw new SessionExpiredError();
+      if (!cookie || epoch !== sessionEpoch) throw new SessionExpiredError();
       return run(cookie);
     };
     try {
       return await attempt(false);
     } catch (error) {
-      if (!(error instanceof SessionExpiredError)) throw error;
+      if (!(error instanceof SessionExpiredError) || epoch !== sessionEpoch) throw error;
       if (retryDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
       return attempt(true);
     }
@@ -384,7 +414,7 @@ export function createCloudHandler(options: CloudHandlerOptions = {}) {
       headers: { cookie, accept: "application/json" },
       signal: abortSignal,
     });
-    if (response.status === 401 || response.status === 403) throw new SessionExpiredError();
+    if (isAuthRefusalStatus(response.status)) throw new SessionExpiredError();
     if (!response.ok) throw new Error(`GET ${path} → HTTP ${response.status}`);
     return response.json();
   }
@@ -401,7 +431,7 @@ export function createCloudHandler(options: CloudHandlerOptions = {}) {
       body: JSON.stringify(body),
       signal: abortSignal,
     });
-    if (response.status === 401 || response.status === 403) throw new SessionExpiredError();
+    if (isAuthRefusalStatus(response.status)) throw new SessionExpiredError();
     if (!response.ok) throw new Error(`POST ${path} → HTTP ${response.status}`);
     return response.json();
   }
@@ -409,7 +439,7 @@ export function createCloudHandler(options: CloudHandlerOptions = {}) {
   /** Account identity lives on the auth host, not the /api proxy. */
   async function fetchIdentity(cookie: string): Promise<unknown> {
     const response = await doFetch(AUTH_URL, { headers: { cookie, accept: "application/json" } });
-    if (response.status === 401 || response.status === 403) throw new SessionExpiredError();
+    if (isAuthRefusalStatus(response.status)) throw new SessionExpiredError();
     if (!response.ok) throw new Error(`auth/user → HTTP ${response.status}`);
     return response.json();
   }
@@ -439,20 +469,30 @@ export function createCloudHandler(options: CloudHandlerOptions = {}) {
   async function resolveIds(
     cookie: string,
     abortSignal?: AbortSignal,
+    epoch = sessionEpoch,
   ): Promise<{ acc: string; sl: string }> {
-    if (cachedIds && Date.now() - cachedIdsAt < IDS_TTL_MS) return cachedIds;
+    if (epoch === sessionEpoch && cachedIds && Date.now() - cachedIdsAt < IDS_TTL_MS) {
+      return cachedIds;
+    }
     const list = (await apiGet(
       "/webagg/v2/accounts/service-lines?limit=100&page=0&isConverting=false&serviceAddressId=&onlyActive=false&searchString=&onlyNoUts=false",
       cookie,
       abortSignal,
     )) as { content?: { results?: ServiceLineResult[] } };
-    const first = list.content?.results?.[0];
-    if (!first?.serviceLineNumber || !first?.accountReferenceId) {
+    const results = list.content?.results ?? [];
+    const chosen =
+      results.find(
+        (entry) => entry.active === true && entry.serviceLineNumber && entry.accountReferenceId,
+      ) ?? results.find((entry) => entry.serviceLineNumber && entry.accountReferenceId);
+    if (!chosen?.serviceLineNumber || !chosen?.accountReferenceId) {
       throw new Error("no service line on this account");
     }
-    cachedIds = { acc: first.accountReferenceId, sl: first.serviceLineNumber };
-    cachedIdsAt = Date.now();
-    return cachedIds;
+    const resolved = { acc: chosen.accountReferenceId, sl: chosen.serviceLineNumber };
+    if (epoch === sessionEpoch) {
+      cachedIds = resolved;
+      cachedIdsAt = Date.now();
+    }
+    return resolved;
   }
 
   /**
@@ -475,39 +515,52 @@ export function createCloudHandler(options: CloudHandlerOptions = {}) {
      *  correction costs one call on a deliberate, rare action. */
     cached = true,
   ): Promise<string> {
+    const epoch = sessionEpoch;
     if (cached && cachedControllerId && Date.now() - cachedControllerIdAt < IDS_TTL_MS) {
       return cachedControllerId;
     }
-    const { acc } = await resolveIds(cookie, abortSignal);
+    const { acc } = await resolveIds(cookie, abortSignal, epoch);
     const telemetry = await apiPost(
       "/device-data/cache/v1/telemetry",
       cookie,
       { accountNumber: acc },
       abortSignal,
     );
-    if (!rememberController(telemetry, true)) throw new ControllerUnknownError();
-    return cachedControllerId as string;
+    const controllerId = rememberController(telemetry, true, epoch);
+    if (!controllerId) throw new ControllerUnknownError();
+    return controllerId;
   }
 
   /** Caches the controller named by any telemetry reply, so a write prepared over
    *  a network it is about to take down needs one round trip fewer.
    *
    *  `lastResort` is only for a caller about to write: a lone router in a reply
-   *  is the controller when someone asked for it right then, but a bypass flip
-   *  can drop the controller out of telemetry for a moment, and a background read
-   *  landing there would cache the mesh node — which is never the controller and
-   *  answers DEVICE_NOT_CONNECTED — for the whole life of the cache. */
-  function rememberController(telemetry: unknown, lastResort = false): boolean {
+   *  is used for that single call without polluting the 5-minute cache, so a
+   *  transient mesh-only snapshot cannot poison later calls. */
+  function rememberController(
+    telemetry: unknown,
+    lastResort = false,
+    epoch = sessionEpoch,
+  ): string | null {
     const routers = Object.entries(deviceTelemetryFrom(telemetry)).filter(
       ([, device]) => device.kind === "router",
     );
-    const controller =
-      routers.find(([, device]) => device.hops === 0) ??
-      (lastResort && routers.length === 1 ? routers[0] : undefined);
-    if (!controller) return false;
-    cachedControllerId = controller[0];
-    cachedControllerIdAt = Date.now();
-    return true;
+    const preferred = new Set(preferredRouterIds?.() ?? []);
+    const matchedPreferred =
+      preferred.size > 0
+        ? (routers.find(([id, device]) => preferred.has(id) && device.hops === 0) ??
+          routers.find(([id]) => preferred.has(id)))
+        : undefined;
+    const confident = matchedPreferred ?? routers.find(([, device]) => device.hops === 0);
+    if (confident) {
+      if (epoch === sessionEpoch) {
+        cachedControllerId = confident[0];
+        cachedControllerIdAt = Date.now();
+      }
+      return confident[0];
+    }
+    if (lastResort && routers.length === 1) return routers[0]![0];
+    return null;
   }
 
   /** Run one bounded read against the account's controller: resolve the target,
@@ -537,7 +590,8 @@ export function createCloudHandler(options: CloudHandlerOptions = {}) {
     try {
       if (route === "/cloud/account") {
         const body = await withFreshCookie(async (cookie) => {
-          const { acc, sl } = await resolveIds(cookie);
+          const epoch = sessionEpoch;
+          const { acc, sl } = await resolveIds(cookie, undefined, epoch);
           const [identity, serviceLine, telemetry] = await Promise.all([
             resilientIdentity(cookie),
             apiGet(`/webagg/v2/accounts/service-line/${sl}`, cookie),
@@ -545,7 +599,7 @@ export function createCloudHandler(options: CloudHandlerOptions = {}) {
               () => null,
             ),
           ]);
-          if (telemetry) rememberController(telemetry);
+          if (telemetry) rememberController(telemetry, false, epoch);
           return { identity, serviceLine, deviceTelemetry: deviceTelemetryFrom(telemetry) };
         });
         return { status: 200, body };
@@ -594,8 +648,8 @@ export function createCloudHandler(options: CloudHandlerOptions = {}) {
     }
   }
 
-  /** Persist a session and confirm it actually authenticates, so a bad one gets
-   *  immediate feedback rather than a broken-looking account later. */
+  /** Validate a candidate session before persisting it, so an expired or bad
+   *  cookie is never written to disk or allowed to clobber a valid one. */
   async function connect(cookie: string): Promise<CloudResult> {
     const trimmed = (cookie ?? "").trim();
     if (!SSO_COOKIE_RE.test(trimmed)) {
@@ -607,17 +661,35 @@ export function createCloudHandler(options: CloudHandlerOptions = {}) {
         },
       };
     }
-    try {
-      writeCookie(trimmed);
-    } catch (error) {
-      return {
-        status: 500,
-        body: { error: "cookie_store_failed", message: (error as Error).message },
-      };
-    }
+    const epoch = ++sessionEpoch;
     forgetSession();
     try {
-      await withFreshCookie((c) => resolveIds(c));
+      const verify = async (): Promise<string> => {
+        const authResponse = await doFetch(AUTH_URL, { headers: { cookie: trimmed } });
+        if (isAuthRefusalStatus(authResponse.status)) throw new SessionExpiredError();
+        const merged = mergeSetCookies(trimmed, setCookiesOf(authResponse));
+        await resolveIds(merged, undefined, epoch);
+        return merged;
+      };
+      let verified: string;
+      try {
+        verified = await verify();
+      } catch (error) {
+        if (!(error instanceof SessionExpiredError) || epoch !== sessionEpoch) throw error;
+        if (retryDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+        verified = await verify();
+      }
+      if (epoch !== sessionEpoch) throw new SessionExpiredError();
+      try {
+        writeCookie(verified);
+      } catch (error) {
+        return {
+          status: 500,
+          body: { error: "cookie_store_failed", message: (error as Error).message },
+        };
+      }
+      cachedCookie = verified;
+      cachedAt = Date.now();
       return { status: 200, body: { ok: true } };
     } catch (error) {
       if (error instanceof SessionExpiredError) {
@@ -634,9 +706,23 @@ export function createCloudHandler(options: CloudHandlerOptions = {}) {
   }
 
   function disconnect(): CloudResult {
+    sessionEpoch += 1;
     clearCookie();
-    forgetSession();
+    forgetEverythingLearned();
     return { status: 200, body: { ok: true } };
+  }
+
+  async function sendClientUpdateOnce(update: RouterClientUpdate): Promise<void> {
+    await withRouterGateway(async (targetId, callGateway) => {
+      const requestBytes = await prepareDeviceUpdate!(update, targetId, callGateway);
+      try {
+        await callGateway(requestBytes);
+      } catch (error) {
+        if (error instanceof GrpcWebError && error.grpcStatus === 16)
+          throw new SessionExpiredError();
+        throw error;
+      }
+    });
   }
 
   async function applyClientUpdate(update: RouterClientUpdate): Promise<CloudResult> {
@@ -647,16 +733,13 @@ export function createCloudHandler(options: CloudHandlerOptions = {}) {
       // mutation cannot be built from a snapshot predating an earlier write.
       if (!prepareDeviceUpdate)
         return { status: 503, body: { error: "device_update_unavailable" } };
-      await withRouterGateway(async (targetId, callGateway) => {
-        const requestBytes = await prepareDeviceUpdate(update, targetId, callGateway);
-        try {
-          await callGateway(requestBytes);
-        } catch (error) {
-          if (error instanceof GrpcWebError && error.grpcStatus === 16)
-            throw new SessionExpiredError();
-          throw error;
-        }
-      });
+      try {
+        await sendClientUpdateOnce(update);
+      } catch (error) {
+        if (!(error instanceof GrpcWebError && error.grpcStatus === 5)) throw error;
+        forgetEverythingLearned();
+        await sendClientUpdateOnce(update);
+      }
       return { status: 200, body: { ok: true } };
     } catch (error) {
       if (error instanceof SessionExpiredError) return NOT_CONNECTED;
@@ -851,7 +934,12 @@ export function createCloudHandler(options: CloudHandlerOptions = {}) {
       // can refuse.
       const seversItsOwnReply =
         update.kind === "networks" || update.kind === "bypass" || update.kind === "factoryReset";
-      if (seversItsOwnReply && dispatched && !(error instanceof GrpcWebError)) {
+      if (
+        seversItsOwnReply &&
+        dispatched &&
+        !(error instanceof GrpcWebError) &&
+        !isPreConnectFailure(error)
+      ) {
         return { status: 200, body: { ok: true, applied: true } };
       }
       if (error instanceof DOMException && error.name === "TimeoutError") {

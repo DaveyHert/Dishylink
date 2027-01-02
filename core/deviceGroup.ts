@@ -11,11 +11,10 @@
 // and the device is free when none of them do.
 
 import {
-  chargedBytes,
   countdownStartMs,
   ruleKey,
-  sharedUsageByGroup,
   upsertRule,
+  usageBytes,
   type IdentityResolver,
   type MeterCycle,
   type MeterReading,
@@ -179,13 +178,25 @@ export function projectGroupRules(options: {
   const { groups, rules, counters, nowMs } = options;
   const ruleByKey = new Map(rules.map((rule) => [ruleKey(rule), rule]));
   const counterByKey = new Map(counters.map((reading) => [reading.clientKey, reading]));
-  const sharedUsage = sharedUsageByGroup(rules);
 
   const projected: MeterRule[] = [];
   const claimed = new Set<string>();
 
   for (const group of groups) {
     const clock = groupClock(group, rules, nowMs);
+    // Sum usage across the *surviving* members under this group rather than the
+    // pre-edit rule list: removing the heavy-usage member or switching pooled ->
+    // perMember must immediately release members whose target spend is under cap.
+    let targetPooledUsage = 0;
+    if (group.mode === "pooled") {
+      const seenMembers = new Set<string>();
+      for (const memberKey of group.memberKeys) {
+        if (seenMembers.has(memberKey)) continue;
+        seenMembers.add(memberKey);
+        const memberRule = ruleByKey.get(ruleKey({ clientKey: memberKey, groupId: group.groupId }));
+        if (memberRule) targetPooledUsage += usageBytes(memberRule);
+      }
+    }
     for (const clientKey of group.memberKeys) {
       const key = ruleKey({ clientKey, groupId: group.groupId });
       if (claimed.has(key)) continue;
@@ -195,6 +206,11 @@ export function projectGroupRules(options: {
         projected.push(existing);
         continue;
       }
+      const targetCharged = existing
+        ? group.mode === "pooled"
+          ? targetPooledUsage
+          : usageBytes(existing)
+        : 0;
       const counter = counterByKey.get(clientKey);
       const written = upsertRule(existing, {
         clientKey,
@@ -208,7 +224,7 @@ export function projectGroupRules(options: {
         sharedAllowance: group.mode === "pooled",
         countdownMs: group.countdownMs,
         schedule: group.schedule,
-        chargedBytes: existing ? chargedBytes(existing, sharedUsage) : 0,
+        chargedBytes: targetCharged,
       });
       // A timer still running on its old clock keeps its latch too. `upsertRule`
       // clears it for a countdown someone has just set, and an edit to the terms

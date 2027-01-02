@@ -112,15 +112,17 @@ function RuleForm({
       const terms = ruleTerms(rules, allowance, timetable);
       if (ownKey !== undefined && stillOneDevice) await saveDeviceRule(ownKey, terms);
       else {
-        // Widening it moves the rule into the group rather than leaving it there.
-        if (ownKey !== undefined) await removeDeviceRule(ownKey);
-        await groups.save({
+        const saved = await groups.save({
           ...terms,
           groupId: rule?.group?.groupId,
           name: name.trim(),
           memberKeys: members,
           mode: shared ? "pooled" : "perMember",
         });
+        if (saved === false) throw new Error("refused");
+        // Widening it moves the rule into the group rather than leaving it there,
+        // only after the group write has succeeded.
+        if (ownKey !== undefined) await removeDeviceRule(ownKey).catch(() => {});
       }
       onSaved();
     } catch {
@@ -145,8 +147,11 @@ function RuleForm({
     setPending("delete");
     setError(null);
     try {
-      if (rule.group) await groups.remove(rule.group.groupId);
-      else await removeDeviceRule(rule.memberKeys[0]);
+      if (rule.group) {
+        if ((await groups.remove(rule.group.groupId)) === false) throw new Error("refused");
+      } else {
+        await removeDeviceRule(rule.memberKeys[0]);
+      }
       onSaved();
     } catch {
       setError(t("rules.recorderRefused"));

@@ -37,20 +37,20 @@ RUN apt-get update \
 # keeps those files ESM; the monorepo lockfile is not reused here because it
 # would pull Electron and the renderer into the image.
 RUN printf '%s\n' '{"name":"dishylink-browser","private":true,"type":"module"}' > package.json \
-  && npm install --omit=dev --ignore-scripts @bufbuild/protobuf@2.6.0 tsx@4.23.1 undici@7.29.0
+  && npm install --omit=dev --ignore-scripts @bufbuild/protobuf@2.6.0 tsx@4.23.1 undici@7.30.5
 
-COPY --from=build --chown=dishylink:dishylink /app/dist ./dist
-COPY --from=build --chown=dishylink:dishylink /app/public/dish.protoset ./public/dish.protoset
-COPY --chown=dishylink:dishylink collector ./collector
-COPY --chown=dishylink:dishylink core ./core
-COPY --chown=dishylink:dishylink cloud ./cloud
-COPY --chown=dishylink:dishylink docker ./docker
-COPY --chown=dishylink:dishylink dev/starlinkCloudProxy.ts ./dev/starlinkCloudProxy.ts
+COPY --from=build /app/dist ./dist
+COPY --from=build /app/public/dish.protoset ./public/dish.protoset
+COPY collector ./collector
+COPY core ./core
+COPY cloud ./cloud
+COPY docker ./docker
+COPY dev/starlinkCloudProxy.ts ./dev/starlinkCloudProxy.ts
 
 USER dishylink
 EXPOSE 8080
 VOLUME /data
 # lastWrittenMinute is the recorder's newest persisted minute, in epoch seconds.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=180s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:8080/api/health').then((r)=>r.ok?r.json():Promise.reject(new Error('unhealthy'))).then((h)=>process.exit(Date.now()/1000-h.lastWrittenMinute<180?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "const port=process.env.BROWSER_HOST_PORT||'8080';fetch('http://127.0.0.1:'+port+'/api/health').then((r)=>r.ok?r.json():Promise.reject(new Error('unhealthy'))).then((h)=>process.exit(Date.now()/1000-h.lastWrittenMinute<180?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "--import", "tsx", "docker/browserHost.mts"]

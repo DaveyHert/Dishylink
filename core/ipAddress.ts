@@ -30,6 +30,7 @@ export function expandIpv6(address: string): string[] | null {
   const groupsOf = (part: string): string[] => (part === "" ? [] : part.split(":"));
   const left = groupsOf(halves[0]);
   const right = halves.length === 2 ? groupsOf(halves[1]) : [];
+  if (halves.length === 2 && left.length + right.length >= 8) return null;
   const full =
     halves.length === 2
       ? [...left, ...Array(8 - left.length - right.length).fill("0"), ...right]
@@ -52,7 +53,7 @@ export function normalizeIpAddress(input: string): string | null {
   // A zone id ("%en0") is dropped rather than rejected: it is meaningful only to
   // link-local addresses, which WHATWG URL refuses outright, so an address that
   // needs one cannot be dialled from here whatever we do with it.
-  const withoutZone = unbracketed.split("%")[0];
+  const withoutZone = unbracketed.split("%")[0].trim();
   if (expandIpv6(withoutZone)) return withoutZone.toLowerCase();
 
   return null;

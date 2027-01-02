@@ -48,12 +48,13 @@ export function CustomDnsSection({
     setError(null);
   }
 
-  const run = async (next: string[]) => {
+  const run = async (next: string[], revertEnabledTo?: boolean) => {
     setSaving(true);
     setError(null);
     try {
       await onSave(next);
     } catch (saveError) {
+      if (revertEnabledTo !== undefined) setEnabled(revertEnabledTo);
       setError(errorText(saveError));
     } finally {
       setSaving(false);
@@ -65,7 +66,7 @@ export function CustomDnsSection({
     setError(null);
     // Turning it off is a complete instruction on its own, so it saves straight
     // away. Turning it on has nothing to send until an address is typed.
-    if (!on && nameservers.length > 0) void run([]);
+    if (!on && nameservers.length > 0) void run([], true);
   };
 
   const changed = nameserversFrom(fields).join(",") !== nameservers.join(",");
@@ -105,7 +106,6 @@ export function CustomDnsSection({
             </div>
           ))}
           <div className='flex items-center justify-end gap-2'>
-            {error && <span className='text-[12px] text-destructive'>{error}</span>}
             <Button
               size='sm'
               variant='secondary'
@@ -115,6 +115,11 @@ export function CustomDnsSection({
               {saving ? t("common.savingEllipsis") : t("common.save")}
             </Button>
           </div>
+        </div>
+      )}
+      {error && (
+        <div className='pb-2 text-right'>
+          <span className='text-[12px] text-destructive'>{error}</span>
         </div>
       )}
     </>

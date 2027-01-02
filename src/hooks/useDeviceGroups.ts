@@ -76,19 +76,20 @@ export function useDeviceGroups(): DeviceGroups {
 
   const write = useCallback(
     async (path: string, method = "POST"): Promise<boolean> => {
+      let ok = false;
       try {
         const response = await apiRequest(path, { method });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        setError(null);
-        return true;
+        ok = true;
       } catch {
-        setError(i18n.t("rules.recorderRefused"));
-        return false;
-      } finally {
-        // A group write is what sets its members' rules, and nothing polling
-        // those knows it happened.
-        await Promise.all([load(), refreshMeterIndicators()]);
+        // Reported below after load(), so a succeeding read does not wipe it.
       }
+      // A group write is what sets its members' rules, and nothing polling
+      // those knows it happened.
+      await Promise.all([load(), refreshMeterIndicators()]);
+      if (ok) setError(null);
+      else setError(i18n.t("rules.recorderRefused"));
+      return ok;
     },
     [load],
   );

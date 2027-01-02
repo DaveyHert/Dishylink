@@ -11,6 +11,7 @@
 // adding a poll.
 
 import { DishClient, type WifiStatusJson } from "@core/dishClient";
+import { subscribeRouterAddressChange } from "../hooks/useRouterAddress";
 
 export interface RouterStatusSnapshot {
   /** The last reply. Kept through failures so alert state can caveat as stale
@@ -35,16 +36,30 @@ let clientPromise: Promise<DishClient> | null = null;
 // then the DISH poll can't get a socket either and the app reports a dish
 // outage that isn't happening.
 let inFlight = false;
+let addressEpoch = 0;
+
+subscribeRouterAddressChange(() => {
+  addressEpoch += 1;
+  snapshot = { status: null, reachable: null };
+  for (const listener of listeners) listener(snapshot);
+  if (listeners.size > 0) void poll();
+});
 
 async function poll(): Promise<void> {
   if (inFlight) return;
   inFlight = true;
+  const epoch = addressEpoch;
   try {
-    clientPromise ??= DishClient.load("router");
+    clientPromise ??= DishClient.load("router").catch((error) => {
+      clientPromise = null;
+      throw error;
+    });
     const client = await clientPromise;
     const status = await client.getRouterStatus(AbortSignal.timeout(4_000));
+    if (epoch !== addressEpoch) return;
     snapshot = { status, reachable: true };
   } catch {
+    if (epoch !== addressEpoch) return;
     snapshot = { status: snapshot.status, reachable: false };
   } finally {
     inFlight = false;

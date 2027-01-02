@@ -38,3 +38,9 @@ export function setDishSettingsError(error: Error | null): void {
   if (snapshot.error === error) return;
   publish({ config: snapshot.config, error });
 }
+
+/** Drop cached config and error when the dish address changes. */
+export function resetDishSettings(): void {
+  if (snapshot.config === null && snapshot.error === null) return;
+  publish({ config: null, error: null });
+}

@@ -14,6 +14,7 @@ import {
   pausesOwed,
   releasedByHand,
   releasesOwed,
+  resolvePauseKeys,
   type DevicePause,
   type DevicePauses,
 } from "./devicePause";
@@ -274,5 +275,46 @@ describe("forgetSettled", () => {
   it("keeps a settled record while a rule still meters the device", () => {
     const settled = pauses({ clientKey: KEY, state: "none" });
     expect(forgetSettled(settled, [rule()]).size).toBe(1);
+  });
+});
+
+describe("audit regressions", () => {
+  it("releases a previously paused device when autoPause is turned off", () => {
+    const applied = pauses({ clientKey: KEY, state: "applied", checkedMs: T0 });
+    const notifyOnly = [rule({ actedThisCycle: true, autoPause: false })];
+    expect(releasesOwed(notifyOnly, applied, T0 + 1000, RETRY)).toEqual([KEY]);
+  });
+
+  it("scopes a manual override to the rule that was holding so a different rule can still pause", () => {
+    const overriddenForKids = pauses({
+      clientKey: KEY,
+      state: "none",
+      overridden: true,
+      overriddenRules: ["kids"],
+    });
+    const both = [
+      rule({ groupId: "kids", actedThisCycle: true, autoPause: true }),
+      rule({ groupId: "bedtime", actedThisCycle: true, autoPause: true }),
+    ];
+    expect(pausesOwed(both, overriddenForKids, T0, RETRY)).toEqual([KEY]);
+  });
+
+  it("does not stall retries after a backward clock jump", () => {
+    const failedInFuture = pauses({
+      clientKey: KEY,
+      state: "failed",
+      checkedMs: T0 + 3_600_000,
+    });
+    const holding = [rule({ actedThisCycle: true, autoPause: true })];
+    expect(pausesOwed(holding, failedInFuture, T0, RETRY)).toEqual([KEY]);
+  });
+
+  it("re-keys pause records when a device key resolves from MAC to clientId", () => {
+    const byMac = pauses({ clientKey: "aa:bb:cc:00:00:01", state: "applied", checkedMs: T0 });
+    const resolved = resolvePauseKeys(byMac, {
+      resolveKey: (key) => (key === "aa:bb:cc:00:00:01" ? KEY : key),
+    });
+    expect(resolved.has("aa:bb:cc:00:00:01")).toBe(false);
+    expect(resolved.get(KEY)?.state).toBe("applied");
   });
 });

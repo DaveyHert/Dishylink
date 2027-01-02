@@ -4,9 +4,8 @@
 // Membership lives here rather than being read back off the projected rules, so a
 // pooled allowance is always divided across the devices the user named.
 
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { dirname } from "node:path";
-import { writeJsonAtomically } from "./jsonLinesFile.mts";
+import { existsSync, readFileSync } from "node:fs";
+import { ensureParentDirectory, markUnread, writeJsonAtomically } from "./jsonLinesFile.mts";
 import {
   newGroupId,
   resolveGroupMembers,
@@ -26,23 +25,42 @@ interface Snapshot {
 export class DeviceGroupStore {
   private groups: DeviceGroup[] = [];
   private unsaved = false;
+  private readOnlyFutureVersion = false;
 
   constructor(private readonly filePath: string) {
-    mkdirSync(dirname(filePath), { recursive: true });
+    ensureParentDirectory(filePath);
     this.restore();
   }
 
   private restore(): void {
     if (!existsSync(this.filePath)) return;
     try {
-      const stored = JSON.parse(readFileSync(this.filePath, "utf8")) as Snapshot;
-      if (stored?.version === VERSION && Array.isArray(stored.groups)) this.groups = stored.groups;
+      const stored = JSON.parse(readFileSync(this.filePath, "utf8")) as {
+        version?: unknown;
+        groups?: unknown;
+      };
+      if (
+        stored &&
+        typeof stored === "object" &&
+        typeof stored.version === "number" &&
+        stored.version > VERSION
+      ) {
+        this.readOnlyFutureVersion = true;
+        return;
+      }
+      if (stored?.version === VERSION && Array.isArray(stored.groups)) {
+        this.groups = stored.groups as DeviceGroup[];
+      } else {
+        markUnread(this.filePath);
+      }
     } catch {
-      // unreadable snapshot: start with no groups rather than refuse to boot
+      // unreadable snapshot: preserve the damaged file rather than clobbering it
+      markUnread(this.filePath);
     }
   }
 
   private persist(): void {
+    if (this.readOnlyFutureVersion) return;
     try {
       writeJsonAtomically(this.filePath, {
         version: VERSION,
@@ -103,10 +121,9 @@ export class DeviceGroupStore {
       memberKeys: [...new Set(options.memberKeys)],
       allocationBytes: options.allocationBytes,
       autoPause: options.autoPause,
-      // A countdown runs from its own start, so the cycle it is written on is one
-      // that does not move that start under it. Matched to what the projected
-      // rules carry, or their terms would read as changed on every poll.
-      cycle: options.countdownMs === undefined ? options.cycle : { kind: "once" },
+      // A countdown keeps its own start time, so the allowance cycle beside it
+      // stands as written rather than being flattened to "once".
+      cycle: options.cycle,
       mode: options.mode,
       updatedMs: options.nowMs,
       createdMs: existing?.createdMs ?? options.nowMs,

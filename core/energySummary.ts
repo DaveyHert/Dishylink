@@ -130,18 +130,24 @@ export function summarizeEnergy(buckets: MinuteBucket[], range: Range, now: Date
   let sampledSeconds = 0;
   let totalDownlinkBits = 0;
   let totalUplinkBits = 0;
+  const finiteNonNegative = (value: unknown): number =>
+    typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
   for (const bucket of buckets) {
+    const wattSeconds = finiteNonNegative(bucket.wattSeconds);
+    const samples = finiteNonNegative(bucket.samples);
+    const downlinkBits = finiteNonNegative(bucket.downlinkBits);
+    const uplinkBits = finiteNonNegative(bucket.uplinkBits);
     const key = groupKeyOf(bucket.minute, spec);
     const group = groups.get(key) ?? { wattSeconds: 0, samples: 0, downlinkBits: 0, uplinkBits: 0 };
-    group.wattSeconds += bucket.wattSeconds;
-    group.samples += bucket.samples;
-    group.downlinkBits += bucket.downlinkBits ?? 0;
-    group.uplinkBits += bucket.uplinkBits ?? 0;
+    group.wattSeconds += wattSeconds;
+    group.samples += samples;
+    group.downlinkBits += downlinkBits;
+    group.uplinkBits += uplinkBits;
     groups.set(key, group);
-    totalWattSeconds += bucket.wattSeconds;
-    sampledSeconds += bucket.samples;
-    totalDownlinkBits += bucket.downlinkBits ?? 0;
-    totalUplinkBits += bucket.uplinkBits ?? 0;
+    totalWattSeconds += wattSeconds;
+    sampledSeconds += samples;
+    totalDownlinkBits += downlinkBits;
+    totalUplinkBits += uplinkBits;
   }
 
   const BITS_PER_GB = 8e9;
