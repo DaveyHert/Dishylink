@@ -61,7 +61,7 @@ describe("locale store", () => {
   });
 
   it("lists all supported locales with labels", () => {
-    expect(SUPPORTED_LOCALES.map((l) => l.code)).toEqual(["en", "es", "fr", "de", "pt"]);
+    expect(SUPPORTED_LOCALES.map((l) => l.code)).toEqual(["en", "es", "fr", "de", "pt", "ja"]);
   });
 });
 
@@ -82,7 +82,7 @@ describe("browser language detection", () => {
   });
 
   it("falls back to English when nothing in the list is supported", () => {
-    vi.stubGlobal("navigator", { language: "ja-JP", languages: ["ja-JP", "zh-CN"] });
+    vi.stubGlobal("navigator", { language: "ko-KR", languages: ["ko-KR", "zh-CN"] });
     expect(readLocale()).toBe(DEFAULT_LOCALE);
   });
 

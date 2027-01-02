@@ -13,6 +13,7 @@ import es from "./locales/es.json";
 import fr from "./locales/fr.json";
 import de from "./locales/de.json";
 import pt from "./locales/pt.json";
+import ja from "./locales/ja.json";
 
 export const resources = {
   en: { translation: en },
@@ -20,6 +21,7 @@ export const resources = {
   fr: { translation: fr },
   de: { translation: de },
   pt: { translation: pt },
+  ja: { translation: ja },
 } as const;
 
 /** A key into the catalog, for tables that map a code value to its copy and

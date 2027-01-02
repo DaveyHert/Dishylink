@@ -54,6 +54,13 @@ describe("i18n setup", () => {
     expect(i18n.t("settings.language")).toBe("Idioma");
   });
 
+  it("switches to Japanese when locale is changed", async () => {
+    setLocale("ja");
+    expect(i18n.language).toBe("ja");
+    expect(i18n.t("common.settings")).toBe("設定");
+    expect(i18n.t("settings.language")).toBe("言語");
+  });
+
   // Compared by base key, not literal key: a language's plural forms (_one,
   // _few, _many…) are its own business, so long as the message itself exists.
   // Placeholders are compared too — a translation that drops {{count}} or

@@ -6,6 +6,7 @@ import spanish from "../../landing/src/content/changelog/es.md?raw";
 import french from "../../landing/src/content/changelog/fr.md?raw";
 import german from "../../landing/src/content/changelog/de.md?raw";
 import portuguese from "../../landing/src/content/changelog/pt.md?raw";
+import japanese from "../../landing/src/content/changelog/ja.md?raw";
 
 const SOURCES: Record<SupportedLocale, string> = {
   en: english,
@@ -13,6 +14,7 @@ const SOURCES: Record<SupportedLocale, string> = {
   fr: french,
   de: german,
   pt: portuguese,
+  ja: japanese,
 };
 
 export interface ReleaseNoteItem {

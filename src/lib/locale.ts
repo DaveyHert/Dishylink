@@ -24,6 +24,7 @@ export const SUPPORTED_LOCALES: readonly LocaleOption[] = [
   { code: "fr", label: "French", nativeLabel: "Français" },
   { code: "de", label: "German", nativeLabel: "Deutsch" },
   { code: "pt", label: "Portuguese", nativeLabel: "Português" },
+  { code: "ja", label: "Japanese", nativeLabel: "日本語" },
 ] as const;
 
 export const LOCALE_STORAGE_KEY = "dishylink-locale";
